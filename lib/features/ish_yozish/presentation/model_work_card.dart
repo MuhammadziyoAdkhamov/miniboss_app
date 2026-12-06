@@ -295,6 +295,7 @@ class ColorQtyTile extends StatelessWidget {
                   ),
                 ),
               ),
+              if (item.marker case final m?) _MarkerMark(m),
               if (pending) const _NotSentMark(),
             ],
           ),
@@ -302,6 +303,27 @@ class ColorQtyTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marker rasmi bor: kichik belgi, bosilsa rasm katta ochiladi.
+class _MarkerMark extends ConsumerWidget {
+  const _MarkerMark(this.marker);
+  final String marker;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => InkWell(
+    onTap: () => showMarkerFull(context, ref, marker),
+    child: Container(
+      width: double.infinity,
+      color: context.appPalette.accent.withValues(alpha: 0.12),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Icon(
+        CupertinoIcons.photo,
+        size: 18,
+        color: context.appPalette.accent,
+      ),
+    ),
+  );
 }
 
 /// Kichik to'q sariq belgi: yozuv navbatda, serverga hali yuborilmagan.
@@ -372,6 +394,9 @@ typedef WorkItemResult = ({
   bool delete,
   int? orderId,
   CutDetails? cut,
+
+  /// Yangi bichuv yozuviga biriktiriladigan marker rasmi (saqlangach yuklanadi).
+  String? markerPath,
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
@@ -434,6 +459,60 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
   final _kg = TextEditingController();
   final _meters = TextEditingController();
   final _width = TextEditingController();
+
+  /// Marker: yangi yozuvda tanlangan fayl; tahrirda serverdagisi darhol almashadi.
+  String? _markerPath;
+  late String? _marker = widget.initial?.marker;
+  bool _markerBusy = false;
+
+  Future<void> _pickMarker() async {
+    final path = await pickModelPhotoPath(context);
+    if (path == null || !mounted) return;
+    final id = widget.initial?.entryId;
+    if (id == null) {
+      setState(() => _markerPath = path);
+      return;
+    }
+    setState(() => _markerBusy = true);
+    try {
+      await ref.read(workRepositoryProvider).setMarker(id, path);
+      if (mounted) setState(() => _markerPath = path);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _markerBusy = false);
+    }
+  }
+
+  Future<void> _removeMarker() async {
+    final id = widget.initial?.entryId;
+    if (id == null) {
+      setState(() => _markerPath = null);
+      return;
+    }
+    if (!await confirmDialog(
+          context,
+          context.l10n.deleteQuestion,
+          confirmLabel: context.l10n.delete,
+        ) ||
+        !mounted) {
+      return;
+    }
+    setState(() => _markerBusy = true);
+    try {
+      await ref.read(workRepositoryProvider).deleteMarker(id);
+      if (mounted) {
+        setState(() {
+          _markerPath = null;
+          _marker = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _markerBusy = false);
+    }
+  }
 
   /// Tanlangan zakaz (null — zakazsiz). Boshida eng yaqin muddatlisi.
   int? _order;
@@ -685,6 +764,43 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   onChanged: () => setState(() {}),
                 ),
               ],
+              if (widget.cutting) ...[
+                const SizedBox(height: 12),
+                label(l.markerPhoto),
+                const SizedBox(height: 10),
+                if (_markerPath case final p?)
+                  PickedPhoto(p)
+                else if (_marker case final m?)
+                  MarkerPhoto(marker: m),
+                if (_markerPath != null || _marker != null)
+                  const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _markerBusy ? null : _pickMarker,
+                        icon: _markerBusy
+                            ? const CupertinoActivityIndicator()
+                            : const Icon(CupertinoIcons.camera),
+                        label: Text(
+                          _markerPath != null || _marker != null
+                              ? l.changePhoto
+                              : l.addMarker,
+                        ),
+                      ),
+                    ),
+                    if (_markerPath != null || _marker != null) ...[
+                      const SizedBox(width: 10),
+                      IconButton(
+                        tooltip: l.delete,
+                        color: context.appPalette.danger,
+                        onPressed: _markerBusy ? null : _removeMarker,
+                        icon: const Icon(CupertinoIcons.delete),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
               const SizedBox(height: 20),
               GoldButton(
                 label: l.save,
@@ -699,6 +815,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                         delete: false,
                         orderId: _order,
                         cut: _cut,
+                        markerPath: widget.initial == null ? _markerPath : null,
                       )),
               ),
               if (widget.initial != null) ...[
@@ -716,6 +833,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     delete: true,
                     orderId: null,
                     cut: null,
+                    markerPath: null,
                   )),
                   icon: const Icon(CupertinoIcons.delete),
                   label: Text(l.delete),

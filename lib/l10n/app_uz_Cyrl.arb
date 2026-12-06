@@ -368,5 +368,9 @@
   "cutEstimate": "Тахмин: {n} дона",
   "@cutEstimate": {"placeholders": {"n": {"type": "int"}}},
   "cutDiff": "фарқ {d}",
-  "@cutDiff": {"placeholders": {"d": {"type": "String"}}}
+  "@cutDiff": {"placeholders": {"d": {"type": "String"}}},
+  "markerPhoto": "Маркер (чизма) расми",
+  "addMarker": "Маркер расмини қўшиш",
+  "markerLater": "Ёзув навбатда: интернет келгач, ёзувни очиб маркер расмини қўшинг",
+  "markerFailed": "Ёзув сақланди, лекин расм юкланмади. Ёзувни очиб расмни қайта қўшинг"
 }

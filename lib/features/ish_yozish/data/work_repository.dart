@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import 'package:uuid/uuid.dart';
 
@@ -39,7 +40,13 @@ abstract class WorkRepository {
     DateTime from,
     DateTime to,
   );
-  Future<void> addEntry(WorkDraft draft);
+
+  /// Server id'sini qaytaradi (marker rasmi uchun); navbatga tushsa [QueuedWrite].
+  Future<int?> addEntry(WorkDraft draft);
+
+  /// Bichuv marker rasmi: [filePath] — telefondagi (yoki web'da blob) fayl.
+  Future<void> setMarker(int entryId, String filePath);
+  Future<void> deleteMarker(int entryId);
   Future<void> updateEntry(
     int id, {
     int? quantity,
@@ -249,7 +256,7 @@ class DemoWorkRepository implements WorkRepository {
   }
 
   @override
-  Future<void> addEntry(WorkDraft d) async {
+  Future<int?> addEntry(WorkDraft d) async {
     _ensureCanWrite();
     final worker = _worker(d.workerId);
     if (worker.departmentId != d.departmentId) {
@@ -284,7 +291,39 @@ class DemoWorkRepository implements WorkRepository {
     _syncStock(null, entry);
     _d.store.entries.add(entry);
     _d.notify();
+    return entry.id;
   }
+
+  void _setMarker(int entryId, String? marker) {
+    final i = _index(entryId);
+    if (i < 0) return;
+    final e = _d.store.entries[i];
+    _checkEditable(e);
+    _d.store.entries[i] = WorkEntry(
+      id: e.id,
+      date: e.date,
+      workerId: e.workerId,
+      departmentId: e.departmentId,
+      modelId: e.modelId,
+      typeId: e.typeId,
+      colorId: e.colorId,
+      sizeId: e.sizeId,
+      quantity: e.quantity,
+      recordedAt: e.recordedAt,
+      note: e.note,
+      orderId: e.orderId,
+      writerId: e.writerId,
+      marker: marker,
+    );
+    _d.notify();
+  }
+
+  @override
+  Future<void> setMarker(int entryId, String filePath) async =>
+      _setMarker(entryId, filePath);
+
+  @override
+  Future<void> deleteMarker(int entryId) async => _setMarker(entryId, null);
 
   int _index(int id) => _d.store.entries.indexWhere((e) => e.id == id);
 
@@ -446,6 +485,7 @@ class ApiWorkRepository implements WorkRepository {
     note: j['izoh']?.toString(),
     orderId: asInt(j['buyurtma_id']),
     writerId: asInt(j['yozgan_id']),
+    marker: j['marker_rasm']?.toString(),
   );
 
   static Worker _worker(Map<String, dynamic> j, {int? departmentId}) => Worker(
@@ -709,14 +749,49 @@ class ApiWorkRepository implements WorkRepository {
   };
 
   @override
-  Future<void> addEntry(WorkDraft d) async {
+  Future<int?> addEntry(WorkDraft d) async {
     // Internet bo'lmasa navbatga tushadi (uuid bor — takror yozilmaydi).
     final r = await _ref
         .read(offlineWriterProvider)
         .send('POST', '/ish-yozuvlari', _body(d));
     _refresh();
-    if (r is Queued) throw const QueuedWrite();
+    return switch (r) {
+      Queued() => throw const QueuedWrite(),
+      Sent(:final data) => data is Map ? asInt(data['id']) : null,
+    };
   }
+
+  /// PUT /ish-yozuvlari/{id}/marker (multipart "fayl", 5 MB gacha).
+  /// Baytlar XFile orqali o'qiladi: telefonda ham, web'da ham ishlaydi.
+  @override
+  Future<void> setMarker(int entryId, String filePath) => apiCall(() async {
+    final file = XFile(filePath);
+    final name = file.name.isEmpty ? 'marker.jpg' : file.name;
+    await _dio.put(
+      '/ish-yozuvlari/$entryId/marker',
+      data: FormData.fromMap({
+        'fayl': MultipartFile.fromBytes(
+          await file.readAsBytes(),
+          filename: name,
+          contentType: DioMediaType('image', switch (name
+              .split('.')
+              .last
+              .toLowerCase()) {
+            'png' => 'png',
+            'webp' => 'webp',
+            _ => 'jpeg',
+          }),
+        ),
+      }),
+    );
+    _refresh();
+  });
+
+  @override
+  Future<void> deleteMarker(int entryId) => apiCall(() async {
+    await _dio.delete('/ish-yozuvlari/$entryId/marker');
+    _refresh();
+  });
 
   /// Server faqat soni/izohni o'zgartiradi: qism (tur) yoki rang boshqa
   /// bo'lsa — yangi yozuv qo'shilib, eskisi o'chiriladi.

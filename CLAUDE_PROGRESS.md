@@ -72,7 +72,8 @@ Backend javobi (BACKEND_JAVOB.md, foydalanuvchi yuborgan) asosida. Serverga SSH/
 - [x] Bozorlik (`lib/features/xarajat/`): GET/POST /xarajatlar, bos uchun POST /xarajatlar/{id}/bekor; offline navbat (uuid); omborchi 3-tab, bosh sahifada "bugun sarf" + katta "Харажат ёзиш"; bosda ham qator.
 - [x] Mato kirimida narxni omborchi ham yozadi (oldin faqat bos).
 - [x] Bichuv "Qo'shimcha" (yangi yozuvda, yig'iq): qavat_soni, qavatdagi_dona, mato_kg, mato_metr, mato_eni; taxmin va farq (manfiy — qizil). Faqat > 0 maydonlar yuboriladi.
-- [ ] Marker rasmi (PUT /ish-yozuvlari/{id}/marker): server id kerak (navbatdagi yozuvga keyin), keyingi qadam.
+- [x] Marker rasmi: yangi bichuv yozuvi saqlangach yuklanadi (POST javobidagi id), tahrirda darhol almashtirish/o'chirish; ro'yxatda rasm belgisi, bosilsa katta. Navbatdagi yozuvga — internet kelgach ochib qo'shiladi.
+- [x] Internet tekshiruvi: navbat har 60 s qayta yuboriladi (Wi-Fi bor, internet yo'q holati); mato kirim/chiqimi navbat orqali (sekin internetda takror yozilmaydi); navbatga tushgan mato formasi tozalanadi; rasm yuklanmasa "yozuv saqlandi" deb aytiladi; omborchiga "Yuborilmaganlar" sahifasi ochildi.
 - [ ] Bos/admin uchun yozuvdagi narx/summa.
 - [ ] 2-qism deploy bo'lgach: qabul, oqim, bo'lim bichuv/tartib, 409.
 - Taxmin qilingan javob shakli (`/xarajatlar`): ro'yxat yoki `{xarajatlar: [...]}`; maydonlar id, nomi, summa, izoh, sana/yaratilgan_vaqt, bekor. Serverdan namuna bilan tekshirilsin.

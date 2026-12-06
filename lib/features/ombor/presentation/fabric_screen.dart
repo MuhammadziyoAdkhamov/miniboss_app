@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/routes.dart';
+import '../../../core/sync/offline_writer.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
@@ -205,6 +206,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
   Decimal? _num(TextEditingController c) =>
       Decimal.tryParse(c.text.replaceAll(' ', '').replaceAll(',', '.'));
 
+  void _clear() {
+    _qty.clear();
+    _price.clear();
+    _note.clear();
+  }
+
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
@@ -223,9 +230,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
           );
       if (!mounted) return;
       context.toast(context.l10n.saved);
-      _qty.clear();
-      _price.clear();
-      _note.clear();
+      _clear();
+    } on QueuedWrite catch (e) {
+      // Navbatga tushdi — saqlangan hisoblanadi, qayta bosib yuborilmasin.
+      if (!mounted) return;
+      context.toastError(e);
+      _clear();
     } catch (e) {
       if (mounted) context.toastError(e);
     } finally {

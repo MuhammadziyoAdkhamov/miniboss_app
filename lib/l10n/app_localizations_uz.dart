@@ -1142,6 +1142,20 @@ class AppL10nUz extends AppL10n {
   String cutDiff(String d) {
     return 'farq $d';
   }
+
+  @override
+  String get markerPhoto => 'Marker (chizma) rasmi';
+
+  @override
+  String get addMarker => 'Marker rasmini qoʻshish';
+
+  @override
+  String get markerLater =>
+      'Yozuv navbatda: internet kelgach, yozuvni ochib marker rasmini qoʻshing';
+
+  @override
+  String get markerFailed =>
+      'Yozuv saqlandi, lekin rasm yuklanmadi. Yozuvni ochib rasmni qayta qoʻshing';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -2279,4 +2293,18 @@ class AppL10nUzCyrl extends AppL10nUz {
   String cutDiff(String d) {
     return 'фарқ $d';
   }
+
+  @override
+  String get markerPhoto => 'Маркер (чизма) расми';
+
+  @override
+  String get addMarker => 'Маркер расмини қўшиш';
+
+  @override
+  String get markerLater =>
+      'Ёзув навбатда: интернет келгач, ёзувни очиб маркер расмини қўшинг';
+
+  @override
+  String get markerFailed =>
+      'Ёзув сақланди, лекин расм юкланмади. Ёзувни очиб расмни қайта қўшинг';
 }

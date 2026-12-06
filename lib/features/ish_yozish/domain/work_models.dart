@@ -56,6 +56,7 @@ class WorkEntry {
     this.orderId,
     this.writerId,
     this.pending = false,
+    this.marker,
   });
   final int id;
   final DateTime date;
@@ -72,6 +73,9 @@ class WorkEntry {
   final DateTime? recordedAt;
   final String? note;
   final int? orderId;
+
+  /// Bichuv marker rasmi: server `marker_rasm` (`markerlar/NOM`), demo'da fayl.
+  final String? marker;
 
   /// Internet yo'qligida navbatga tushgan, serverga hali yetmagan yozuv:
   /// server id'si yo'q, shuning uchun tahrirlab/o'chirib bo'lmaydi.
@@ -98,6 +102,7 @@ class WorkEntry {
     orderId: orderId,
     writerId: writerId,
     pending: pending,
+    marker: marker,
   );
 }
 
@@ -222,12 +227,14 @@ class ColorQty {
     this.colorId,
     required this.quantity,
     this.entryId,
+    this.marker,
   });
   final int? typeId;
   final String? componentName;
   final int? colorId;
   final int quantity;
   final int? entryId;
+  final String? marker;
 }
 
 /// Bir model bo'yicha ish: tarkib yozuvlari, jami dona va summa.
@@ -288,6 +295,7 @@ List<ModelWork> groupByModel(
             colorId: entry.colorId,
             quantity: entry.quantity,
             entryId: entry.id,
+            marker: entry.marker,
           ),
       ]);
     }

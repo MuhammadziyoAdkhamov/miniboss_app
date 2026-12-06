@@ -41,6 +41,10 @@ class SyncController extends Notifier<SyncState> {
   WsClient? _ws;
   StreamSubscription<Object?>? _outbox;
 
+  /// Navbatda yozuv bo'lsa har daqiqada yuborishga urinadi: Wi-Fi ulanib
+  /// turib internet qaytsa telefon ulanish o'zgarishini bildirmaydi.
+  Timer? _retry;
+
   @override
   SyncState build() {
     ref.listen(authProvider, (prev, next) {
@@ -110,6 +114,10 @@ class SyncController extends Notifier<SyncState> {
 
   Future<void> start() async {
     _watchOutbox();
+    _retry?.cancel();
+    _retry = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (state.pendingCount > 0) syncAll();
+    });
     await loadReference();
     final token = await ref.read(tokenStorageProvider).access();
     if (token == null) return;
@@ -129,6 +137,8 @@ class SyncController extends Notifier<SyncState> {
   }
 
   void stop() {
+    _retry?.cancel();
+    _retry = null;
     _ws?.stop();
     _ws = null;
     _outbox?.cancel();

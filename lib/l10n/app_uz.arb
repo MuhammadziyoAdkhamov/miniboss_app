@@ -343,5 +343,9 @@
   "foldedWidth": "Buklangan eni",
   "cm": "sm",
   "cutEstimate": "Taxmin: {n} dona",
-  "cutDiff": "farq {d}"
+  "cutDiff": "farq {d}",
+  "markerPhoto": "Marker (chizma) rasmi",
+  "addMarker": "Marker rasmini qoʻshish",
+  "markerLater": "Yozuv navbatda: internet kelgach, yozuvni ochib marker rasmini qoʻshing",
+  "markerFailed": "Yozuv saqlandi, lekin rasm yuklanmadi. Yozuvni ochib rasmni qayta qoʻshing"
 }

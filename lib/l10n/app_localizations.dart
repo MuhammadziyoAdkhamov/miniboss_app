@@ -2165,6 +2165,30 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'фарқ {d}'**
   String cutDiff(String d);
+
+  /// No description provided for @markerPhoto.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Маркер (чизма) расми'**
+  String get markerPhoto;
+
+  /// No description provided for @addMarker.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Маркер расмини қўшиш'**
+  String get addMarker;
+
+  /// No description provided for @markerLater.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ёзув навбатда: интернет келгач, ёзувни очиб маркер расмини қўшинг'**
+  String get markerLater;
+
+  /// No description provided for @markerFailed.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ёзув сақланди, лекин расм юкланмади. Ёзувни очиб расмни қайта қўшинг'**
+  String get markerFailed;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/models/catalog.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/sync/offline_writer.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/date_text.dart';
@@ -229,23 +230,39 @@ class _WorkerDay extends ConsumerWidget {
       return;
     }
     if (!context.mounted) return;
-    await _run(
-      context,
-      ref,
-      (repo) => repo.addEntry(
-        WorkDraft(
-          workerId: worker.id,
-          departmentId: worker.departmentId,
-          modelId: modelId,
-          typeId: r.typeId,
-          colorId: r.colorId,
-          quantity: r.quantity,
-          note: r.note,
-          orderId: r.orderId,
-          cut: r.cut,
-        ),
-      ),
-    );
+    await _run(context, ref, (repo) async {
+      final int? id;
+      try {
+        id = await repo.addEntry(
+          WorkDraft(
+            workerId: worker.id,
+            departmentId: worker.departmentId,
+            modelId: modelId,
+            typeId: r.typeId,
+            colorId: r.colorId,
+            quantity: r.quantity,
+            note: r.note,
+            orderId: r.orderId,
+            cut: r.cut,
+          ),
+        );
+      } on QueuedWrite {
+        // Yozuv navbatda, rasmni hozir biriktirib bo'lmaydi (server id yo'q).
+        if (r.markerPath != null && context.mounted) {
+          context.toast(context.l10n.markerLater);
+          return;
+        }
+        rethrow;
+      }
+      if (r.markerPath case final p? when id != null) {
+        try {
+          await repo.setMarker(id, p);
+        } on Object {
+          // Yozuv saqlangan: qayta yozib yubormasin, faqat rasmni qo'shsin.
+          if (context.mounted) context.toast(context.l10n.markerFailed);
+        }
+      }
+    });
   }
 
   Future<void> _edit(

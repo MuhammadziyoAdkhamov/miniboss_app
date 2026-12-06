@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
+import '../../../core/sync/offline_writer.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/demo/demo_deps.dart';
 import '../domain/fabric_models.dart';
@@ -132,19 +133,19 @@ class ApiFabricRepository implements FabricRepository {
       FabricAction.toCutting => '/ombor/bichuvga',
       FabricAction.defect => '/ombor/brak',
     };
-    await _dio.post(
-      path,
-      data: {
-        'uuid': const Uuid().v4(),
-        'mato_id': fabricId,
-        'miqdor': quantity.toString(),
-        if (action == FabricAction.receive && price != null)
-          'narx': price.toString(),
-        'buyurtma_id': ?orderId,
-        if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
-      },
-    );
+    // Navbat orqali: javob kelmay qolsa (sekin internet) ham bir uuid bilan
+    // qayta yuboriladi — mato ikki marta yozilmaydi; internetsiz navbatga tushadi.
+    final r = await _ref.read(offlineWriterProvider).send('POST', path, {
+      'uuid': const Uuid().v4(),
+      'mato_id': fabricId,
+      'miqdor': quantity.toString(),
+      if (action == FabricAction.receive && price != null)
+        'narx': price.toString(),
+      'buyurtma_id': ?orderId,
+      if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
+    });
     _ref.invalidate(fabricsProvider);
+    if (r is Queued) throw const QueuedWrite();
   });
 
   @override

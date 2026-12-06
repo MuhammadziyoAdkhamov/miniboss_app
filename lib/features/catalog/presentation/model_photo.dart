@@ -91,6 +91,59 @@ class ModelPhoto extends ConsumerWidget {
   }
 }
 
+/// Bichuv marker (chizma) rasmi. Serverda `marker_rasm` = `markerlar/NOM`:
+/// kichigi `/rasmlar/NOM_kichik.webp`, kattasi `/rasmlar/NOM.webp`;
+/// demo'da — fayl yo'li. Bosilsa butun ekranda kattalashtiriladi.
+class MarkerPhoto extends ConsumerWidget {
+  const MarkerPhoto({super.key, required this.marker, this.height = 120});
+  final String marker;
+  final double height;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final api = ref.watch(apiModeProvider);
+    final small = api ? '/rasmlar/${marker}_kichik.webp' : marker;
+    final full = api ? '/rasmlar/$marker.webp' : marker;
+    return GestureDetector(
+      onTap: () => _showFull(context, full),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: ColoredBox(
+            color: context.appPalette.fill,
+            child: _PhotoImage(small, fit: BoxFit.cover),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hali yuborilmagan, telefondan tanlangan rasm (oldindan ko'rish).
+class PickedPhoto extends StatelessWidget {
+  const PickedPhoto(this.path, {super.key, this.height = 120});
+  final String path;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: SizedBox(
+      height: height,
+      width: double.infinity,
+      child: kIsWeb
+          ? Image.network(path, fit: BoxFit.cover)
+          : Image.file(File(path), fit: BoxFit.cover),
+    ),
+  );
+}
+
+/// Bichuv marker rasmini butun ekranda ochadi.
+Future<void> showMarkerFull(BuildContext context, WidgetRef ref, String m) =>
+    _showFull(context, ref.read(apiModeProvider) ? '/rasmlar/$m.webp' : m);
+
 /// Demo'da — telefondagi fayl, serverda — token bilan olingan rasm.
 class _PhotoImage extends ConsumerWidget {
   const _PhotoImage(this.src, {required this.fit});
