@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/demo/demo_deps.dart';
@@ -224,8 +225,10 @@ class ApiCatalogRepository implements CatalogRepository {
     () async => _dio.put(
       '/modellar/$modelId/rasm',
       data: FormData.fromMap({
-        'fayl': await MultipartFile.fromFile(
-          filePath,
+        // Baytlar XFile orqali: telefonda ham, web'da (blob) ham ishlaydi.
+        'fayl': MultipartFile.fromBytes(
+          await XFile(filePath).readAsBytes(),
+          filename: 'rasm.${filePath.split('.').last.toLowerCase()}',
           contentType: DioMediaType('image', switch (filePath
               .split('.')
               .last
