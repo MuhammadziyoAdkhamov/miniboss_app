@@ -24,6 +24,7 @@
   "newSale": "Sotuv yozish",
   "writer": "Yozgan: {name}",
   "roleSeller": "Sotuvchi",
+  "roleWarehouse": "Omborchi",
   "roleTailor": "Ishchi",
   "pinSet": "PIN oʻrnating",
   "pinRepeat": "PIN-ni takrorlang",

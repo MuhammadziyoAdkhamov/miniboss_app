@@ -78,6 +78,15 @@ List<AppDestination> destinationsFor(BuildContext context, Role role) {
       ),
       mySalary,
     ],
+    Role.omborchi => [
+      home,
+      d(
+        Routes.fabric,
+        l.warehouse,
+        CupertinoIcons.cube_box,
+        CupertinoIcons.cube_box_fill,
+      ),
+    ],
     Role.tikuvchi => [
       home,
       d(

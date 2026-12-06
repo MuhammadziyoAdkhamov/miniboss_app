@@ -67,6 +67,9 @@ class HomeScreen extends ConsumerWidget {
               const _ManagerList(admin: false),
             ],
             Role.sotuvchi => const [_SellerSection()],
+            Role.omborchi => [
+              GroupSection(children: [_fabricRow(context, ref)]),
+            ],
             Role.tikuvchi => [_TailorSection(workerId: user.id)],
           },
         ],

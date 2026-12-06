@@ -91,6 +91,9 @@ class AppL10nUz extends AppL10n {
   String get roleSeller => 'Sotuvchi';
 
   @override
+  String get roleWarehouse => 'Omborchi';
+
+  @override
   String get roleTailor => 'Ishchi';
 
   @override
@@ -1167,6 +1170,9 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get roleSeller => 'Сотувчи';
+
+  @override
+  String get roleWarehouse => 'Омборчи';
 
   @override
   String get roleTailor => 'Ишчи';

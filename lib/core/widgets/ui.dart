@@ -49,6 +49,7 @@ String roleLabel(AppL10n l, Role r) => switch (r) {
   Role.admin => l.roleAdmin,
   Role.boshqaruvchi => l.roleManager,
   Role.sotuvchi => l.roleSeller,
+  Role.omborchi => l.roleWarehouse,
   Role.tikuvchi => l.roleTailor,
 };
 

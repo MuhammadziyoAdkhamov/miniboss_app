@@ -24,7 +24,14 @@ String apiDate(DateTime d) =>
 
 DateTime parseDay(String s) => DateTime.parse(s);
 
-DateTime parseUtc(String s) => DateTime.parse(s).toLocal();
+/// Server vaqti (UTC yoki +05:00) → Toshkent devor soati (telefon zonasidan
+/// qat'i nazar). Zonasiz matn o'zgarishsiz qoladi.
+DateTime parseUtc(String s) {
+  final d = DateTime.parse(s);
+  if (!d.isUtc) return d;
+  final t = d.add(const Duration(hours: 5));
+  return DateTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+}
 
 /// Toshkent hozirgi kuni (UTC+5, yoz/qish vaqti yo'q).
 DateTime tashkentToday() {

@@ -246,6 +246,12 @@ abstract class AppL10n {
   /// **'Сотувчи'**
   String get roleSeller;
 
+  /// No description provided for @roleWarehouse.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Омборчи'**
+  String get roleWarehouse;
+
   /// No description provided for @roleTailor.
   ///
   /// In uz_Cyrl, this message translates to:

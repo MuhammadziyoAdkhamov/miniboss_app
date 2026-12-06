@@ -3,6 +3,7 @@ enum Role {
   admin,
   boshqaruvchi,
   sotuvchi,
+  omborchi,
   tikuvchi;
 
   /// Ish yozadigan rollar (bo'limlar, ishchilar).
@@ -11,7 +12,7 @@ enum Role {
   /// Ishbay narx va summa ko'rinadi.
   bool get seesMoney => this == bos || this == admin;
 
-  /// Ilovada sahifasi bor rolmi (masalan `omborchi` hozircha yo'q).
+  /// Ilovada sahifasi bor rolmi (serverda bo'lib, ilovada yo'q rol bilan kirilmaydi).
   static bool isSupported(String s) => Role.values.any((r) => r.name == s);
 
   static Role parse(String s) =>

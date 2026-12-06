@@ -43,7 +43,7 @@ const _access = <String, Set<Role>>{
   Routes.sale: {Role.sotuvchi},
   Routes.sales: {Role.bos, Role.sotuvchi},
   Routes.customers: {Role.sotuvchi},
-  Routes.fabric: {Role.bos},
+  Routes.fabric: {Role.bos, Role.omborchi},
   Routes.salary: {Role.bos},
   Routes.mySalary: {Role.sotuvchi, Role.tikuvchi},
   Routes.orders: {Role.bos, Role.sotuvchi, Role.boshqaruvchi},
