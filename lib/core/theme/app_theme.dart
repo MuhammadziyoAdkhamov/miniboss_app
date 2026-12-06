@@ -1,0 +1,271 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
+  final palette = AppPalette.forMode(mode);
+  final brightness = mode == AppThemeMode.light
+      ? Brightness.light
+      : Brightness.dark;
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: palette.accent,
+    onPrimary: palette.onAccent,
+    secondary: palette.accent,
+    onSecondary: palette.onAccent,
+    error: palette.danger,
+    onError: palette.onAccent,
+    surface: palette.surface,
+    onSurface: palette.text,
+    surfaceContainerHighest: palette.surface2,
+    outline: palette.outline,
+    outlineVariant: palette.outline,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: palette.text,
+    onInverseSurface: palette.surface,
+    inversePrimary: palette.accent,
+  );
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    extensions: [palette],
+    scaffoldBackgroundColor: palette.bg,
+    visualDensity: VisualDensity.standard,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: palette.fill,
+    hoverColor: palette.surface2,
+  );
+  OutlineInputBorder border([Color? color]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: color == null
+        ? BorderSide.none
+        : BorderSide(color: color, width: 1.5),
+  );
+  const cupertino = CupertinoPageTransitionsBuilder();
+  final text = base.textTheme
+      .merge(
+        const TextTheme(
+          displaySmall: TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.37,
+          ),
+          headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          titleMedium: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          titleSmall: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          bodyLarge: TextStyle(fontSize: 18),
+          bodyMedium: TextStyle(fontSize: 17),
+          bodySmall: TextStyle(fontSize: 16),
+          labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          labelMedium: TextStyle(fontSize: 16),
+        ),
+      )
+      .apply(bodyColor: palette.text, displayColor: palette.text);
+
+  return base.copyWith(
+    textTheme: text,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: cupertino,
+        TargetPlatform.iOS: cupertino,
+        TargetPlatform.windows: cupertino,
+        TargetPlatform.macOS: cupertino,
+        TargetPlatform.linux: cupertino,
+      },
+    ),
+    cupertinoOverrideTheme: CupertinoThemeData(
+      brightness: brightness,
+      primaryColor: palette.accent,
+      scaffoldBackgroundColor: palette.bg,
+      barBackgroundColor: palette.surface,
+      textTheme: CupertinoTextThemeData(
+        primaryColor: palette.accent,
+        tabLabelTextStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
+      ),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.bg,
+      foregroundColor: palette.accent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+      toolbarHeight: 64,
+      titleSpacing: 16,
+      titleTextStyle: text.headlineMedium!.copyWith(color: palette.text),
+      iconTheme: IconThemeData(color: palette.accent, size: 26),
+      actionsIconTheme: IconThemeData(color: palette.accent, size: 26),
+    ),
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) =>
+          const Icon(CupertinoIcons.chevron_back, size: 28),
+    ),
+    listTileTheme: ListTileThemeData(
+      minVerticalPadding: 12,
+      iconColor: palette.accent,
+      titleTextStyle: TextStyle(fontSize: 17, color: palette.text),
+      subtitleTextStyle: TextStyle(fontSize: 15, color: palette.muted),
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    dividerTheme: DividerThemeData(
+      color: palette.outline,
+      space: 1,
+      thickness: 0.5,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: palette.surface2,
+      border: border(),
+      enabledBorder: border(),
+      focusedBorder: border(palette.accent),
+      errorBorder: border(palette.danger),
+      labelStyle: TextStyle(color: palette.muted, fontSize: 17),
+      floatingLabelStyle: TextStyle(color: palette.accent, fontSize: 17),
+      hintStyle: TextStyle(color: palette.muted, fontSize: 17),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
+        minimumSize: const Size.fromHeight(52),
+        elevation: 0,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.accent,
+        backgroundColor: palette.surface,
+        side: BorderSide.none,
+        minimumSize: const Size.fromHeight(52),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: palette.accent,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: palette.accent),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: palette.accent,
+      foregroundColor: palette.onAccent,
+      elevation: 2,
+      extendedTextStyle: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+      ),
+      shape: const StadiumBorder(),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.surface2,
+      contentTextStyle: TextStyle(
+        color: palette.text,
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+      ),
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      titleTextStyle: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
+      contentTextStyle: TextStyle(fontSize: 17, color: palette.text),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.bg,
+      modalBackgroundColor: palette.bg,
+      dragHandleColor: palette.chevron,
+      dragHandleSize: const Size(40, 5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: palette.surface,
+      indicatorColor: Colors.transparent,
+      selectedIconTheme: IconThemeData(color: palette.accent, size: 26),
+      unselectedIconTheme: IconThemeData(color: palette.gray, size: 26),
+      selectedLabelTextStyle: TextStyle(
+        color: palette.accent,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: palette.gray,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: palette.surface2,
+        selectedBackgroundColor: palette.surface,
+        selectedForegroundColor: palette.text,
+        foregroundColor: palette.text,
+        side: BorderSide.none,
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    ),
+    tabBarTheme: TabBarThemeData(
+      tabAlignment: TabAlignment.start,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+      labelColor: palette.accent,
+      unselectedLabelColor: palette.muted,
+      indicatorColor: palette.accent,
+      indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: palette.outline,
+      labelStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStatePropertyAll(palette.onAccent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? palette.success
+            : palette.fill,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: palette.surface,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: palette.accent,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.accent),
+  );
+}

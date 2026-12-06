@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/buyurtma/data/order_repository.dart';
+import '../../features/ish_yozish/data/work_repository.dart';
+import '../../features/ombor/data/fabric_repository.dart';
+import '../../features/oylik/data/salary_repository.dart';
+import '../../features/sotuv/data/sale_repository.dart';
+
+import '../../data/local/database_provider.dart';
+import '../../features/auth/presentation/auth_controller.dart';
+import '../network/api_exception.dart';
+import '../network/dio_provider.dart';
+import '../storage/settings.dart';
+import 'sync_service.dart';
+import 'ws_client.dart';
+
+class SyncState {
+  const SyncState({this.online = true, this.pendingCount = 0});
+  final bool online;
+  final int pendingCount;
+
+  SyncState copyWith({bool? online, int? pendingCount}) => SyncState(
+    online: online ?? this.online,
+    pendingCount: pendingCount ?? this.pendingCount,
+  );
+}
+
+class SyncController extends Notifier<SyncState> {
+  late final SyncService _service = SyncService(ref);
+  WsClient? _ws;
+  StreamSubscription<Object?>? _outbox;
+
+  @override
+  SyncState build() {
+    ref.listen(authProvider, (prev, next) {
+      if (next is AuthLoggedIn && !next.demo) {
+        start();
+      } else {
+        stop();
+      }
+    });
+    ref.listen(connectivityProvider, (_, next) {
+      if (next.value case final results?) _onConnectivity(results);
+    });
+    ref.onDispose(stop);
+    return const SyncState();
+  }
+
+  void _onConnectivity(List<ConnectivityResult> results) {
+    final online = results.any((r) => r != ConnectivityResult.none);
+    final wasOffline = !state.online;
+    state = state.copyWith(online: online);
+    if (online && wasOffline) {
+      syncAll();
+      _ws?.stop();
+      _ws?.start();
+    }
+  }
+
+  /// Navbatdagi ish yozuvlari o'zgarsa (qo'shildi, yuborildi, rad etildi,
+  /// o'chirildi) — ro'yxatlar qayta o'qiladi: "yuborilmagan" belgisi
+  /// yo'qoladi, o'rniga server yozuvi chiqadi. Faqat server sessiyasida.
+  void _watchOutbox() {
+    _outbox?.cancel();
+    String? workOps;
+    _outbox = ref.read(databaseProvider).watchOutbox().listen((rows) {
+      state = state.copyWith(
+        pendingCount: rows.where((r) => r.status == 'kutmoqda').length,
+      );
+      final ops = [
+        for (final r in rows)
+          if (isPendingWorkOp(r)) r.opId,
+      ].join(',');
+      if (workOps != null && ops != workOps) refreshWorkLists(ref);
+      workOps = ops;
+    });
+  }
+
+  Future<void> start() async {
+    _watchOutbox();
+    final token = await ref.read(tokenStorageProvider).access();
+    if (token == null) return;
+    final baseUrl = ref.read(settingsProvider).wsUrl;
+    _ws?.stop();
+    _ws = WsClient(
+      url: '$baseUrl/ws?token=$token',
+      onChanged: syncAll,
+      onExpired: _refreshAndReconnect,
+    )..start();
+    await loadReference();
+    await syncAll();
+  }
+
+  Future<void> _refreshAndReconnect() async {
+    try {
+      await apiCall(() => ref.read(dioProvider).get('/auth/men'));
+    } on ApiException {
+      return;
+    }
+    _ws?.stop();
+    await start();
+  }
+
+  void stop() {
+    _ws?.stop();
+    _ws = null;
+    _outbox?.cancel();
+    _outbox = null;
+  }
+
+  Future<void> loadReference() => _service.loadReference();
+
+  /// Serverdan "o'zgarish" xabari kelganda: navbatni yuborib, ekranlardagi
+  /// ma'lumotni qayta o'qiydi — bos boshqaruvchi yozganini darrov ko'radi.
+  Future<void> syncAll() async {
+    await _service.syncAll();
+    if (!ref.mounted) return;
+    refreshWorkLists(ref);
+    ref.invalidate(stockProvider);
+    ref.invalidate(salesProvider);
+    ref.invalidate(ordersProvider);
+    ref.invalidate(orderProvider);
+    ref.invalidate(fabricsProvider);
+    ref.invalidate(periodsProvider);
+    ref.invalidate(salaryReportProvider);
+    ref.invalidate(mySalaryProvider);
+  }
+
+  Future<void> requestSync() => _service.syncAll();
+}
+
+final connectivityProvider = StreamProvider<List<ConnectivityResult>>(
+  (ref) => Connectivity().onConnectivityChanged,
+);
+
+final syncProvider = NotifierProvider<SyncController, SyncState>(
+  SyncController.new,
+);

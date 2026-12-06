@@ -1,0 +1,190 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/catalog_repository.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/date_text.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/order_repository.dart';
+import '../domain/order_models.dart';
+import 'orders_screen.dart';
+
+class OrderDetailScreen extends ConsumerWidget {
+  const OrderDetailScreen({super.key, required this.id});
+  final int id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final state = ref.watch(authProvider);
+    final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
+    final order = ref.watch(orderProvider(id));
+    final catalog = ref.watch(catalogProvider).value;
+
+    return AppShell(
+      title: order.hasValue
+          ? context.tr(catalog?.model(order.requireValue.modelId) ?? l.orders)
+          : l.orders,
+      activePath: Routes.orders,
+      child: AsyncValueView(
+        value: order,
+        onRetry: () => ref.invalidate(orderProvider(id)),
+        builder: (o) => PageList(
+          children: [
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Pill(
+                        orderStatusLabel(l, o.status),
+                        color: orderStatusColor(context, o.status),
+                      ),
+                      if (o.isOverdue(tashkentToday())) ...[
+                        const SizedBox(width: 8),
+                        Pill(
+                          l.overdue,
+                          color: context.appPalette.danger,
+                          icon: CupertinoIcons.exclamationmark_triangle_fill,
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (o.customerName != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      context.tr(o.customerName!),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  ProgressLine(percent: o.percent),
+                  const SizedBox(height: 10),
+                  _kv(context, l.plan, l.pcsShort(o.plan)),
+                  _kv(
+                    context,
+                    l.ready,
+                    '${l.pcsShort(o.ready)} (${o.percent.toStringAsFixed(0)}%)',
+                  ),
+                  _kv(context, l.sold, l.pcsShort(o.sold)),
+                  if (o.deadline != null)
+                    _kv(context, l.deadline, shortDate(o.deadline!)),
+                  if (o.note != null) _kv(context, l.note, context.tr(o.note!)),
+                ],
+              ),
+            ),
+            if (o.lines.isNotEmpty)
+              SectionCard(
+                title: l.composition,
+                child: Column(
+                  children: [
+                    for (final line in o.lines)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    context.tr(
+                                      [
+                                            catalog?.type(line.typeId),
+                                            catalog?.color(line.colorId),
+                                            catalog?.size(line.sizeId),
+                                          ]
+                                          .where(
+                                            (e) => e != null && e.isNotEmpty,
+                                          )
+                                          .join(' · '),
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${l.pcsShort(line.ready)} / ${l.pcsShort(line.plan)}',
+                                  style: TextStyle(
+                                    color: context.appPalette.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ProgressLine(percent: line.percent),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            if (isBos &&
+                (o.status == OrderStatus.yangi ||
+                    o.status == OrderStatus.jarayonda))
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          _setStatus(context, ref, o.id, OrderStatus.bekor),
+                      child: Text(l.statusCancelled),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GoldButton(
+                      label: l.statusDone,
+                      icon: CupertinoIcons.checkmark,
+                      onPressed: () =>
+                          _setStatus(context, ref, o.id, OrderStatus.tugadi),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setStatus(
+    BuildContext context,
+    WidgetRef ref,
+    int id,
+    OrderStatus status,
+  ) async {
+    final l = context.l10n;
+    final question = status == OrderStatus.bekor
+        ? l.orderCancelQuestion
+        : l.orderDoneQuestion;
+    if (!await confirmDialog(context, question)) return;
+    try {
+      await ref.read(orderRepositoryProvider).setStatus(id, status);
+      if (context.mounted) context.toast(l.saved);
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+    }
+  }
+
+  Widget _kv(BuildContext context, String k, String v) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(k, style: TextStyle(color: context.appPalette.muted)),
+        ),
+        Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
+}

@@ -1,0 +1,437 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/date_text.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
+import '../../../core/widgets/excel_button.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../ish_yozish/presentation/model_work_card.dart';
+import '../data/salary_repository.dart';
+import '../domain/salary_models.dart';
+
+class SalaryScreen extends ConsumerStatefulWidget {
+  const SalaryScreen({super.key});
+
+  @override
+  ConsumerState<SalaryScreen> createState() => _SalaryScreenState();
+}
+
+class _SalaryScreenState extends ConsumerState<SalaryScreen> {
+  int? _periodId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final periods = ref.watch(periodsProvider);
+
+    return AppShell(
+      title: l.salary,
+      activePath: Routes.salary,
+      child: AsyncValueView(
+        value: periods,
+        onRetry: () => ref.invalidate(periodsProvider),
+        builder: (list) {
+          if (list.isEmpty) return const EmptyState();
+          final id =
+              _periodId ??
+              (list.where((p) => !p.closed).firstOrNull ?? list.first).id;
+          final period = list.firstWhere(
+            (p) => p.id == id,
+            orElse: () => list.first,
+          );
+          final report = ref.watch(salaryReportProvider(period.id));
+          return PageList(
+            onRefresh: () => ref.invalidate(periodsProvider),
+            children: [
+              ChoiceGroup<int>(
+                choices: [
+                  for (final p in list)
+                    Choice(p.id, rangeLabel(context, p.start, p.end)),
+                ],
+                value: period.id,
+                onChanged: (v) => setState(() => _periodId = v),
+              ),
+              AsyncValueView(
+                value: report,
+                onRetry: () => ref.invalidate(salaryReportProvider(period.id)),
+                builder: (r) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TotalCard(report: r),
+                    const SizedBox(height: 22),
+                    GroupSection(
+                      children: [
+                        for (final row in r.rows)
+                          _RowTile(row: row, periodId: period.id),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    ExcelButton(
+                      path: '/oylik/davrlar/${period.id}/excel',
+                      fileName: 'oylik_${period.id}.xlsx',
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => ref
+                          .read(salaryRepositoryProvider)
+                          .setClosed(period.id, !period.closed),
+                      icon: Icon(
+                        period.closed
+                            ? CupertinoIcons.lock_open
+                            : CupertinoIcons.lock,
+                      ),
+                      label: Text(
+                        period.closed ? l.reopenPeriod : l.closePeriod,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TotalCard extends StatelessWidget {
+  const _TotalCard({required this.report});
+  final SalaryReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GroupSection(
+          children: [
+            GroupRow(
+              title: l.earned,
+              value: somText(context, report.totalPayable),
+            ),
+            GroupRow(
+              title: l.paidLabel,
+              value: somText(context, report.totalPaid),
+              valueColor: context.appPalette.success,
+            ),
+            GroupRow(
+              title: l.balanceLabel,
+              value: somText(context, report.totalPayable - report.totalPaid),
+              valueColor: context.appPalette.text,
+            ),
+          ],
+        ),
+        if (report.period.closed || report.unpriced > 0) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (report.period.closed)
+                Pill(
+                  l.periodClosed,
+                  color: context.appPalette.muted,
+                  icon: CupertinoIcons.lock,
+                ),
+              if (report.unpriced > 0)
+                Pill(
+                  l.unpricedWarning(report.unpriced),
+                  color: context.appPalette.danger,
+                  icon: CupertinoIcons.exclamationmark_triangle_fill,
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Daftardagidek: ism — summa; pastida dona va qoldiq (yoki "to'langan").
+class _RowTile extends StatelessWidget {
+  const _RowTile({required this.row, required this.periodId});
+  final SalaryRow row;
+  final int periodId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final owed = row.balance > Decimal.zero;
+    return InkWell(
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _RowSheet(periodId: periodId, rowId: row.id),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr(row.fio),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  fmtNum(row.total),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: context.appPalette.text,
+                    fontSize: 20,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    row.fixed ? l.monthlySalary : l.piecesWorked(row.pieces),
+                    style: TextStyle(
+                      color: context.appPalette.muted,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                if (owed)
+                  Flexible(
+                    child: Text(
+                      l.balanceAmount(fmtNum(row.balance)),
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        color: context.appPalette.muted,
+                        fontSize: 16,
+                      ),
+                    ),
+                  )
+                else if (!row.fixed &&
+                    row.pieces > 0 &&
+                    row.total <= Decimal.zero)
+                  Flexible(
+                    child: Text(
+                      l.noRateYet,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        color: AppColors.orange,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else ...[
+                  Icon(
+                    CupertinoIcons.checkmark_circle_fill,
+                    size: 18,
+                    color: context.appPalette.success,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    l.paidLabel,
+                    style: TextStyle(
+                      color: context.appPalette.success,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RowSheet extends ConsumerWidget {
+  const _RowSheet({required this.periodId, required this.rowId});
+  final int periodId;
+  final int rowId;
+
+  Future<void> _run(BuildContext context, Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final report = ref.watch(salaryReportProvider(periodId)).value;
+    final row = report?.rows.where((r) => r.id == rowId).firstOrNull;
+    if (report == null || row == null) return const SizedBox(height: 120);
+    final repo = ref.read(salaryRepositoryProvider);
+    final closed = report.period.closed;
+
+    Widget line(String label, Object value, {Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+            ),
+          ),
+          Text(
+            somText(context, value),
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              context.tr(row.fio),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: context.appPalette.text,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (row.fixed)
+              line(l.monthlySalary, row.earned)
+            else ...[
+              Text(
+                l.workDone,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              WorkBreakdown(
+                workerId: row.workerId,
+                from: report.period.start,
+                to: report.period.end,
+              ),
+            ],
+            const SizedBox(height: 8),
+            line(l.earned, row.earned),
+            line(l.bonus, row.bonus, color: context.appPalette.success),
+            line(l.penalty, row.penalty, color: context.appPalette.danger),
+            const Divider(),
+            line(l.salaryTotal, row.total, color: context.appPalette.text),
+            line(l.paidLabel, row.paid),
+            line(l.balanceLabel, row.balance),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: closed
+                        ? null
+                        : () async {
+                            final v = await askNumber(
+                              context,
+                              title: l.bonus,
+                              initial: row.bonus.toBigInt().toInt(),
+                            );
+                            if (v != null && context.mounted) {
+                              await _run(
+                                context,
+                                () => repo.setBonusPenalty(
+                                  periodId,
+                                  rowId,
+                                  bonus: Decimal.fromInt(v),
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(l.bonus),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: closed
+                        ? null
+                        : () async {
+                            final v = await askNumber(
+                              context,
+                              title: l.penalty,
+                              initial: row.penalty.toBigInt().toInt(),
+                            );
+                            if (v != null && context.mounted) {
+                              await _run(
+                                context,
+                                () => repo.setBonusPenalty(
+                                  periodId,
+                                  rowId,
+                                  penalty: Decimal.fromInt(v),
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(l.penalty),
+                  ),
+                ),
+              ],
+            ),
+            if (closed)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l.periodClosed,
+                  style: TextStyle(color: context.appPalette.muted),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 12),
+            GoldButton(
+              label: l.payNow,
+              icon: CupertinoIcons.money_dollar_circle,
+              onPressed: row.balance <= Decimal.zero
+                  ? null
+                  : () async {
+                      final v = await askNumber(
+                        context,
+                        title: l.payAmount,
+                        initial: row.balance.toBigInt().toInt(),
+                      );
+                      if (v != null && v > 0 && context.mounted) {
+                        await _run(
+                          context,
+                          () => repo.pay(periodId, rowId, Decimal.fromInt(v)),
+                        );
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

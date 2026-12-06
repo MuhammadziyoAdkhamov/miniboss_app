@@ -1,0 +1,122 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/sync/sync_controller.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../../data/local/database.dart';
+import '../../../data/local/database_provider.dart';
+
+class OutboxScreen extends ConsumerWidget {
+  const OutboxScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final sync = ref.watch(syncProvider);
+    final rows = ref.watch(databaseProvider).watchOutbox();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.unsent),
+        leading: IconButton(
+          icon: const Icon(CupertinoIcons.chevron_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
+        ),
+        actions: [
+          IconButton(
+            tooltip: l.retry,
+            onPressed: sync.online
+                ? () => ref.read(syncProvider.notifier).requestSync()
+                : null,
+            icon: const Icon(CupertinoIcons.refresh),
+          ),
+        ],
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: StreamBuilder<List<OutboxData>>(
+            stream: rows,
+            builder: (context, snapshot) {
+              final items = snapshot.data ?? const [];
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (items.isEmpty) {
+                return Center(
+                  child: Text(
+                    l.saved,
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: context.appPalette.muted,
+                    ),
+                  ),
+                );
+              }
+              return PageList(
+                onRefresh: () => ref.read(syncProvider.notifier).requestSync(),
+                children: [
+                  SectionCard(
+                    title: '${l.unsent} · ${items.length}',
+                    child: Column(
+                      children: [
+                        for (final op in items)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              op.status == 'rad_etildi'
+                                  ? CupertinoIcons.exclamationmark_triangle
+                                  : CupertinoIcons.cloud_upload,
+                              color: op.status == 'rad_etildi'
+                                  ? context.appPalette.danger
+                                  : context.appPalette.accent,
+                            ),
+                            title: Text(op.path),
+                            subtitle: Text(
+                              op.status == 'rad_etildi'
+                                  ? (op.error?.isNotEmpty == true
+                                        ? op.error!
+                                        : l.retry)
+                                  : (sync.online ? l.queued : l.offline),
+                            ),
+                            trailing: PopupMenuButton<String>(
+                              onSelected: (value) async {
+                                final db = ref.read(databaseProvider);
+                                if (value == 'retry') {
+                                  await db.requeueOp(op.opId);
+                                  await ref
+                                      .read(syncProvider.notifier)
+                                      .requestSync();
+                                } else if (value == 'delete') {
+                                  await db.removeOp(op.opId);
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: 'retry',
+                                  child: Text(l.retry),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text(l.delete),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

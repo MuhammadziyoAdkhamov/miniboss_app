@@ -1,0 +1,443 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/sync/offline_writer.dart';
+
+import '../../../core/data/catalog_repository.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../../catalog/presentation/edit_sheets.dart';
+import '../../catalog/presentation/models_screen.dart';
+import '../data/sale_repository.dart';
+import '../domain/sale_models.dart';
+
+class SaleScreen extends ConsumerStatefulWidget {
+  const SaleScreen({super.key});
+
+  @override
+  ConsumerState<SaleScreen> createState() => _SaleScreenState();
+}
+
+class _SaleScreenState extends ConsumerState<SaleScreen> {
+  int? _model;
+  int? _type;
+  int? _color;
+  int? _size;
+  int? _customer;
+  bool _busy = false;
+  final _qtyCtl = TextEditingController();
+  final _price = TextEditingController();
+
+  @override
+  void dispose() {
+    _qtyCtl.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  int get _qty => int.tryParse(_qtyCtl.text) ?? 0;
+
+  Iterable<int> _distinct(Iterable<int?> v) => v.whereType<int>().toSet();
+
+  List<Choice<int>> _choices(
+    Iterable<int> ids,
+    String Function(int) name, {
+    Color? Function(int)? dot,
+  }) => [
+    for (final id in ids) Choice(id, context.tr(name(id)), dot: dot?.call(id)),
+  ];
+
+  StockRow? _row(List<StockRow> rows) {
+    final matches = rows
+        .where((r) => r.modelId == _model && r.typeId == _type)
+        .toList();
+    if (matches.isEmpty) return null;
+    final needsColor = matches.any((r) => r.colorId != null);
+    final needsSize = matches.any((r) => r.sizeId != null);
+    if ((needsColor && _color == null) || (needsSize && _size == null)) {
+      return null;
+    }
+    for (final r in matches) {
+      if (r.colorId == _color && r.sizeId == _size) return r;
+    }
+    return null;
+  }
+
+  /// Tanlov bitta bo'lsa o'zi tanlanadi: model → qism → rang → razmer.
+  void _autoPick(List<StockRow> rows) {
+    final m = rows.where((r) => r.modelId == _model);
+    if (_model == null) return;
+    final types = _distinct(m.map((r) => r.typeId));
+    if (_type == null && types.length == 1) _type = types.first;
+    if (_type == null) return;
+    final t = m.where((r) => r.typeId == _type);
+    final colors = _distinct(t.map((r) => r.colorId));
+    if (_color == null && colors.length == 1) _color = colors.first;
+    final sizes = _distinct(
+      t
+          .where((r) => _color == null || r.colorId == _color)
+          .map((r) => r.sizeId),
+    );
+    if (_size == null && sizes.length == 1) _size = sizes.first;
+  }
+
+  Decimal? get _priceValue =>
+      Decimal.tryParse(_price.text.replaceAll(' ', '').replaceAll(',', '.'));
+
+  void _clearForm() {
+    setState(() {
+      _model = _type = _color = _size = null;
+      _customer = null;
+    });
+    _qtyCtl.clear();
+    _price.clear();
+  }
+
+  Future<void> _save(StockRow row) async {
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(saleRepositoryProvider)
+          .addSale(
+            SaleDraft(
+              modelId: row.modelId,
+              typeId: row.typeId,
+              colorId: row.colorId,
+              sizeId: row.sizeId,
+              quantity: _qty,
+              customerId: _customer,
+              price: _priceValue,
+            ),
+          );
+      if (!mounted) return;
+      context.toast(context.l10n.saved);
+      _clearForm();
+    } on QueuedWrite catch (e) {
+      // Telefonda saqlandi, internet kelganda yuboriladi — forma tozalanadi,
+      // aks holda qayta bosilib, ikki marta yozilib qoladi.
+      if (!mounted) return;
+      context.toastError(e);
+      _clearForm();
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addCustomer() async {
+    final l = context.l10n;
+    final input = await askText(
+      context,
+      title: l.newCustomer,
+      label: l.customerName,
+    );
+    final name = input?.trim();
+    if (name == null || name.length < 2) return;
+    try {
+      final created = await ref.read(saleRepositoryProvider).addCustomer(name);
+      if (mounted) setState(() => _customer = created.id);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final state = ref.watch(authProvider);
+    final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
+    final canEdit =
+        state is AuthLoggedIn &&
+        (state.user.role == Role.bos || state.user.role == Role.admin);
+    final stock = ref.watch(stockProvider);
+    final catalog = ref.watch(catalogProvider);
+    final rowsNow = stock.value;
+    final row = rowsNow == null ? null : _row(rowsNow);
+    final saveBtn = GoldButton(
+      label: l.save,
+      icon: CupertinoIcons.checkmark,
+      busy: _busy,
+      onPressed:
+          row != null && _qty > 0 && row.quantity >= _qty && _customer != null
+          ? () => _save(row)
+          : null,
+    );
+
+    final matches = (rowsNow ?? const <StockRow>[]).where(
+      (r) => r.modelId == _model && r.typeId == _type,
+    );
+    final needs = [
+      if (_model == null) l.model,
+      if (_type == null) l.itemType,
+      if (_color == null && matches.any((r) => r.colorId != null)) l.color,
+      if (_size == null && matches.any((r) => r.sizeId != null)) l.size,
+      if (_qty <= 0) l.quantityQuestion,
+      if (_customer == null) l.pickCustomerFirst,
+    ];
+    final missing = needs.isEmpty ? null : MissingHint(needs);
+
+    final product = SectionCard(
+      child: AsyncValueView(
+        value: stock,
+        onRetry: () => ref.invalidate(stockProvider),
+        builder: (rows) => AsyncValueView(
+          value: catalog,
+          builder: (c) {
+            final typeRows = rows.where((r) => r.modelId == _model);
+            final colorRows = typeRows.where((r) => r.typeId == _type);
+            final sizeRows = colorRows.where(
+              (r) => _color == null || r.colorId == _color,
+            );
+            final left = row == null ? 0 : row.quantity - _qty;
+            final enough = row != null && left >= 0;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label(l.model),
+                ChoiceGroup<int>(
+                  choices: _choices(
+                    _distinct(rows.map((r) => r.modelId)),
+                    c.model,
+                  ),
+                  value: _model,
+                  onChanged: (v) => setState(() {
+                    _model = v;
+                    _type = _color = _size = null;
+                    _autoPick(rows);
+                  }),
+                  onLongPress: canEdit
+                      ? (id) => openModelForm(
+                          context,
+                          ref,
+                          model: c.models.firstWhere((m) => m.id == id),
+                        )
+                      : null,
+                ),
+                if (_model != null) ...[
+                  _label(l.itemType),
+                  ChoiceGroup<int>(
+                    choices: _choices(
+                      _distinct(typeRows.map((r) => r.typeId)),
+                      c.type,
+                    ),
+                    value: _type,
+                    onChanged: (v) => setState(() {
+                      _type = v;
+                      _color = _size = null;
+                      _autoPick(rows);
+                    }),
+                  ),
+                ],
+                if (_type != null &&
+                    _distinct(colorRows.map((r) => r.colorId)).isNotEmpty) ...[
+                  _label(l.color),
+                  ChoiceGroup<int>(
+                    choices: _choices(
+                      _distinct(colorRows.map((r) => r.colorId)),
+                      c.color,
+                      dot: (id) => c.colors.firstWhere((e) => e.id == id).color,
+                    ),
+                    value: _color,
+                    onChanged: (v) => setState(() {
+                      _color = v;
+                      _size = null;
+                      _autoPick(rows);
+                    }),
+                    onLongPress: canEdit
+                        ? (id) => editColor(
+                            context,
+                            c.colors.firstWhere((e) => e.id == id),
+                          )
+                        : null,
+                  ),
+                ],
+                if (_type != null &&
+                    _distinct(sizeRows.map((r) => r.sizeId)).isNotEmpty) ...[
+                  _label(l.size),
+                  ChoiceGroup<int>(
+                    choices: _choices(
+                      _distinct(sizeRows.map((r) => r.sizeId)),
+                      c.size,
+                    ),
+                    value: _size,
+                    onChanged: (v) => setState(() => _size = v),
+                  ),
+                ],
+                if (rows.isEmpty) const EmptyState(),
+                _label(l.quantityQuestion),
+                TextField(
+                  controller: _qtyCtl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(5),
+                  ],
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: '0',
+                    hintStyle: TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w700,
+                      color: context.appPalette.muted,
+                    ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (row != null && _qty > 0) ...[
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Pill(
+                      enough ? l.stockLeft(left, row.quantity) : l.notEnough,
+                      color: enough
+                          ? context.appPalette.success
+                          : context.appPalette.danger,
+                      icon: enough
+                          ? CupertinoIcons.cube_box
+                          : CupertinoIcons.exclamationmark_circle,
+                    ),
+                  ),
+                  if (!enough && row.quantity > 0)
+                    Center(
+                      child: TextButton(
+                        onPressed: () =>
+                            setState(() => _qtyCtl.text = '${row.quantity}'),
+                        child: Text(l.takeAll(row.quantity)),
+                      ),
+                    ),
+                ],
+                if (isBos) ...[
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: _price,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
+                    ],
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l.unitPrice,
+                      suffixText: l.som,
+                    ),
+                  ),
+                  if (_priceValue != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l.totalSum(
+                          fmtNum(_priceValue! * Decimal.fromInt(_qty)),
+                        ),
+                        style: TextStyle(
+                          color: context.appPalette.text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    final customers = SectionCard(
+      title: l.customerQuestion,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AsyncValueView(
+            value: ref.watch(customersProvider('')),
+            builder: (list) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ChoiceGroup<int>(
+                  choices: [
+                    for (final c in list) Choice(c.id, context.tr(c.name)),
+                  ],
+                  value: _customer,
+                  onChanged: (v) => setState(() => _customer = v),
+                  onLongPress: canEdit
+                      ? (id) => editCustomer(
+                          context,
+                          list.firstWhere((c) => c.id == id),
+                        )
+                      : null,
+                ),
+                if (canEdit && list.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      l.holdToEdit,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.appPalette.muted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _addCustomer,
+            icon: const Icon(CupertinoIcons.person_add),
+            label: Text(l.newCustomer),
+          ),
+        ],
+      ),
+    );
+
+    return AppShell(
+      title: l.saleHandoff,
+      activePath: Routes.sale,
+      child: isWide(context)
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: product),
+                      const SizedBox(width: 16),
+                      Expanded(flex: 2, child: customers),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(width: 320, child: saveBtn),
+                  ),
+                  ?missing,
+                ],
+              ),
+            )
+          : PageList(children: [customers, product, saveBtn, ?missing]),
+    );
+  }
+
+  Widget _label(String t) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 10),
+    child: Text(
+      t,
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+    ),
+  );
+}

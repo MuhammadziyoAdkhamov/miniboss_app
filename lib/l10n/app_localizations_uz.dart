@@ -1,0 +1,2018 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Uzbek (`uz`).
+class AppL10nUz extends AppL10n {
+  AppL10nUz([String locale = 'uz']) : super(locale);
+
+  @override
+  String get appTitle => 'MINI BOSS';
+
+  @override
+  String get chooseAccount => 'Kirish uchun hisobingizni tanlang';
+
+  @override
+  String get addAccount => 'Boshqa hisob';
+
+  @override
+  String get phone => 'Telefon';
+
+  @override
+  String get password => 'Parol';
+
+  @override
+  String get loginBtn => 'Kirish';
+
+  @override
+  String get serverAddress => 'Server manzili';
+
+  @override
+  String get language => 'Til';
+
+  @override
+  String get appearance => 'Koʻrinish';
+
+  @override
+  String get themeLight => 'Oq';
+
+  @override
+  String get themeDark => 'Qora';
+
+  @override
+  String get themeBlackGold => 'Qora va tillarang';
+
+  @override
+  String get langCyrl => 'Oʻzbekcha (kirill)';
+
+  @override
+  String get langLatn => 'Oʻzbekcha (lotin)';
+
+  @override
+  String get roleBos => 'Boshliq';
+
+  @override
+  String get roleAdmin => 'Asosiy boshqaruvchi';
+
+  @override
+  String get roleManager => 'Boshqaruvchi';
+
+  @override
+  String branchN(Object n) {
+    return '$n-filial';
+  }
+
+  @override
+  String get quickLogin => 'Namoyish rejimi — maʼlumot saqlanmaydi';
+
+  @override
+  String get byBranches => 'Filiallar boʻyicha';
+
+  @override
+  String revenue(Object sum) {
+    return 'Tushum: $sum soʻm';
+  }
+
+  @override
+  String get readyStock => 'Tayyor mahsulot';
+
+  @override
+  String get newSale => 'Sotuv yozish';
+
+  @override
+  String writer(Object name) {
+    return 'Yozgan: $name';
+  }
+
+  @override
+  String get roleSeller => 'Sotuvchi';
+
+  @override
+  String get roleTailor => 'Ishchi';
+
+  @override
+  String get pinSet => 'PIN oʻrnating';
+
+  @override
+  String get pinRepeat => 'PIN-ni takrorlang';
+
+  @override
+  String get pinEnter => 'PIN-ni kiriting';
+
+  @override
+  String pinWrong(Object n) {
+    return 'PIN notoʻgʻri. Qolgan urinish: $n';
+  }
+
+  @override
+  String get pinMismatch => 'PIN-lar mos kelmadi';
+
+  @override
+  String get pinForgot => 'PIN-ni unutdim';
+
+  @override
+  String get pinSkip => 'Hozircha kerak emas';
+
+  @override
+  String get errNetwork => 'Internet bilan bogʻlanib boʻlmadi';
+
+  @override
+  String get errUnauthorized => 'Sessiya tugadi. Qayta kiring';
+
+  @override
+  String get errNotFound => 'Topilmadi';
+
+  @override
+  String get errTooLarge => 'Hajm katta';
+
+  @override
+  String get errValidation => 'Maʼlumot notoʻgʻri. Administratorga ayting';
+
+  @override
+  String errServer(Object id) {
+    return 'Server xatosi. Xato raqami: $id';
+  }
+
+  @override
+  String get errDbDown =>
+      'Server vaqtincha ishlamayapti. Keyinroq urinib koʻring';
+
+  @override
+  String errTooMany(Object seconds) {
+    return 'Juda koʻp urinish. $seconds soniya kuting';
+  }
+
+  @override
+  String get errUnknown => 'Nomaʼlum xato';
+
+  @override
+  String get save => 'Saqlash';
+
+  @override
+  String get cancel => 'Bekor qilish';
+
+  @override
+  String get back => 'Orqaga';
+
+  @override
+  String get retry => 'Qayta urinish';
+
+  @override
+  String get loading => 'Yuklanmoqda…';
+
+  @override
+  String get noData => 'Maʼlumot yoʻq';
+
+  @override
+  String get logout => 'Chiqish';
+
+  @override
+  String get yes => 'Ha';
+
+  @override
+  String get no => 'Yoʻq';
+
+  @override
+  String get delete => 'Oʻchirish';
+
+  @override
+  String get deleted => 'Oʻchirildi';
+
+  @override
+  String get deleteModelQuestion => 'Model oʻchirilsinmi?';
+
+  @override
+  String get holdToEdit => 'Oʻzgartirish uchun bosib turing';
+
+  @override
+  String get tapToEdit => 'Oʻzgartirish yoki oʻchirish uchun yozuvni bosing';
+
+  @override
+  String writtenByYou(Object n) {
+    return 'Siz yozgan: $n yozuv';
+  }
+
+  @override
+  String get inStock => 'Omborda';
+
+  @override
+  String get models => 'Modellar';
+
+  @override
+  String get otherDepartments => 'Boshqa boʻlimlar';
+
+  @override
+  String deleteQuestionNamed(Object name) {
+    return '«$name» oʻchirilsinmi?';
+  }
+
+  @override
+  String get edit => 'Tahrirlash';
+
+  @override
+  String get search => 'Qidirish';
+
+  @override
+  String get today => 'Bugun';
+
+  @override
+  String get todayWorkVolume => 'Bugun kiritilgan ish';
+
+  @override
+  String get production => 'Ishlab chiqarish';
+
+  @override
+  String get saved => 'Saqlandi';
+
+  @override
+  String get queued => 'Navbatga qoʻshildi, internet kelganda yuboriladi';
+
+  @override
+  String get offline => 'Offlayn';
+
+  @override
+  String get unsent => 'Yuborilmaganlar';
+
+  @override
+  String get stageBichuv => 'Bichuv';
+
+  @override
+  String get stageTikuv => 'Tikuv';
+
+  @override
+  String get stageUpakovka => 'Upakovka';
+
+  @override
+  String get workerBichuv => 'Bichuvchi';
+
+  @override
+  String get workerTikuv => 'Tikuvchi';
+
+  @override
+  String get workerUpakovka => 'Upakovkachi';
+
+  @override
+  String get partKostyum => 'Kostyum';
+
+  @override
+  String get partIshton => 'Ishton';
+
+  @override
+  String get partKofta => 'Koʻylak';
+
+  @override
+  String orderLeft(Object n) {
+    return 'Qoldi: $n';
+  }
+
+  @override
+  String get orderComplete => 'Bajarildi';
+
+  @override
+  String get newEntry => 'Yangi yozuv';
+
+  @override
+  String dayTotal(Object n) {
+    return 'Kunlik jami: $n ta';
+  }
+
+  @override
+  String get entries => 'Yozuvlar';
+
+  @override
+  String get noEntriesDay => 'Bu kunda yozuv yoʻq';
+
+  @override
+  String pcs(Object n) {
+    return '$n ta';
+  }
+
+  @override
+  String pcsShort(Object n) {
+    return '$n ta';
+  }
+
+  @override
+  String get ok => 'Tayyor';
+
+  @override
+  String get add => 'Qoʻshish';
+
+  @override
+  String get confirm => 'Tasdiqlash';
+
+  @override
+  String get close => 'Yopish';
+
+  @override
+  String get all => 'Hammasi';
+
+  @override
+  String get more => 'Yana';
+
+  @override
+  String get profile => 'Profil';
+
+  @override
+  String get from => 'Dan';
+
+  @override
+  String get to => 'Gacha';
+
+  @override
+  String get demoMode => 'Namoyish rejimi (server kerak emas)';
+
+  @override
+  String get som => 'soʻm';
+
+  @override
+  String get kg => 'kg';
+
+  @override
+  String get meter => 'metr';
+
+  @override
+  String get dashboard => 'Bosh sahifa';
+
+  @override
+  String get warehouse => 'Ombor';
+
+  @override
+  String get staff => 'Xodimlar';
+
+  @override
+  String get reports => 'Hisobotlar';
+
+  @override
+  String get orders => 'Zakazlar';
+
+  @override
+  String get salary => 'Oylik';
+
+  @override
+  String get mySalary => 'Oyligim';
+
+  @override
+  String get myWork => 'Mening ishim';
+
+  @override
+  String get mySales => 'Mening sotuvlarim';
+
+  @override
+  String get homeDepartments => 'Boʻlimlar';
+
+  @override
+  String get toSales => 'Sotuvga';
+
+  @override
+  String get saleHandoff => 'Sotuvga berish';
+
+  @override
+  String orderTitle(Object model) {
+    return 'Zakaz: $model';
+  }
+
+  @override
+  String ordersLeft(Object n) {
+    return '$n ta qoldi';
+  }
+
+  @override
+  String overdueOrders(Object n) {
+    return 'Kechikkan zakazlar: $n';
+  }
+
+  @override
+  String unpricedWork(Object n) {
+    return 'Narxsiz yozuvlar: $n';
+  }
+
+  @override
+  String get todayGiven => 'Bugun berdim';
+
+  @override
+  String get todayWritten => 'Bugun yozganlarim';
+
+  @override
+  String entriesSummary(Object entries, Object quantity) {
+    return '$entries yozuv · $quantity ta';
+  }
+
+  @override
+  String get workWriteTitle => 'Ish yozish';
+
+  @override
+  String get department => 'Boʻlim';
+
+  @override
+  String get worker => 'Ishchi';
+
+  @override
+  String workersCount(Object n) {
+    return '$n ishchi';
+  }
+
+  @override
+  String get model => 'Model';
+
+  @override
+  String get itemType => 'Turi';
+
+  @override
+  String get color => 'Rangi';
+
+  @override
+  String get size => 'Razmeri';
+
+  @override
+  String get quantityQuestion => 'Nechta?';
+
+  @override
+  String get note => 'Izoh';
+
+  @override
+  String get chooseOrder => 'Zakaz (ixtiyoriy)';
+
+  @override
+  String get noOrder => 'Zakazsiz';
+
+  @override
+  String get chooseWorkerFirst => 'Avval ishchini tanlang';
+
+  @override
+  String get chooseProductFirst => 'Avval mahsulotni tanlang';
+
+  @override
+  String get editQuantity => 'Sonini oʻzgartirish';
+
+  @override
+  String get deleteQuestion => 'Yozuv oʻchirilsinmi?';
+
+  @override
+  String get customerQuestion => 'Kimga berildi?';
+
+  @override
+  String get newCustomer => 'Yangi mijoz';
+
+  @override
+  String get customerName => 'Mijoz nomi';
+
+  @override
+  String get searchCustomer => 'Mijozni qidirish';
+
+  @override
+  String stockLeft(Object left, Object stock) {
+    return 'Omborda: $stock ta → Qoladi: $left ta';
+  }
+
+  @override
+  String get stockEmpty => 'Omborda yoʻq';
+
+  @override
+  String get notEnough => 'Omborda yetarli emas';
+
+  @override
+  String get unitPrice => 'Narxi (1 dona)';
+
+  @override
+  String totalSum(Object sum) {
+    return 'Jami: $sum soʻm';
+  }
+
+  @override
+  String get customers => 'Mijozlar';
+
+  @override
+  String get fabricReceived => 'Mato keldi';
+
+  @override
+  String get toCutting => 'Bichuvga';
+
+  @override
+  String get defectWrite => 'Brak yozish';
+
+  @override
+  String get stockTab => 'Qoldiq';
+
+  @override
+  String get fabricStock => 'Omborda bor:';
+
+  @override
+  String get fabricStep1 => '1. Qaysi mato?';
+
+  @override
+  String fabricStep2(Object unit) {
+    return '2. Necha $unit?';
+  }
+
+  @override
+  String fabricStep3(Object unit) {
+    return '3. 1 $unit narxi:';
+  }
+
+  @override
+  String fabricCalc(Object price, Object qty, Object sum, Object unit) {
+    return '$qty $unit × $price = $sum soʻm';
+  }
+
+  @override
+  String get fabricQty => 'Miqdori';
+
+  @override
+  String get period => 'Davr';
+
+  @override
+  String get salaryTotal => 'Jami toʻlanadi:';
+
+  @override
+  String balanceAmount(Object sum) {
+    return 'Qoldiq: $sum soʻm';
+  }
+
+  @override
+  String get excelDownload => 'Excelga yuklash';
+
+  @override
+  String get excelDone => 'Excel fayl tayyor';
+
+  @override
+  String get earned => 'Hisoblandi';
+
+  @override
+  String get bonus => 'Bonus';
+
+  @override
+  String get penalty => 'Jarima';
+
+  @override
+  String get paidLabel => 'Toʻlangan';
+
+  @override
+  String get balanceLabel => 'Qoldiq';
+
+  @override
+  String get payNow => 'Toʻlandi';
+
+  @override
+  String get payAmount => 'Summa';
+
+  @override
+  String get advance => 'Avans';
+
+  @override
+  String get monthlyPay => 'Oylik';
+
+  @override
+  String get cash => 'Naqd';
+
+  @override
+  String get card => 'Karta';
+
+  @override
+  String get closePeriod => 'Davr yopilsin';
+
+  @override
+  String get reopenPeriod => 'Davr qayta ochilsin';
+
+  @override
+  String get periodClosed => 'Davr yopiq';
+
+  @override
+  String get periodOpen => 'Davr ochiq';
+
+  @override
+  String unpricedWarning(Object n) {
+    return 'Narxi qoʻyilmagan yozuvlar: $n';
+  }
+
+  @override
+  String piecesWorked(Object n) {
+    return '$n ta';
+  }
+
+  @override
+  String get noPeriods => 'Davr yopilmagan';
+
+  @override
+  String get plan => 'Reja';
+
+  @override
+  String get ready => 'Tayyor';
+
+  @override
+  String get sold => 'Sotilgan';
+
+  @override
+  String get deadline => 'Muddat';
+
+  @override
+  String get statusNew => 'Yangi';
+
+  @override
+  String get statusActive => 'Jarayonda';
+
+  @override
+  String get statusDone => 'Tugadi';
+
+  @override
+  String get statusCancelled => 'Bekor';
+
+  @override
+  String get overdue => 'Kechikkan';
+
+  @override
+  String get newOrder => 'Yangi zakaz';
+
+  @override
+  String get planQty => 'Reja soni';
+
+  @override
+  String get composition => 'Tarkibi';
+
+  @override
+  String get addStaff => 'Xodim qoʻshish';
+
+  @override
+  String get fullName => 'F.I.Sh.';
+
+  @override
+  String get role => 'Lavozim';
+
+  @override
+  String get blocked => 'Bloklangan';
+
+  @override
+  String get active => 'Faol';
+
+  @override
+  String get block => 'Bloklash';
+
+  @override
+  String get activate => 'Faollashtirish';
+
+  @override
+  String get resetPassword => 'Parolni tiklash';
+
+  @override
+  String get forceLogout => 'Hamma qurilmadan chiqarish';
+
+  @override
+  String get monthlySalary => 'Belgilangan oylik';
+
+  @override
+  String get newPassword => 'Yangi parol';
+
+  @override
+  String get productionReport => 'Ishlab chiqarish';
+
+  @override
+  String get salesReport => 'Sotuv';
+
+  @override
+  String get fabricReport => 'Mato';
+
+  @override
+  String get totalPieces => 'Jami dona';
+
+  @override
+  String get byDays => 'Kunlar boʻyicha';
+
+  @override
+  String get firstName => 'Ism';
+
+  @override
+  String get lastName => 'Familiya';
+
+  @override
+  String get birthDate => 'Tugʻilgan sana';
+
+  @override
+  String get address => 'Manzil';
+
+  @override
+  String get extraPhone => 'Qoʻshimcha telefon';
+
+  @override
+  String get changePassword => 'Parolni oʻzgartirish';
+
+  @override
+  String get oldPassword => 'Eski parol';
+
+  @override
+  String get changePin => 'PIN-ni oʻzgartirish';
+
+  @override
+  String get phoneReadonly => 'Telefonni faqat boshliq oʻzgartiradi';
+
+  @override
+  String get serverNotConnected => 'Bu amal serverga ulanganda ishlaydi';
+
+  @override
+  String get orderCancelQuestion => 'Zakaz bekor qilinsinmi?';
+
+  @override
+  String get orderDoneQuestion => 'Zakaz tugadi deb belgilansinmi?';
+
+  @override
+  String get excel => 'Excel';
+
+  @override
+  String get mySalesShort => 'Sotuvlarim';
+
+  @override
+  String chooseMissing(Object fields) {
+    return 'Tanlang: $fields';
+  }
+
+  @override
+  String savedEntry(Object n, Object name) {
+    return 'Saqlandi: $name · $n ta';
+  }
+
+  @override
+  String takeAll(Object n) {
+    return 'Hammasi: $n ta';
+  }
+
+  @override
+  String get addColor => 'Rang qoʻshish';
+
+  @override
+  String get addWork => 'Ish qoʻshish';
+
+  @override
+  String get workName => 'Ish nomi';
+
+  @override
+  String get addModel => 'Model qoʻshish';
+
+  @override
+  String get modelCodeOrName => 'Model raqami yoki nomi';
+
+  @override
+  String get modelCodeHint => 'Masalan: 1101 — Tuyaqushcha';
+
+  @override
+  String get pickModel => 'Modelni tanlang';
+
+  @override
+  String get pickColor => 'Rangni tanlang';
+
+  @override
+  String get noWorkYet => 'Hali ish yozilmagan';
+
+  @override
+  String pieceRate(Object price) {
+    return '1 dona: $price soʻm';
+  }
+
+  @override
+  String workFormula(Object price, Object quantity, Object sum) {
+    return '$quantity ta × $price = $sum soʻm';
+  }
+
+  @override
+  String workTotal(Object quantity) {
+    return 'JAMI: $quantity ta';
+  }
+
+  @override
+  String get workDone => 'Qilgan ishi';
+
+  @override
+  String get onlyOwnTodayEntry =>
+      'Faqat oʻzingiz yozgan bugungi yozuvni oʻzgartira olasiz';
+
+  @override
+  String get branchLabel => 'Filial';
+
+  @override
+  String get addFabric => 'Mato qoʻshish';
+
+  @override
+  String get otherCustomer => 'Boshqa xaridor';
+
+  @override
+  String get pickCustomerFirst => 'Kimga berilganini tanlang';
+
+  @override
+  String get partLabel => 'Qismi';
+
+  @override
+  String forceLogoutQuestion(Object name) {
+    return '«$name» hamma qurilmadan chiqarilsinmi?';
+  }
+
+  @override
+  String get passwordMin8 => 'Parol kamida 8 belgi boʻlsin';
+
+  @override
+  String get done => 'Bajarildi';
+
+  @override
+  String get pieceRates => 'Ishbay narxlar';
+
+  @override
+  String get pieceRatesHint =>
+      '1 dona uchun ish haqi. Oʻzgartirish uchun bosing';
+
+  @override
+  String get allBranches => 'Hamma filial';
+
+  @override
+  String get addBranch => 'Filial qoʻshish';
+
+  @override
+  String get pickColorOptional => 'Rangi (ixtiyoriy)';
+
+  @override
+  String modelNamed(Object name) {
+    return 'Model $name';
+  }
+
+  @override
+  String sizeNamed(Object name) {
+    return 'razmer $name';
+  }
+
+  @override
+  String get noRateYet => 'Narx qoʻyilmagan';
+
+  @override
+  String get salesAll => 'Sotuvlar';
+
+  @override
+  String get notSent => 'Yuborilmagan';
+
+  @override
+  String get offlineCached => 'Internet yoʻq — oxirgi saqlangan maʼlumot';
+
+  @override
+  String layersNote(Object layers, Object perLayer) {
+    return '$perLayer × $layers qavat';
+  }
+
+  @override
+  String get addPart => 'Yangi qism';
+
+  @override
+  String get partNameHint => 'Masalan: kofta, ishton';
+
+  @override
+  String get pickPartFirst => 'Qismni tanlang';
+
+  @override
+  String get layerCalc => 'Qavat hisobi';
+
+  @override
+  String get perLayer => '1 qavatda';
+
+  @override
+  String get layerCount => 'Qavat soni';
+
+  @override
+  String estimateQty(Object count) {
+    return 'Taxminan: $count ta';
+  }
+
+  @override
+  String get actualQty => 'Haqiqiy soni';
+
+  @override
+  String qtyDiff(Object diff) {
+    return 'Farq: $diff ta';
+  }
+
+  @override
+  String get modelPhoto => 'Model rasmi';
+
+  @override
+  String get addPhoto => 'Rasm qoʻshish';
+
+  @override
+  String get changePhoto => 'Rasmni almashtirish';
+
+  @override
+  String get takePhoto => 'Kamera';
+
+  @override
+  String get fromGallery => 'Galereya';
+
+  @override
+  String get photoSaved => 'Rasm saqlandi';
+
+  @override
+  String get photoTooBig => 'Rasm 5 MB dan katta';
+
+  @override
+  String get auditLog => 'Oʻzgarishlar tarixi';
+
+  @override
+  String get auditEmpty => 'Hali oʻzgarish yoʻq';
+
+  @override
+  String get auditAdded => 'qoʻshdi';
+
+  @override
+  String get auditChanged => 'oʻzgartirdi';
+
+  @override
+  String get auditDeleted => 'oʻchirdi';
+
+  @override
+  String get auditBefore => 'Oldin';
+
+  @override
+  String get auditAfter => 'Keyin';
+
+  @override
+  String get loadMore => 'Yana koʻrsatish';
+
+  @override
+  String get auditLogin => 'tizimga kirdi';
+
+  @override
+  String get auditLoginFailed => 'kira olmadi (parol xato)';
+
+  @override
+  String get auditLogout => 'tizimdan chiqdi';
+
+  @override
+  String get auditExport => 'Excelga yukladi';
+
+  @override
+  String get auditPayment => 'toʻlov qildi';
+
+  @override
+  String get finance => 'Moliya';
+
+  @override
+  String get income => 'Tushum';
+
+  @override
+  String get expense => 'Chiqim';
+
+  @override
+  String get profit => 'Foyda';
+
+  @override
+  String get fabricPurchase => 'Mato xarid';
+
+  @override
+  String get salaryPaid => 'Toʻlangan oylik';
+
+  @override
+  String get customersDebt => 'Mijozlar qarzi';
+
+  @override
+  String get last7Days => '7 kun';
+
+  @override
+  String get thisMonth => 'Shu oy';
+
+  @override
+  String get staffPermissions => 'Xodimlar ruxsatlari';
+
+  @override
+  String get changeCustomer => 'Mijozni almashtirish';
+
+  @override
+  String get photos => 'Rasmlar';
+
+  @override
+  String get yesterday => 'Kecha';
+
+  @override
+  String get thisYear => 'Shu yil';
+
+  @override
+  String get sales => 'Sotuv';
+
+  @override
+  String get topWorkers => 'Eng koʻp ishlaganlar';
+
+  @override
+  String get topCustomers => 'Mijozlar';
+
+  @override
+  String get writtenByManagers => 'Boshqaruvchilar yozgan';
+
+  @override
+  String entriesCount(int n) {
+    return '$n ta yozuv';
+  }
+
+  @override
+  String get expenseBreakdown => 'Chiqim tarkibi';
+
+  @override
+  String get ledger => 'Kirim-chiqim daftari';
+}
+
+/// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
+class AppL10nUzCyrl extends AppL10nUz {
+  AppL10nUzCyrl() : super('uz_Cyrl');
+
+  @override
+  String get appTitle => 'MINI BOSS';
+
+  @override
+  String get chooseAccount => 'Кириш учун ҳисобингизни танланг';
+
+  @override
+  String get addAccount => 'Бошқа ҳисоб';
+
+  @override
+  String get phone => 'Телефон';
+
+  @override
+  String get password => 'Парол';
+
+  @override
+  String get loginBtn => 'Кириш';
+
+  @override
+  String get serverAddress => 'Сервер манзили';
+
+  @override
+  String get language => 'Тил';
+
+  @override
+  String get appearance => 'Кўриниш';
+
+  @override
+  String get themeLight => 'Оқ';
+
+  @override
+  String get themeDark => 'Қора';
+
+  @override
+  String get themeBlackGold => 'Қора ва тилларанг';
+
+  @override
+  String get langCyrl => 'Ўзбекча (кирилл)';
+
+  @override
+  String get langLatn => 'Oʻzbekcha (lotin)';
+
+  @override
+  String get roleBos => 'Бошлиқ';
+
+  @override
+  String get roleAdmin => 'Асосий бошқарувчи';
+
+  @override
+  String get roleManager => 'Бошқарувчи';
+
+  @override
+  String branchN(Object n) {
+    return '$n-филиал';
+  }
+
+  @override
+  String get quickLogin => 'Намойиш режими — маълумот сақланмайди';
+
+  @override
+  String get byBranches => 'Филиаллар бўйича';
+
+  @override
+  String revenue(Object sum) {
+    return 'Тушум: $sum сўм';
+  }
+
+  @override
+  String get readyStock => 'Тайёр маҳсулот';
+
+  @override
+  String get newSale => 'Сотув ёзиш';
+
+  @override
+  String writer(Object name) {
+    return 'Ёзган: $name';
+  }
+
+  @override
+  String get roleSeller => 'Сотувчи';
+
+  @override
+  String get roleTailor => 'Ишчи';
+
+  @override
+  String get pinSet => 'PIN ўрнатинг';
+
+  @override
+  String get pinRepeat => 'PIN-ни такрорланг';
+
+  @override
+  String get pinEnter => 'PIN-ни киритинг';
+
+  @override
+  String pinWrong(Object n) {
+    return 'PIN нотўғри. Қолган уриниш: $n';
+  }
+
+  @override
+  String get pinMismatch => 'PIN-лар мос келмади';
+
+  @override
+  String get pinForgot => 'PIN-ни унутдим';
+
+  @override
+  String get pinSkip => 'Ҳозирча керак эмас';
+
+  @override
+  String get errNetwork => 'Интернет билан боғланиб бўлмади';
+
+  @override
+  String get errUnauthorized => 'Сессия тугади. Қайта киринг';
+
+  @override
+  String get errNotFound => 'Топилмади';
+
+  @override
+  String get errTooLarge => 'Ҳажм катта';
+
+  @override
+  String get errValidation => 'Маълумот нотўғри. Администраторга айтинг';
+
+  @override
+  String errServer(Object id) {
+    return 'Сервер хатоси. Хато рақами: $id';
+  }
+
+  @override
+  String get errDbDown => 'Сервер вақтинча ишламаяпти. Кейинроқ уриниб кўринг';
+
+  @override
+  String errTooMany(Object seconds) {
+    return 'Жуда кўп уриниш. $seconds сония кутинг';
+  }
+
+  @override
+  String get errUnknown => 'Номаълум хато';
+
+  @override
+  String get save => 'Сақлаш';
+
+  @override
+  String get cancel => 'Бекор қилиш';
+
+  @override
+  String get back => 'Орқага';
+
+  @override
+  String get retry => 'Қайта уриниш';
+
+  @override
+  String get loading => 'Юкланмоқда…';
+
+  @override
+  String get noData => 'Маълумот йўқ';
+
+  @override
+  String get logout => 'Чиқиш';
+
+  @override
+  String get yes => 'Ҳа';
+
+  @override
+  String get no => 'Йўқ';
+
+  @override
+  String get delete => 'Ўчириш';
+
+  @override
+  String get deleted => 'Ўчирилди';
+
+  @override
+  String get deleteModelQuestion => 'Модел ўчирилсинми?';
+
+  @override
+  String get holdToEdit => 'Ўзгартириш учун босиб туринг';
+
+  @override
+  String get tapToEdit => 'Ўзгартириш ёки ўчириш учун ёзувни босинг';
+
+  @override
+  String writtenByYou(Object n) {
+    return 'Сиз ёзган: $n ёзув';
+  }
+
+  @override
+  String get inStock => 'Омборда';
+
+  @override
+  String get models => 'Моделлар';
+
+  @override
+  String get otherDepartments => 'Бошқа бўлимлар';
+
+  @override
+  String deleteQuestionNamed(Object name) {
+    return '«$name» ўчирилсинми?';
+  }
+
+  @override
+  String get edit => 'Таҳрирлаш';
+
+  @override
+  String get search => 'Қидириш';
+
+  @override
+  String get today => 'Бугун';
+
+  @override
+  String get todayWorkVolume => 'Бугун киритилган иш';
+
+  @override
+  String get production => 'Ишлаб чиқариш';
+
+  @override
+  String get saved => 'Сақланди';
+
+  @override
+  String get queued => 'Навбатга қўшилди, интернет келганда юборилади';
+
+  @override
+  String get offline => 'Оффлайн';
+
+  @override
+  String get unsent => 'Юборилмаганлар';
+
+  @override
+  String get stageBichuv => 'Бичув';
+
+  @override
+  String get stageTikuv => 'Тикув';
+
+  @override
+  String get stageUpakovka => 'Упаковка';
+
+  @override
+  String get workerBichuv => 'Бичувчи';
+
+  @override
+  String get workerTikuv => 'Тикувчи';
+
+  @override
+  String get workerUpakovka => 'Упаковкачи';
+
+  @override
+  String get partKostyum => 'Костюм';
+
+  @override
+  String get partIshton => 'Иштон';
+
+  @override
+  String get partKofta => 'Кўйлак';
+
+  @override
+  String orderLeft(Object n) {
+    return 'Қолди: $n';
+  }
+
+  @override
+  String get orderComplete => 'Бажарилди';
+
+  @override
+  String get newEntry => 'Янги ёзув';
+
+  @override
+  String dayTotal(Object n) {
+    return 'Кунлик жами: $n та';
+  }
+
+  @override
+  String get entries => 'Ёзувлар';
+
+  @override
+  String get noEntriesDay => 'Бу кунда ёзув йўқ';
+
+  @override
+  String pcs(Object n) {
+    return '$n та';
+  }
+
+  @override
+  String pcsShort(Object n) {
+    return '$n та';
+  }
+
+  @override
+  String get ok => 'Тайёр';
+
+  @override
+  String get add => 'Қўшиш';
+
+  @override
+  String get confirm => 'Тасдиқлаш';
+
+  @override
+  String get close => 'Ёпиш';
+
+  @override
+  String get all => 'Ҳаммаси';
+
+  @override
+  String get more => 'Яна';
+
+  @override
+  String get profile => 'Профил';
+
+  @override
+  String get from => 'Дан';
+
+  @override
+  String get to => 'Гача';
+
+  @override
+  String get demoMode => 'Намойиш режими (сервер керак эмас)';
+
+  @override
+  String get som => 'сўм';
+
+  @override
+  String get kg => 'кг';
+
+  @override
+  String get meter => 'метр';
+
+  @override
+  String get dashboard => 'Бош саҳифа';
+
+  @override
+  String get warehouse => 'Омбор';
+
+  @override
+  String get staff => 'Ходимлар';
+
+  @override
+  String get reports => 'Ҳисоботлар';
+
+  @override
+  String get orders => 'Заказлар';
+
+  @override
+  String get salary => 'Ойлик';
+
+  @override
+  String get mySalary => 'Ойлигим';
+
+  @override
+  String get myWork => 'Менинг ишим';
+
+  @override
+  String get mySales => 'Менинг сотувларим';
+
+  @override
+  String get homeDepartments => 'Бўлимлар';
+
+  @override
+  String get toSales => 'Сотувга';
+
+  @override
+  String get saleHandoff => 'Сотувга бериш';
+
+  @override
+  String orderTitle(Object model) {
+    return 'Заказ: $model';
+  }
+
+  @override
+  String ordersLeft(Object n) {
+    return '$n та қолди';
+  }
+
+  @override
+  String overdueOrders(Object n) {
+    return 'Кечиккан заказлар: $n';
+  }
+
+  @override
+  String unpricedWork(Object n) {
+    return 'Нархсиз ёзувлар: $n';
+  }
+
+  @override
+  String get todayGiven => 'Бугун бердим';
+
+  @override
+  String get todayWritten => 'Бугун ёзганларим';
+
+  @override
+  String entriesSummary(Object entries, Object quantity) {
+    return '$entries ёзув · $quantity та';
+  }
+
+  @override
+  String get workWriteTitle => 'Иш ёзиш';
+
+  @override
+  String get department => 'Бўлим';
+
+  @override
+  String get worker => 'Ишчи';
+
+  @override
+  String workersCount(Object n) {
+    return '$n ишчи';
+  }
+
+  @override
+  String get model => 'Модель';
+
+  @override
+  String get itemType => 'Тури';
+
+  @override
+  String get color => 'Ранги';
+
+  @override
+  String get size => 'Размери';
+
+  @override
+  String get quantityQuestion => 'Нечта?';
+
+  @override
+  String get note => 'Изоҳ';
+
+  @override
+  String get chooseOrder => 'Заказ (ихтиёрий)';
+
+  @override
+  String get noOrder => 'Заказсиз';
+
+  @override
+  String get chooseWorkerFirst => 'Аввал ишчини танланг';
+
+  @override
+  String get chooseProductFirst => 'Аввал маҳсулотни танланг';
+
+  @override
+  String get editQuantity => 'Сонини ўзгартириш';
+
+  @override
+  String get deleteQuestion => 'Ёзув ўчирилсинми?';
+
+  @override
+  String get customerQuestion => 'Кимга берилди?';
+
+  @override
+  String get newCustomer => 'Янги мижоз';
+
+  @override
+  String get customerName => 'Мижоз номи';
+
+  @override
+  String get searchCustomer => 'Мижозни қидириш';
+
+  @override
+  String stockLeft(Object left, Object stock) {
+    return 'Омборда: $stock та → Қолади: $left та';
+  }
+
+  @override
+  String get stockEmpty => 'Омборда йўқ';
+
+  @override
+  String get notEnough => 'Омборда етарли эмас';
+
+  @override
+  String get unitPrice => 'Нархи (1 дона)';
+
+  @override
+  String totalSum(Object sum) {
+    return 'Жами: $sum сўм';
+  }
+
+  @override
+  String get customers => 'Мижозлар';
+
+  @override
+  String get fabricReceived => 'Мато келди';
+
+  @override
+  String get toCutting => 'Бичувга';
+
+  @override
+  String get defectWrite => 'Брак ёзиш';
+
+  @override
+  String get stockTab => 'Қолдиқ';
+
+  @override
+  String get fabricStock => 'Омборда бор:';
+
+  @override
+  String get fabricStep1 => '1. Қайси мато?';
+
+  @override
+  String fabricStep2(Object unit) {
+    return '2. Неча $unit?';
+  }
+
+  @override
+  String fabricStep3(Object unit) {
+    return '3. 1 $unit нархи:';
+  }
+
+  @override
+  String fabricCalc(Object price, Object qty, Object sum, Object unit) {
+    return '$qty $unit × $price = $sum сўм';
+  }
+
+  @override
+  String get fabricQty => 'Миқдори';
+
+  @override
+  String get period => 'Давр';
+
+  @override
+  String get salaryTotal => 'Жами тўланади:';
+
+  @override
+  String balanceAmount(Object sum) {
+    return 'Қолдиқ: $sum сўм';
+  }
+
+  @override
+  String get excelDownload => 'Excelга юклаш';
+
+  @override
+  String get excelDone => 'Excel файл тайёр';
+
+  @override
+  String get earned => 'Ҳисобланди';
+
+  @override
+  String get bonus => 'Бонус';
+
+  @override
+  String get penalty => 'Жарима';
+
+  @override
+  String get paidLabel => 'Тўланган';
+
+  @override
+  String get balanceLabel => 'Қолдиқ';
+
+  @override
+  String get payNow => 'Тўланди';
+
+  @override
+  String get payAmount => 'Сумма';
+
+  @override
+  String get advance => 'Аванс';
+
+  @override
+  String get monthlyPay => 'Ойлик';
+
+  @override
+  String get cash => 'Нақд';
+
+  @override
+  String get card => 'Карта';
+
+  @override
+  String get closePeriod => 'Давр ёпилсин';
+
+  @override
+  String get reopenPeriod => 'Давр қайта очилсин';
+
+  @override
+  String get periodClosed => 'Давр ёпиқ';
+
+  @override
+  String get periodOpen => 'Давр очиқ';
+
+  @override
+  String unpricedWarning(Object n) {
+    return 'Нархи қўйилмаган ёзувлар: $n';
+  }
+
+  @override
+  String piecesWorked(Object n) {
+    return '$n та';
+  }
+
+  @override
+  String get noPeriods => 'Давр ёпилмаган';
+
+  @override
+  String get plan => 'Режа';
+
+  @override
+  String get ready => 'Тайёр';
+
+  @override
+  String get sold => 'Сотилган';
+
+  @override
+  String get deadline => 'Муддат';
+
+  @override
+  String get statusNew => 'Янги';
+
+  @override
+  String get statusActive => 'Жараёнда';
+
+  @override
+  String get statusDone => 'Тугади';
+
+  @override
+  String get statusCancelled => 'Бекор';
+
+  @override
+  String get overdue => 'Кечиккан';
+
+  @override
+  String get newOrder => 'Янги заказ';
+
+  @override
+  String get planQty => 'Режа сони';
+
+  @override
+  String get composition => 'Таркиби';
+
+  @override
+  String get addStaff => 'Ходим қўшиш';
+
+  @override
+  String get fullName => 'Ф.И.Ш.';
+
+  @override
+  String get role => 'Лавозим';
+
+  @override
+  String get blocked => 'Блокланган';
+
+  @override
+  String get active => 'Фаол';
+
+  @override
+  String get block => 'Блоклаш';
+
+  @override
+  String get activate => 'Фаоллаштириш';
+
+  @override
+  String get resetPassword => 'Паролни тиклаш';
+
+  @override
+  String get forceLogout => 'Ҳамма қурилмадан чиқариш';
+
+  @override
+  String get monthlySalary => 'Белгиланган ойлик';
+
+  @override
+  String get newPassword => 'Янги парол';
+
+  @override
+  String get productionReport => 'Ишлаб чиқариш';
+
+  @override
+  String get salesReport => 'Сотув';
+
+  @override
+  String get fabricReport => 'Мато';
+
+  @override
+  String get totalPieces => 'Жами дона';
+
+  @override
+  String get byDays => 'Кунлар бўйича';
+
+  @override
+  String get firstName => 'Исм';
+
+  @override
+  String get lastName => 'Фамилия';
+
+  @override
+  String get birthDate => 'Туғилган сана';
+
+  @override
+  String get address => 'Манзил';
+
+  @override
+  String get extraPhone => 'Қўшимча телефон';
+
+  @override
+  String get changePassword => 'Паролни ўзгартириш';
+
+  @override
+  String get oldPassword => 'Эски парол';
+
+  @override
+  String get changePin => 'PIN-ни ўзгартириш';
+
+  @override
+  String get phoneReadonly => 'Телефонни фақат бошлиқ ўзгартиради';
+
+  @override
+  String get serverNotConnected => 'Бу амал серверга уланганда ишлайди';
+
+  @override
+  String get orderCancelQuestion => 'Заказ бекор қилинсинми?';
+
+  @override
+  String get orderDoneQuestion => 'Заказ тугади деб белгилансинми?';
+
+  @override
+  String get excel => 'Excel';
+
+  @override
+  String get mySalesShort => 'Сотувларим';
+
+  @override
+  String chooseMissing(Object fields) {
+    return 'Танланг: $fields';
+  }
+
+  @override
+  String savedEntry(Object n, Object name) {
+    return 'Сақланди: $name · $n та';
+  }
+
+  @override
+  String takeAll(Object n) {
+    return 'Ҳаммаси: $n та';
+  }
+
+  @override
+  String get addColor => 'Ранг қўшиш';
+
+  @override
+  String get addWork => 'Иш қўшиш';
+
+  @override
+  String get workName => 'Иш номи';
+
+  @override
+  String get addModel => 'Модел қўшиш';
+
+  @override
+  String get modelCodeOrName => 'Модел рақами ёки номи';
+
+  @override
+  String get modelCodeHint => 'Масалан: 1101 — Туяқушча';
+
+  @override
+  String get pickModel => 'Моделни танланг';
+
+  @override
+  String get pickColor => 'Рангни танланг';
+
+  @override
+  String get noWorkYet => 'Ҳали иш ёзилмаган';
+
+  @override
+  String pieceRate(Object price) {
+    return '1 дона: $price сўм';
+  }
+
+  @override
+  String workFormula(Object price, Object quantity, Object sum) {
+    return '$quantity та × $price = $sum сўм';
+  }
+
+  @override
+  String workTotal(Object quantity) {
+    return 'ЖАМИ: $quantity та';
+  }
+
+  @override
+  String get workDone => 'Қилган иши';
+
+  @override
+  String get onlyOwnTodayEntry =>
+      'Фақат ўзингиз ёзган бугунги ёзувни ўзгартира оласиз';
+
+  @override
+  String get branchLabel => 'Филиал';
+
+  @override
+  String get addFabric => 'Мато қўшиш';
+
+  @override
+  String get otherCustomer => 'Бошқа харидор';
+
+  @override
+  String get pickCustomerFirst => 'Кимга берилганини танланг';
+
+  @override
+  String get partLabel => 'Қисми';
+
+  @override
+  String forceLogoutQuestion(Object name) {
+    return '«$name» ҳамма қурилмадан чиқарилсинми?';
+  }
+
+  @override
+  String get passwordMin8 => 'Парол камида 8 белги бўлсин';
+
+  @override
+  String get done => 'Бажарилди';
+
+  @override
+  String get pieceRates => 'Ишбай нархлар';
+
+  @override
+  String get pieceRatesHint => '1 дона учун иш ҳақи. Ўзгартириш учун босинг';
+
+  @override
+  String get allBranches => 'Ҳамма филиал';
+
+  @override
+  String get addBranch => 'Филиал қўшиш';
+
+  @override
+  String get pickColorOptional => 'Ранги (ихтиёрий)';
+
+  @override
+  String modelNamed(Object name) {
+    return 'Модель $name';
+  }
+
+  @override
+  String sizeNamed(Object name) {
+    return 'размер $name';
+  }
+
+  @override
+  String get noRateYet => 'Нарх қўйилмаган';
+
+  @override
+  String get salesAll => 'Сотувлар';
+
+  @override
+  String get notSent => 'Юборилмаган';
+
+  @override
+  String get offlineCached => 'Интернет йўқ — охирги сақланган маълумот';
+
+  @override
+  String layersNote(Object layers, Object perLayer) {
+    return '$perLayer × $layers қават';
+  }
+
+  @override
+  String get addPart => 'Янги қисм';
+
+  @override
+  String get partNameHint => 'Масалан: кофта, иштон';
+
+  @override
+  String get pickPartFirst => 'Қисмни танланг';
+
+  @override
+  String get layerCalc => 'Қават ҳисоби';
+
+  @override
+  String get perLayer => '1 қаватда';
+
+  @override
+  String get layerCount => 'Қават сони';
+
+  @override
+  String estimateQty(Object count) {
+    return 'Тахминан: $count та';
+  }
+
+  @override
+  String get actualQty => 'Ҳақиқий сони';
+
+  @override
+  String qtyDiff(Object diff) {
+    return 'Фарқ: $diff та';
+  }
+
+  @override
+  String get modelPhoto => 'Модел расми';
+
+  @override
+  String get addPhoto => 'Расм қўшиш';
+
+  @override
+  String get changePhoto => 'Расмни алмаштириш';
+
+  @override
+  String get takePhoto => 'Камера';
+
+  @override
+  String get fromGallery => 'Галерея';
+
+  @override
+  String get photoSaved => 'Расм сақланди';
+
+  @override
+  String get photoTooBig => 'Расм 5 МБ дан катта';
+
+  @override
+  String get auditLog => 'Ўзгаришлар тарихи';
+
+  @override
+  String get auditEmpty => 'Ҳали ўзгариш йўқ';
+
+  @override
+  String get auditAdded => 'қўшди';
+
+  @override
+  String get auditChanged => 'ўзгартирди';
+
+  @override
+  String get auditDeleted => 'ўчирди';
+
+  @override
+  String get auditBefore => 'Олдин';
+
+  @override
+  String get auditAfter => 'Кейин';
+
+  @override
+  String get loadMore => 'Яна кўрсатиш';
+
+  @override
+  String get auditLogin => 'тизимга кирди';
+
+  @override
+  String get auditLoginFailed => 'кира олмади (парол хато)';
+
+  @override
+  String get auditLogout => 'тизимдан чиқди';
+
+  @override
+  String get auditExport => 'Excelга юклади';
+
+  @override
+  String get auditPayment => 'тўлов қилди';
+
+  @override
+  String get finance => 'Молия';
+
+  @override
+  String get income => 'Тушум';
+
+  @override
+  String get expense => 'Чиқим';
+
+  @override
+  String get profit => 'Фойда';
+
+  @override
+  String get fabricPurchase => 'Мато харид';
+
+  @override
+  String get salaryPaid => 'Тўланган ойлик';
+
+  @override
+  String get customersDebt => 'Мижозлар қарзи';
+
+  @override
+  String get last7Days => '7 кун';
+
+  @override
+  String get thisMonth => 'Шу ой';
+
+  @override
+  String get staffPermissions => 'Ходимлар рухсатлари';
+
+  @override
+  String get changeCustomer => 'Мижозни алмаштириш';
+
+  @override
+  String get photos => 'Расмлар';
+
+  @override
+  String get yesterday => 'Кеча';
+
+  @override
+  String get thisYear => 'Шу йил';
+
+  @override
+  String get sales => 'Сотув';
+
+  @override
+  String get topWorkers => 'Энг кўп ишлаганлар';
+
+  @override
+  String get topCustomers => 'Мижозлар';
+
+  @override
+  String get writtenByManagers => 'Бошқарувчилар ёзган';
+
+  @override
+  String entriesCount(int n) {
+    return '$n та ёзув';
+  }
+
+  @override
+  String get expenseBreakdown => 'Чиқим таркиби';
+
+  @override
+  String get ledger => 'Кирим-чиқим дафтари';
+}

@@ -1,0 +1,362 @@
+import 'package:decimal/decimal.dart';
+
+class Department {
+  const Department(this.id, this.name, {this.isFinal = false, this.branchId});
+  final int id;
+  final String name;
+  final bool isFinal;
+
+  /// Bo'lim qaysi filialniki (serverda `filial_id`; demo'da null).
+  final int? branchId;
+
+  String get displayName => name
+      .replaceFirst(
+        RegExp(
+          r'\s*(?:\(\s*)?(?:birlashgan|бирлашган)(?:\s*\))?\s*$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .trim();
+}
+
+class Worker {
+  const Worker({
+    required this.id,
+    required this.fio,
+    required this.departmentId,
+    this.branch = 1,
+    this.active = true,
+  });
+  final int id;
+  final String fio;
+  final int departmentId;
+  final int branch;
+
+  /// Bloklangan ishchi ish yozishda chiqmaydi, eski yozuvlari saqlanadi.
+  final bool active;
+}
+
+class WorkEntry {
+  const WorkEntry({
+    required this.id,
+    required this.date,
+    required this.workerId,
+    required this.departmentId,
+    required this.modelId,
+    required this.typeId,
+    this.colorId,
+    this.sizeId,
+    required this.quantity,
+    this.recordedAt,
+    this.note,
+    this.orderId,
+    this.writerId,
+    this.pending = false,
+  });
+  final int id;
+  final DateTime date;
+  final int workerId;
+
+  /// Kim yozgan (boshqaruvchi id).
+  final int? writerId;
+  final int departmentId;
+  final int modelId;
+  final int typeId;
+  final int? colorId;
+  final int? sizeId;
+  final int quantity;
+  final DateTime? recordedAt;
+  final String? note;
+  final int? orderId;
+
+  /// Internet yo'qligida navbatga tushgan, serverga hali yetmagan yozuv:
+  /// server id'si yo'q, shuning uchun tahrirlab/o'chirib bo'lmaydi.
+  final bool pending;
+
+  WorkEntry copyWith({
+    int? quantity,
+    int? typeId,
+    int? colorId,
+    bool clearColorId = false,
+    String? note,
+  }) => WorkEntry(
+    id: id,
+    date: date,
+    workerId: workerId,
+    departmentId: departmentId,
+    modelId: modelId,
+    typeId: typeId ?? this.typeId,
+    colorId: clearColorId ? null : colorId ?? this.colorId,
+    sizeId: sizeId,
+    quantity: quantity ?? this.quantity,
+    recordedAt: recordedAt,
+    note: note ?? this.note,
+    orderId: orderId,
+    writerId: writerId,
+    pending: pending,
+  );
+}
+
+/// Bichuv qavat hisobi: 1 qavatda [perLayer] dona × [layers] qavat = taxmin.
+/// Serverda alohida maydon yo'q — `izoh`ga "20×25=500" ko'rinishida yoziladi.
+class LayerCalc {
+  const LayerCalc(this.perLayer, this.layers);
+  final int perLayer;
+  final int layers;
+
+  int get estimate => perLayer * layers;
+
+  String get note => '$perLayer×$layers=$estimate';
+
+  static final _re = RegExp(r'^\s*(\d+)\s*[×xXхХ*]\s*(\d+)\s*(?:=\s*\d+)?\s*$');
+
+  static LayerCalc? parse(String? note) {
+    final m = _re.firstMatch(note ?? '');
+    if (m == null) return null;
+    final perLayer = int.parse(m.group(1)!);
+    final layers = int.parse(m.group(2)!);
+    return perLayer > 0 && layers > 0 ? LayerCalc(perLayer, layers) : null;
+  }
+}
+
+class WorkDraft {
+  const WorkDraft({
+    required this.workerId,
+    required this.departmentId,
+    required this.modelId,
+    required this.typeId,
+    this.colorId,
+    this.sizeId,
+    required this.quantity,
+    this.note,
+    this.orderId,
+  });
+  final int workerId;
+  final int departmentId;
+  final int modelId;
+  final int typeId;
+  final int? colorId;
+  final int? sizeId;
+  final int quantity;
+  final String? note;
+  final int? orderId;
+}
+
+class WorkerDay {
+  const WorkerDay({required this.worker, required this.quantity, this.last});
+  final Worker worker;
+  final int quantity;
+  final WorkEntry? last;
+}
+
+class DepartmentDay {
+  const DepartmentDay({
+    required this.department,
+    required this.total,
+    required this.workers,
+    this.stale = false,
+  });
+  final Department department;
+  final int total;
+  final List<WorkerDay> workers;
+
+  /// Internet yo'qligi sababli soni olinmadi.
+  final bool stale;
+}
+
+class TodayEntries {
+  const TodayEntries({required this.entries});
+  final List<WorkEntry> entries;
+  int get count => entries.length;
+  int get total => entries.fold(0, (a, e) => a + e.quantity);
+}
+
+/// Bitta tarkib yozuvi: nom + rang + soni. [entryId] bo'lsa — tahrirlanadi.
+class ColorQty {
+  const ColorQty({
+    this.typeId,
+    this.componentName,
+    this.colorId,
+    required this.quantity,
+    this.entryId,
+  });
+  final int? typeId;
+  final String? componentName;
+  final int? colorId;
+  final int quantity;
+  final int? entryId;
+}
+
+/// Bir model bo'yicha ish: tarkib yozuvlari, jami dona va summa.
+class ModelWork {
+  const ModelWork({required this.modelId, required this.items, this.rate});
+  final int modelId;
+  final List<ColorQty> items;
+  final Decimal? rate;
+
+  int get quantity => items.fold(0, (a, e) => a + e.quantity);
+  Decimal? get sum => rate == null ? null : rate! * Decimal.fromInt(quantity);
+}
+
+/// Yozuvlarni model bo'yicha guruhlaydi. [merge] bir xil tarkib/rangni jamlaydi.
+List<ModelWork> groupByModel(
+  Iterable<WorkEntry> entries,
+  Decimal? Function(int modelId) rate, {
+  bool merge = false,
+}) {
+  final byModel = <int, List<WorkEntry>>{};
+  for (final e in entries) {
+    byModel.putIfAbsent(e.modelId, () => []).add(e);
+  }
+  final models = <ModelWork>[];
+  for (final model in byModel.entries) {
+    final items = <ColorQty>[];
+    if (merge) {
+      final totals =
+          <({int typeId, String? componentName, int? colorId}), int>{};
+      for (final entry in model.value) {
+        totals.update(
+          (
+            typeId: entry.typeId,
+            componentName: entry.note?.trim().isNotEmpty == true
+                ? entry.note!.trim()
+                : null,
+            colorId: entry.colorId,
+          ),
+          (quantity) => quantity + entry.quantity,
+          ifAbsent: () => entry.quantity,
+        );
+      }
+      items.addAll([
+        for (final total in totals.entries)
+          ColorQty(
+            typeId: total.key.typeId,
+            componentName: total.key.componentName,
+            colorId: total.key.colorId,
+            quantity: total.value,
+          ),
+      ]);
+    } else {
+      items.addAll([
+        for (final entry in model.value)
+          ColorQty(
+            typeId: entry.typeId,
+            componentName: entry.note,
+            colorId: entry.colorId,
+            quantity: entry.quantity,
+            entryId: entry.id,
+          ),
+      ]);
+    }
+    models.add(
+      ModelWork(modelId: model.key, rate: rate(model.key), items: items),
+    );
+  }
+  return models;
+}
+
+enum StageKind { cutting, sewing, packaging }
+
+/// Asosiy uch bosqich bo'limini ID bo'yicha emas, ma'nosi bo'yicha topadi
+/// (har filialda ID boshqacha): bichuv — nomi yoki tartibda birinchi,
+/// upakovka — serverdagi yakuniy bosqich yoki nomi, tikuv — nomi bo'yicha.
+Map<StageKind, Department> mainStages(List<Department> ordered) {
+  Department? byName(String pattern, {Department? except}) => ordered
+      .where(
+        (d) =>
+            d != except &&
+            RegExp(pattern, caseSensitive: false).hasMatch(d.name),
+      )
+      .firstOrNull;
+  final packaging =
+      ordered.where((d) => d.isFinal).firstOrNull ??
+      byName(r'упаков|upakov|қадоқ|qadoq');
+  final cutting =
+      byName(r'бичув|bichuv', except: packaging) ??
+      ordered.where((d) => d != packaging).firstOrNull;
+  final sewing = byName(r'тикув|tikuv', except: cutting);
+  return {
+    StageKind.cutting: ?cutting,
+    if (sewing != packaging) StageKind.sewing: ?sewing,
+    StageKind.packaging: ?packaging,
+  };
+}
+
+final _sewingGroup = RegExp(
+  r'тикув|tikuv|распад|raspad|чок|chok|аверлок|оверлок|averlo|overlo',
+  caseSensitive: false,
+);
+final _cuttingGroup = RegExp(r'бичув|bichuv', caseSensitive: false);
+
+/// Bo'lim qaysi katta tugmaga (bosqichga) tegishli. Asosiy uchtasi ([mains])
+/// — o'zi; qolganlari nomidan: tikuv, raspad, chok, averlok — tikuv;
+/// bichuv — bichuv; dazmol, piston, chistka, vishivka, ombor va boshqa
+/// hammasi — upakovka.
+StageKind stageGroupOf(Department d, Map<StageKind, Department> mains) {
+  for (final MapEntry(:key, :value) in mains.entries) {
+    if (value.id == d.id) return key;
+  }
+  // "Распад · Чилонзор": filial nomi hisobga olinmaydi.
+  final name = d.name.split(' · ').first;
+  if (_sewingGroup.hasMatch(name)) return StageKind.sewing;
+  if (_cuttingGroup.hasMatch(name)) return StageKind.cutting;
+  return StageKind.packaging;
+}
+
+/// Bo'limlar uch bosqich bo'yicha: tartib saqlanadi, asosiy bo'lim boshida.
+Map<StageKind, List<Department>> departmentsByStage(List<Department> ordered) {
+  final mains = mainStages(ordered);
+  final groups = {for (final kind in StageKind.values) kind: <Department>[]};
+  for (final d in ordered) {
+    groups[stageGroupOf(d, mains)]!.add(d);
+  }
+  mains.forEach(
+    (kind, main) => groups[kind]!
+      ..remove(main)
+      ..insert(0, main),
+  );
+  return groups;
+}
+
+/// Asosiy bosqichni nomidan taniydigan so'zlar ([mainStages]dagi bilan bir xil).
+const _stageNames = {
+  StageKind.cutting: r'бичув|bichuv',
+  StageKind.sewing: r'тикув|tikuv',
+  StageKind.packaging: r'упаков|upakov|қадоқ|qadoq',
+};
+
+/// Nom shu bosqichni bildiradimi ("Тикув 2" — tikuv). Asosiy bo'lim nomidan
+/// bu so'z olib tashlansa, bosh sahifadagi katta tugma uni topa olmaydi.
+bool namesStage(String name, StageKind kind) =>
+    RegExp(_stageNames[kind]!, caseSensitive: false).hasMatch(name);
+
+/// Standart bo'lim taklifi: nomi — ma'lumot (boshqa bo'limlar kabi kirillda
+/// saqlanadi), [pattern] — shunday bo'lim borligini nomidan topadi.
+typedef DepartmentPreset = ({String name, String pattern});
+
+const departmentPresets = <StageKind, List<DepartmentPreset>>{
+  StageKind.sewing: [
+    (name: 'Распад', pattern: r'распад|raspad'),
+    (name: 'Чок', pattern: r'чок|chok'),
+  ],
+  StageKind.packaging: [
+    (name: 'Дазмол', pattern: r'дазмол|dazmol'),
+    (name: 'Пистон', pattern: r'пистон|piston'),
+    (name: 'Чистка', pattern: r'чистка|chistka'),
+    (name: 'Вишивка', pattern: r'вишивка|вышивка|vishivka'),
+    (name: 'Омбор', pattern: r'омбор|ombor'),
+  ],
+};
+
+/// [departments]da hali yo'q standart bo'limlar nomi, bosqich bo'yicha.
+Map<StageKind, List<String>> missingPresets(List<Department> departments) => {
+  for (final MapEntry(:key, :value) in departmentPresets.entries)
+    key: [
+      for (final p in value)
+        if (!departments.any(
+          (d) => RegExp(p.pattern, caseSensitive: false).hasMatch(d.name),
+        ))
+          p.name,
+    ],
+};

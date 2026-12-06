@@ -1,0 +1,141 @@
+import 'package:decimal/decimal.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/api_mode.dart';
+import '../../../core/network/dio_provider.dart';
+import '../../../core/utils/format.dart';
+import '../../../data/demo/demo_deps.dart';
+import '../domain/fabric_models.dart';
+
+abstract class FabricRepository {
+  Future<List<Fabric>> fabrics();
+  Future<void> submit(
+    FabricAction action,
+    int fabricId,
+    Decimal quantity, {
+    Decimal? price,
+  });
+  Future<void> addFabric(String name);
+}
+
+class DemoFabricRepository implements FabricRepository {
+  DemoFabricRepository(this._d);
+  final DemoDeps _d;
+
+  @override
+  Future<List<Fabric>> fabrics() async => _d.store.fabrics;
+
+  @override
+  Future<void> submit(
+    FabricAction action,
+    int fabricId,
+    Decimal quantity, {
+    Decimal? price,
+  }) async {
+    final f = _d.store.fabrics.firstWhere((e) => e.id == fabricId);
+    final incoming = action == FabricAction.receive;
+    if (!incoming && quantity > f.stock) {
+      throw ApiException(
+        status: 400,
+        detail:
+            'Омборда етарли эмас: бор ${f.stock} ${f.unit}, сўралди $quantity',
+      );
+    }
+    _d.store.fabrics = [
+      for (final e in _d.store.fabrics)
+        if (e.id == fabricId)
+          Fabric(
+            id: e.id,
+            name: e.name,
+            unit: e.unit,
+            stock: incoming ? e.stock + quantity : e.stock - quantity,
+          )
+        else
+          e,
+    ];
+    _d.notify();
+  }
+
+  @override
+  Future<void> addFabric(String name) async {
+    _d.store.fabrics = [
+      ..._d.store.fabrics,
+      Fabric(
+        id: _d.store.nextId(),
+        name: name.trim(),
+        unit: 'kg',
+        stock: Decimal.zero,
+      ),
+    ];
+    _d.notify();
+  }
+}
+
+/// Server: /ombor/mato-qoldigi, /ombor/mato-kirim, /ombor/bichuvga, /ombor/brak, /matolar.
+class ApiFabricRepository implements FabricRepository {
+  ApiFabricRepository(this._ref);
+  final Ref _ref;
+
+  Dio get _dio => _ref.read(dioProvider);
+
+  @override
+  Future<List<Fabric>> fabrics() => apiCall(
+    () async => [
+      for (final j in asRows(
+        (await _dio.get(
+          '/ombor/mato-qoldigi',
+          queryParameters: {'faqat_bori': false},
+        )).data,
+      ))
+        Fabric(
+          id: asInt(j['mato_id']) ?? 0,
+          name: j['nomi']?.toString() ?? '',
+          unit: j['olchov']?.toString() ?? 'kg',
+          stock: dec(j['qoldiq']),
+        ),
+    ],
+  );
+
+  @override
+  Future<void> submit(
+    FabricAction action,
+    int fabricId,
+    Decimal quantity, {
+    Decimal? price,
+  }) => apiCall(() async {
+    final path = switch (action) {
+      FabricAction.receive => '/ombor/mato-kirim',
+      FabricAction.toCutting => '/ombor/bichuvga',
+      FabricAction.defect => '/ombor/brak',
+    };
+    await _dio.post(
+      path,
+      data: {
+        'uuid': const Uuid().v4(),
+        'mato_id': fabricId,
+        'miqdor': quantity.toString(),
+        if (action == FabricAction.receive && price != null)
+          'narx': price.toString(),
+      },
+    );
+    _ref.invalidate(fabricsProvider);
+  });
+
+  @override
+  Future<void> addFabric(String name) => apiCall(() async {
+    await _dio.post('/matolar', data: {'nomi': name.trim(), 'olchov': 'kg'});
+    _ref.invalidate(fabricsProvider);
+  });
+}
+
+final fabricRepositoryProvider = Provider<FabricRepository>(
+  (ref) => ref.watch(apiModeProvider)
+      ? ApiFabricRepository(ref)
+      : DemoFabricRepository(demoDeps(ref)),
+);
+final fabricsProvider = FutureProvider<List<Fabric>>(
+  (ref) => ref.watch(fabricRepositoryProvider).fabrics(),
+);

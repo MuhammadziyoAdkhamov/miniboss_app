@@ -1,0 +1,371 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_mode.dart';
+
+import '../../../core/data/catalog_repository.dart';
+import '../../../core/models/catalog.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../../ish_yozish/data/work_repository.dart';
+import '../data/piece_rate_repository.dart';
+import 'model_photo.dart';
+
+bool _isBoss(WidgetRef ref) => switch (ref.read(authProvider)) {
+  AuthLoggedIn(:final user) => user.role == Role.bos,
+  _ => false,
+};
+
+class ModelsScreen extends ConsumerWidget {
+  const ModelsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final catalog = ref.watch(catalogProvider);
+    final boss = _isBoss(ref);
+    return AppShell(
+      title: l.model,
+      activePath: Routes.models,
+      fab: FloatingActionButton.extended(
+        onPressed: () => openModelForm(context, ref),
+        icon: const Icon(CupertinoIcons.plus),
+        label: Text(l.model),
+      ),
+      child: AsyncValueView(
+        value: catalog,
+        onRetry: () => ref.invalidate(catalogProvider),
+        builder: (c) => PageList(
+          withFab: true,
+          children: [
+            if (c.models.isEmpty) const EmptyState(),
+            for (final model in c.models)
+              GoldCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                onTap: () => openModelForm(context, ref, model: model),
+                onLongPress: () => openModelForm(context, ref, model: model),
+                child: Row(
+                  children: [
+                    if (model.photo != null) ...[
+                      SizedBox(
+                        width: 56,
+                        child: ModelPhoto(modelId: model.id, height: 56),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            context.tr(model.name),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (boss && model.rate != null)
+                            Text(
+                              l.pieceRate(fmtNum(model.rate)),
+                              style: TextStyle(color: context.appPalette.muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      CupertinoIcons.pencil,
+                      color: context.appPalette.chevron,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Model qo'shish / tahrirlash / o'chirish. Narx faqat bosga ko'rinadi.
+Future<void> openModelForm(
+  BuildContext context,
+  WidgetRef ref, {
+  CatalogItem? model,
+}) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _ModelForm(
+      model: model,
+      editRate: _isBoss(ref) && !ref.read(apiModeProvider),
+    ),
+  );
+  if (saved == true && context.mounted) context.toast(context.l10n.saved);
+}
+
+class _ModelForm extends ConsumerStatefulWidget {
+  const _ModelForm({this.model, required this.editRate});
+  final CatalogItem? model;
+  final bool editRate;
+
+  @override
+  ConsumerState<_ModelForm> createState() => _ModelFormState();
+}
+
+class _ModelFormState extends ConsumerState<_ModelForm> {
+  late final _name = TextEditingController(text: widget.model?.name);
+  late final _rate = TextEditingController(
+    text: widget.model?.rate == null ? '' : '${widget.model!.rate}',
+  );
+  bool _busy = false;
+  String? _newPhoto;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      final rate = widget.editRate
+          ? Decimal.tryParse(
+              _rate.text.replaceAll(' ', '').replaceAll(',', '.'),
+            )
+          : widget.model?.rate;
+      final repo = ref.read(catalogRepositoryProvider);
+      final id = await repo.saveModel(
+        CatalogItem(
+          widget.model?.id ?? 0,
+          _name.text.trim(),
+          color: widget.model?.color,
+          rate: rate,
+        ),
+      );
+      if (_newPhoto != null && id != 0) {
+        try {
+          await repo.setModelPhoto(id, _newPhoto!);
+        } catch (e) {
+          if (mounted) context.toastError(e);
+        }
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    final l = context.l10n;
+    if (!await confirmDialog(
+      context,
+      l.deleteModelQuestion,
+      confirmLabel: l.delete,
+    )) {
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(catalogRepositoryProvider).deleteModel(widget.model!.id);
+      if (!mounted) return;
+      Navigator.pop(context, false);
+      context.toast(l.deleted);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final m = widget.model;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                m == null ? l.addModel : context.tr(m.name),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (m != null)
+                ModelPhoto(modelId: m.id, editable: true)
+              else
+                NewModelPhotoPicker(
+                  path: _newPhoto,
+                  onPicked: (p) => setState(() => _newPhoto = p),
+                ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _name,
+                autofocus: m == null,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l.modelCodeOrName,
+                  hintText: l.modelCodeHint,
+                ),
+              ),
+              if (widget.editRate) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _rate,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l.unitPrice,
+                    suffixText: l.som,
+                  ),
+                ),
+              ],
+              if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => showPieceRates(context, m),
+                  icon: const Icon(CupertinoIcons.money_dollar_circle),
+                  label: Text(l.pieceRates),
+                ),
+              ],
+              const SizedBox(height: 16),
+              GoldButton(
+                label: l.save,
+                icon: CupertinoIcons.checkmark,
+                busy: _busy,
+                onPressed: _name.text.trim().isEmpty ? null : _save,
+              ),
+              if (m != null) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.appPalette.danger,
+                    side: BorderSide(color: context.appPalette.danger),
+                  ),
+                  onPressed: _busy ? null : _delete,
+                  icon: const Icon(CupertinoIcons.delete),
+                  label: Text(l.delete),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bos: model uchun ishbay narxlar — har bo'lim va qism uchun alohida.
+Future<void> showPieceRates(BuildContext context, CatalogItem model) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PieceRatesSheet(model: model),
+    );
+
+class _PieceRatesSheet extends ConsumerWidget {
+  const _PieceRatesSheet({required this.model});
+  final CatalogItem model;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final rates = ref.watch(pieceRatesProvider(model.id));
+    final depts = ref.watch(departmentsProvider).value ?? const [];
+    final types = ref.watch(catalogProvider).value?.types ?? const [];
+
+    Future<void> edit(int typeId, int deptId, Decimal? old) async {
+      final v = await askNumber(
+        context,
+        title: l.unitPrice,
+        initial: old?.toBigInt().toInt() ?? 0,
+      );
+      if (v == null || !context.mounted) return;
+      try {
+        await setPieceRate(
+          ref,
+          modelId: model.id,
+          typeId: typeId,
+          departmentId: deptId,
+          price: v,
+        );
+        if (context.mounted) context.toast(l.saved);
+      } catch (e) {
+        if (context.mounted) context.toastError(e);
+      }
+    }
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (context, scroll) => AsyncValueView(
+        value: rates,
+        onRetry: () => ref.invalidate(pieceRatesProvider(model.id)),
+        builder: (list) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            Text(
+              '${l.pieceRates} · ${context.tr(model.name)}',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l.pieceRatesHint,
+              style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+            ),
+            for (final d in depts) ...[
+              const SizedBox(height: 18),
+              GroupSection(
+                title: context.tr(d.displayName),
+                children: [
+                  for (final t in types)
+                    () {
+                      final r = list
+                          .where(
+                            (x) => x.departmentId == d.id && x.typeId == t.id,
+                          )
+                          .firstOrNull;
+                      return GroupRow(
+                        title: context.tr(t.name),
+                        value: r == null ? '—' : '${fmtNum(r.price)} ${l.som}',
+                        valueColor: r == null ? context.appPalette.muted : null,
+                        onTap: () => edit(t.id, d.id, r?.price),
+                      );
+                    }(),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
