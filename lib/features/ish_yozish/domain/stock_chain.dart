@@ -26,18 +26,21 @@ ChainStep? chainStepOf(Department d) {
 }
 
 /// Bosqichda turgan mol: [balance] — shu bosqich qilgan, keyingisi hali
-/// olmagan; [today] — bugun qilingani; [department] — nomi uchun birinchisi.
+/// olmagan; [today] — bugun qilingani; [over] — oldingi bosqichdan
+/// kelganidan ortiq yozilgani (xato); [department] — nomi uchun birinchisi.
 class StepBalance {
   const StepBalance({
     required this.step,
     required this.department,
     required this.balance,
     required this.today,
+    this.over = 0,
   });
   final ChainStep step;
   final Department department;
   final int balance;
   final int today;
+  final int over;
 }
 
 typedef _Key = (int branch, int model);
@@ -47,6 +50,7 @@ class StockChain {
     this.steps,
     this.packed,
     this.packedToday,
+    this.packedOver,
     this._done,
     this._deps,
   );
@@ -57,6 +61,9 @@ class StockChain {
   /// Hammasi bo'lib qadoqlangan (asosiy omborga tushgan) dona.
   final int packed;
   final int packedToday;
+
+  /// Upakovkaga oldingi bosqichdan kelganidan ortiq yozilgani.
+  final int packedOver;
 
   final Map<_Key, Map<ChainStep, int>> _done;
   final Map<ChainStep, List<Department>> _deps;
@@ -85,6 +92,8 @@ class StockChain {
       if (e.date == today) todayBy[step] = (todayBy[step] ?? 0) + e.quantity;
     }
     final balance = <ChainStep, int>{};
+    // Keyingi bosqich oldingisidan ko'p yozgan bo'lsa — farqi o'shaniki.
+    final over = <ChainStep, int>{};
     for (final m in done.values) {
       final present = [
         for (final s in ChainStep.values)
@@ -92,9 +101,14 @@ class StockChain {
       ];
       for (var i = 0; i < present.length; i++) {
         final s = present[i];
-        final next = i + 1 < present.length ? m[present[i + 1]]! : 0;
-        final left = m[s]! - next;
+        if (i + 1 == present.length) {
+          balance[s] = (balance[s] ?? 0) + m[s]!;
+          break;
+        }
+        final next = present[i + 1];
+        final left = m[s]! - m[next]!;
         if (left > 0) balance[s] = (balance[s] ?? 0) + left;
+        if (left < 0) over[next] = (over[next] ?? 0) - left;
       }
     }
     return StockChain._(
@@ -106,10 +120,12 @@ class StockChain {
               department: deps[s]!.first,
               balance: balance[s] ?? 0,
               today: todayBy[s] ?? 0,
+              over: over[s] ?? 0,
             ),
       ],
       done.values.fold(0, (a, m) => a + (m[ChainStep.packaging] ?? 0)),
       todayBy[ChainStep.packaging] ?? 0,
+      over[ChainStep.packaging] ?? 0,
       done,
       deps,
     );

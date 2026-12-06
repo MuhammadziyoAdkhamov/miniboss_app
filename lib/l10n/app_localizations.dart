@@ -456,6 +456,12 @@ abstract class AppL10n {
   /// **'Бошқа бўлимлар'**
   String get otherDepartments;
 
+  /// No description provided for @allDepartments.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Барча бўлимлар'**
+  String get allDepartments;
+
   /// No description provided for @deleteQuestionNamed.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -635,6 +641,12 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'бугун +{n}'**
   String todayPlus(Object n);
+
+  /// No description provided for @overBy.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та ортиқча'**
+  String overBy(Object n);
 
   /// No description provided for @chainOver.
   ///

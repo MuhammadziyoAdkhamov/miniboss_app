@@ -205,6 +205,9 @@ class AppL10nUz extends AppL10n {
   String get otherDepartments => 'Boshqa boʻlimlar';
 
   @override
+  String get allDepartments => 'Barcha boʻlimlar';
+
+  @override
   String deleteQuestionNamed(Object name) {
     return '«$name» oʻchirilsinmi?';
   }
@@ -304,6 +307,11 @@ class AppL10nUz extends AppL10n {
   @override
   String todayPlus(Object n) {
     return 'bugun +$n';
+  }
+
+  @override
+  String overBy(Object n) {
+    return '$n ta ortiqcha';
   }
 
   @override
@@ -1241,6 +1249,9 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get otherDepartments => 'Бошқа бўлимлар';
 
   @override
+  String get allDepartments => 'Барча бўлимлар';
+
+  @override
   String deleteQuestionNamed(Object name) {
     return '«$name» ўчирилсинми?';
   }
@@ -1340,6 +1351,11 @@ class AppL10nUzCyrl extends AppL10nUz {
   @override
   String todayPlus(Object n) {
     return 'бугун +$n';
+  }
+
+  @override
+  String overBy(Object n) {
+    return '$n та ортиқча';
   }
 
   @override

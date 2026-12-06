@@ -195,6 +195,8 @@ class _ChainGrid extends ConsumerWidget {
       value: ref.watch(stockChainProvider),
       onRetry: () => ref.invalidate(stockChainProvider),
       builder: (chain) {
+        // Ortiqcha qatori bo'lsa, hamma kartochka bir xil balandroq.
+        final tileHeight = chain.steps.any((b) => b.over > 0) ? 180.0 : 150.0;
         final tiles = [
           for (final s in chain.steps)
             if (_chainStyle(s.step) case (final icon, final color))
@@ -203,9 +205,11 @@ class _ChainGrid extends ConsumerWidget {
                 color: color,
                 title: s.step == ChainStep.cutting
                     ? l.cutStock
-                    : context.tr(s.department.displayName),
+                    : context.tr(s.department.baseName),
                 value: l.pcsShort(s.balance),
                 today: s.today > 0 ? l.todayPlus(s.today) : null,
+                over: s.over > 0 ? l.overBy(s.over) : null,
+                height: tileHeight,
                 onTap: () => context.push(_chainRoute(s.step)),
               ),
         ];
@@ -228,18 +232,22 @@ class _ChainTile extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onTap,
+    required this.height,
     this.today,
+    this.over,
   });
   final IconData icon;
   final Color color;
   final String title;
   final String value;
   final String? today;
+  final String? over;
+  final double height;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 150,
+    height: height,
     child: Material(
       color: color,
       borderRadius: BorderRadius.circular(22),
@@ -260,6 +268,10 @@ class _ChainTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   _fit(value, 24, FontWeight.w800),
                   if (today != null) _fit(today!, 14, FontWeight.w500),
+                  if (over != null) ...[
+                    const SizedBox(height: 6),
+                    _OverPill(over!),
+                  ],
                 ],
               ),
             ),
@@ -278,6 +290,30 @@ Widget _fit(String text, double size, FontWeight weight) => FittedBox(
     style: TextStyle(fontSize: size, fontWeight: weight, color: Colors.white),
   ),
 );
+
+/// Qizil "N та ортиқча": bosqichga oldingisidan kelganidan ko'p yozilgan.
+class _OverPill extends StatelessWidget {
+  const _OverPill(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: AppColors.red,
+      ),
+    ),
+  );
+}
 
 /// Asosiy ombor: server qoldig'i; server bermasa — qadoqlangan minus sotilgan.
 class _MainStoreBar extends ConsumerWidget {
@@ -319,6 +355,10 @@ class _MainStoreBar extends ConsumerWidget {
                     _fit(l.mainStore, 20, FontWeight.w600),
                     if (chain.packedToday > 0)
                       _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w500),
+                    if (chain.packedOver > 0) ...[
+                      const SizedBox(height: 4),
+                      _OverPill(l.overBy(chain.packedOver)),
+                    ],
                   ],
                 ),
               ),
@@ -368,7 +408,7 @@ class _ManagerList extends ConsumerWidget {
         GroupRow(
           icon: Icons.precision_manufacturing_outlined,
           iconColor: AppColors.indigo,
-          title: l.otherDepartments,
+          title: l.allDepartments,
           onTap: () => context.push(Routes.work),
         ),
         GroupRow(

@@ -20,7 +20,7 @@ class Department {
       .trim();
 
   /// Filial qo'shimchasisiz nom: "Распад · Чилонзор" → "Распад".
-  String get baseName => name.split(' · ').first;
+  String get baseName => displayName.split(' · ').first.trim();
 }
 
 class Worker {

@@ -72,6 +72,9 @@ void main() {
     expect(c.steps.firstWhere((s) => s.step == ChainStep.sewing).today, 10);
     expect(c.packed, 120);
     expect(c.packedToday, 0);
+    // Chistka 70 berdi, upakovka 120 yozdi — 50 ta ortiqcha.
+    expect(c.packedOver, 50);
+    expect([for (final s in c.steps) s.over], [0, 0, 0, 0]);
 
     expect(c.available(tikuv, 80), isNull);
     expect(c.available(chistka, 80), (from: tikuv, left: 290));
@@ -95,6 +98,24 @@ void main() {
     expect(70 > a.left, isFalse);
   });
 
+  test('kelganidan ko\'p yozilsa — o\'sha bosqichda ortiqcha', () {
+    final c = StockChain.from(servers, [
+      e(bichuv, 1, 100, yesterday),
+      e(tikuv, 1, 130, today),
+      e(chistka, 1, 130, today),
+      e(dazmol, 1, 150, today),
+      e(bichuv, 2, 40, today),
+      e(tikuv, 2, 50, today),
+    ], today);
+    StepBalance of(ChainStep s) => c.steps.firstWhere((b) => b.step == s);
+    expect(of(ChainStep.cutting).balance, 0);
+    expect(of(ChainStep.sewing).over, 30 + 10);
+    expect(of(ChainStep.cleaning).over, 0);
+    expect(of(ChainStep.ironing).over, 20);
+    expect(of(ChainStep.cutting).over, 0);
+    expect(c.packedOver, 0);
+  });
+
   test('to\'liq oqim: har bosqichda turgani va ombor', () {
     final c = StockChain.from(servers, [
       e(bichuv, 1, 500, yesterday),
@@ -109,6 +130,8 @@ void main() {
     expect(balanceOf(c, ChainStep.ironing), 50);
     expect(c.packed, 200);
     expect(c.packedToday, 200);
+    expect(c.packedOver, 0);
+    expect([for (final s in c.steps) s.over], [0, 0, 0, 0]);
     expect(c.available(upakovka, 1), (from: dazmol, left: 50));
   });
 
