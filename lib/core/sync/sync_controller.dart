@@ -11,8 +11,6 @@ import '../../features/sotuv/data/sale_repository.dart';
 
 import '../../data/local/database_provider.dart';
 import '../../features/auth/presentation/auth_controller.dart';
-import '../network/api_exception.dart';
-import '../network/dio_provider.dart';
 import '../storage/settings.dart';
 import 'sync_service.dart';
 import 'ws_client.dart';
@@ -81,6 +79,7 @@ class SyncController extends Notifier<SyncState> {
 
   Future<void> start() async {
     _watchOutbox();
+    await loadReference();
     final token = await ref.read(tokenStorageProvider).access();
     if (token == null) return;
     final baseUrl = ref.read(settingsProvider).wsUrl;
@@ -90,16 +89,10 @@ class SyncController extends Notifier<SyncState> {
       onChanged: syncAll,
       onExpired: _refreshAndReconnect,
     )..start();
-    await loadReference();
     await syncAll();
   }
 
   Future<void> _refreshAndReconnect() async {
-    try {
-      await apiCall(() => ref.read(dioProvider).get('/auth/men'));
-    } on ApiException {
-      return;
-    }
     _ws?.stop();
     await start();
   }

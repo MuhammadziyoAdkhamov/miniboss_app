@@ -13,6 +13,9 @@ import '../../../core/widgets/ui.dart';
 import '../../catalog/presentation/edit_sheets.dart';
 import '../../catalog/presentation/model_photo.dart';
 import '../../catalog/presentation/models_screen.dart';
+import '../../../core/utils/date_text.dart';
+import '../../buyurtma/data/order_repository.dart';
+import '../../buyurtma/domain/order_models.dart';
 import '../data/work_repository.dart';
 import '../domain/work_models.dart';
 
@@ -366,6 +369,7 @@ typedef WorkItemResult = ({
   int quantity,
   String note,
   bool delete,
+  int? orderId,
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
@@ -422,6 +426,10 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
 
   final _focus = FocusNode();
 
+  /// Tanlangan zakaz (null — zakazsiz). Boshida eng yaqin muddatlisi.
+  int? _order;
+  bool _orderPicked = false;
+
   @override
   void dispose() {
     _qty.dispose();
@@ -456,6 +464,14 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     final l = context.l10n;
     final c = ref.watch(catalogProvider).value ?? widget.catalog;
     final type = _type;
+    // Yangi yozuvda shu modelning faol zakazlari (tahrirda zakaz o'zgarmaydi).
+    final orders = widget.initial != null
+        ? const <Order>[]
+        : activeOrdersFor(
+            ref.watch(ordersProvider).value ?? const [],
+            widget.modelId,
+          );
+    if (!_orderPicked && orders.isNotEmpty) _order = orders.first.id;
     Widget label(String text) => Text(
       text,
       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -484,6 +500,44 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   editable: true,
                 ),
                 const SizedBox(height: 16),
+              ],
+              if (orders.isNotEmpty) ...[
+                label(l.orderLabel),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final o in orders)
+                      ChoiceChip(
+                        label: Text(
+                          [
+                            '№${o.id}',
+                            if (o.customerName != null) o.customerName!,
+                            if (o.deadline != null) shortDate(o.deadline!),
+                          ].join(' · '),
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        selected: _order == o.id,
+                        onSelected: (_) => setState(() {
+                          _order = o.id;
+                          _orderPicked = true;
+                        }),
+                      ),
+                    ChoiceChip(
+                      label: Text(
+                        l.noOrder,
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      selected: _order == null,
+                      onSelected: (_) => setState(() {
+                        _order = null;
+                        _orderPicked = true;
+                      }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
               ],
               label(l.partLabel),
               const SizedBox(height: 10),
@@ -593,6 +647,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                         quantity: _n,
                         note: _note,
                         delete: false,
+                        orderId: _order,
                       )),
               ),
               if (widget.initial != null) ...[
@@ -608,6 +663,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     quantity: 0,
                     note: '',
                     delete: true,
+                    orderId: null,
                   )),
                   icon: const Icon(CupertinoIcons.delete),
                   label: Text(l.delete),

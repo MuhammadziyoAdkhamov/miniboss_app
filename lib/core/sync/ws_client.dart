@@ -14,6 +14,7 @@ class WsClient {
   final void Function() onExpired;
 
   WebSocketChannel? _channel;
+  WebSocketChannel? _failedChannel;
   Timer? _pingTimer;
   Timer? _debounce;
   Timer? _reconnectTimer;
@@ -28,6 +29,12 @@ class WsClient {
   void _connect() {
     final channel = WebSocketChannel.connect(Uri.parse(url));
     _channel = channel;
+    unawaited(
+      channel.ready.then<void>(
+        (_) {},
+        onError: (Object _) => _onClosed(channel),
+      ),
+    );
     _pingTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => channel.sink.add('ping'),
@@ -40,8 +47,8 @@ class WsClient {
           if (data is Map && data['tur'] == 'ozgarish') _onChangedDebounced();
         } catch (_) {}
       },
-      onDone: () => _onClosed(channel.closeCode),
-      onError: (_) => _onClosed(channel.closeCode),
+      onDone: () => _onClosed(channel),
+      onError: (_) => _onClosed(channel),
       cancelOnError: true,
     );
   }
@@ -51,10 +58,11 @@ class WsClient {
     _debounce = Timer(const Duration(milliseconds: 1500), onChanged);
   }
 
-  void _onClosed(int? closeCode) {
+  void _onClosed(WebSocketChannel channel) {
+    if (_stopped || _channel != channel || _failedChannel == channel) return;
+    _failedChannel = channel;
     _pingTimer?.cancel();
-    if (_stopped) return;
-    if (closeCode == 4001) {
+    if (channel.closeCode == 4001) {
       onExpired();
     }
     final delay = Duration(

@@ -241,6 +241,7 @@ class _WorkerDay extends ConsumerWidget {
           colorId: r.colorId,
           quantity: r.quantity,
           note: r.note,
+          orderId: r.orderId,
         ),
       ),
     );

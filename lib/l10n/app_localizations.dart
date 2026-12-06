@@ -1272,11 +1272,11 @@ abstract class AppL10n {
   /// **'Режа сони'**
   String get planQty;
 
-  /// No description provided for @addColor.
+  /// No description provided for @orderLabel.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Ранг қўшиш'**
-  String get addColor;
+  /// **'Заказ'**
+  String get orderLabel;
 
   /// No description provided for @planByColors.
   ///
@@ -1505,6 +1505,12 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ҳаммаси: {n} та'**
   String takeAll(Object n);
+
+  /// No description provided for @addColor.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ранг қўшиш'**
+  String get addColor;
 
   /// No description provided for @addWork.
   ///

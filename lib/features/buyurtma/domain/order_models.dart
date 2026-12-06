@@ -46,3 +46,17 @@ class Order {
       deadline!.isBefore(today) &&
       (status == OrderStatus.yangi || status == OrderStatus.jarayonda);
 }
+
+/// [modelId] uchun faol (yangi/jarayonda) zakazlar, muddati yaqini birinchi.
+List<Order> activeOrdersFor(List<Order> all, int modelId) =>
+    [
+      for (final o in all)
+        if (o.modelId == modelId &&
+            (o.status == OrderStatus.yangi ||
+                o.status == OrderStatus.jarayonda))
+          o,
+    ]..sort((a, b) {
+      final x = a.deadline, y = b.deadline;
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return x.compareTo(y);
+    });

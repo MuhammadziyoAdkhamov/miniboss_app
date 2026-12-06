@@ -657,7 +657,7 @@ class AppL10nUz extends AppL10n {
   String get planQty => 'Reja soni';
 
   @override
-  String get addColor => 'Rang qoʻshish';
+  String get orderLabel => 'Zakaz';
 
   @override
   String get planByColors => 'Reja soni (ranglarning yigʻindisi)';
@@ -780,6 +780,9 @@ class AppL10nUz extends AppL10n {
   String takeAll(Object n) {
     return 'Hammasi: $n ta';
   }
+
+  @override
+  String get addColor => 'Rang qoʻshish';
 
   @override
   String get addWork => 'Ish qoʻshish';
@@ -1704,7 +1707,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get planQty => 'Режа сони';
 
   @override
-  String get addColor => 'Ранг қўшиш';
+  String get orderLabel => 'Заказ';
 
   @override
   String get planByColors => 'Режа сони (рангларнинг йиғиндиси)';
@@ -1827,6 +1830,9 @@ class AppL10nUzCyrl extends AppL10nUz {
   String takeAll(Object n) {
     return 'Ҳаммаси: $n та';
   }
+
+  @override
+  String get addColor => 'Ранг қўшиш';
 
   @override
   String get addWork => 'Иш қўшиш';
