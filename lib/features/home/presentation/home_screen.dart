@@ -20,6 +20,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
 import '../../ish_yozish/data/work_repository.dart';
+import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../../ombor/data/fabric_repository.dart';
 import '../../ombor/domain/fabric_models.dart';
@@ -43,6 +44,7 @@ class HomeScreen extends ConsumerWidget {
         onRefresh: () => _refresh(ref),
         children: switch (user.role) {
           Role.bos => [
+            const _ChainGrid(),
             const _BossToday(),
             const _BranchSection(),
             const _SalarySection(),
@@ -50,12 +52,12 @@ class HomeScreen extends ConsumerWidget {
           ],
           Role.admin => [
             if (user.branch != null) _BranchBadge(branch: user.branch!),
-            const _MainStages(),
+            const _ChainGrid(),
             const _ManagerList(admin: true),
           ],
           Role.boshqaruvchi => [
             if (user.branch != null) _BranchBadge(branch: user.branch!),
-            const _MainStages(),
+            const _ChainGrid(),
             const _BranchSalary(),
             const _ManagerList(admin: false),
           ],
@@ -68,6 +70,7 @@ class HomeScreen extends ConsumerWidget {
 
   void _refresh(WidgetRef ref) {
     ref.invalidate(allDepartmentDaysProvider);
+    ref.invalidate(stockChainProvider);
     ref.invalidate(salesProvider);
     ref.invalidate(stockProvider);
     ref.invalidate(ordersProvider);
@@ -164,36 +167,67 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
       .toList();
 }
 
-/// Uchta katta tugma: bosilsa — shu bo'limga ish yozish.
-class _MainStages extends ConsumerWidget {
-  const _MainStages();
+/// Bosqich kartochkasi bosilganda ochiladigan ish yozish sahifasi.
+String _chainRoute(ChainStep step) => switch (step) {
+  ChainStep.cutting => Routes.cutting,
+  ChainStep.sewing => Routes.sewing,
+  _ => Routes.packaging,
+};
+
+(IconData, Color) _chainStyle(ChainStep step) => switch (step) {
+  ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
+  ChainStep.sewing => (Icons.checkroom, AppColors.blue),
+  ChainStep.smallStore => (Icons.warehouse_rounded, const Color(0xFF5E7A9A)),
+  ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
+  ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
+  ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
+};
+
+/// Bo'limlar zanjiri: har bosqichda turgan mol (keyingi bosqich hali
+/// olmagani), pastida asosiy ombor. Bosilsa — shu bosqichga ish yozish.
+class _ChainGrid extends ConsumerWidget {
+  const _ChainGrid();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final days = ref.watch(allDepartmentDaysProvider);
     return AsyncValueView(
-      value: days,
-      onRetry: () => ref.invalidate(allDepartmentDaysProvider),
-      builder: (list) {
-        final stages = [
-          for (final (kind, d) in _stagesOf(list))
-            _StageButton(
-              icon: _stageStyle(kind).$1,
-              color: _stageStyle(kind).$2,
-              title: context.tr(d.department.displayName),
-              value: d.stale ? null : l.pcsShort(d.total),
-              onRefresh: () => ref.invalidate(allDepartmentDaysProvider),
-              onTap: () => context.push(_stageRoutes[kind]!),
+      value: ref.watch(stockChainProvider),
+      onRetry: () => ref.invalidate(stockChainProvider),
+      builder: (chain) {
+        final tiles = [
+          for (final s in chain.steps)
+            _ChainTile(
+              icon: _chainStyle(s.step).$1,
+              color: _chainStyle(s.step).$2,
+              title: s.step == ChainStep.cutting
+                  ? l.cutStock
+                  : context.tr(s.departments.first.displayName),
+              value: l.pcsShort(s.balance),
+              today: s.today > 0 ? l.todayPlus(s.today) : null,
+              onTap: () => context.push(_chainRoute(s.step)),
             ),
         ];
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        final columns = tiles.length <= 4 ? 2 : 3;
+        return Column(
           children: [
-            for (var i = 0; i < stages.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              Expanded(child: stages[i]),
+            for (var i = 0; i < tiles.length; i += columns) ...[
+              if (i > 0) const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (var j = i; j < i + columns; j++) ...[
+                    if (j > i) const SizedBox(width: 10),
+                    Expanded(
+                      child: j < tiles.length
+                          ? tiles[j]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
             ],
+            if (tiles.isNotEmpty) const SizedBox(height: 10),
+            _MainStoreBar(chain: chain),
           ],
         );
       },
@@ -201,87 +235,123 @@ class _MainStages extends ConsumerWidget {
   }
 }
 
-class _StageButton extends StatelessWidget {
-  const _StageButton({
+class _ChainTile extends StatelessWidget {
+  const _ChainTile({
     required this.icon,
     required this.color,
     required this.title,
     required this.value,
     required this.onTap,
-    this.onRefresh,
+    this.today,
   });
   final IconData icon;
   final Color color;
   final String title;
-
-  /// null — internet yo'q, soni o'rniga yangilash tugmasi.
-  final String? value;
+  final String value;
+  final String? today;
   final VoidCallback onTap;
-  final VoidCallback? onRefresh;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    // Telefonda tik kartochka, planshetda haddan cho'zilib ketmaydi; kichik
-    // ekranda ham matn sig'adigan eng kam balandlik bor.
-    builder: (context, c) => SizedBox(
-      height: (c.maxWidth / 0.78).clamp(160.0, 210.0),
-      child: _tile(context),
-    ),
-  );
-
-  Widget _tile(BuildContext context) => Material(
-    color: color,
-    borderRadius: BorderRadius.circular(22),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 34, color: Colors.white),
-            const SizedBox(height: 8),
-            FittedBox(
+  Widget build(BuildContext context) => SizedBox(
+    height: 150,
+    child: Material(
+      color: color,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Center(
+            child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                title,
-                maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 30, color: Colors.white),
+                  const SizedBox(height: 6),
+                  _fit(title, 18, FontWeight.w600),
+                  const SizedBox(height: 4),
+                  _fit(value, 24, FontWeight.w800),
+                  if (today != null) _fit(today!, 14, FontWeight.w500),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            if (value == null)
-              IconButton(
-                onPressed: onRefresh,
-                icon: const Icon(
-                  CupertinoIcons.arrow_clockwise,
-                  color: Colors.white,
-                  size: 28,
-                ),
-              )
-            else
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value!,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     ),
   );
+}
+
+Widget _fit(String text, double size, FontWeight weight) => FittedBox(
+  fit: BoxFit.scaleDown,
+  child: Text(
+    text,
+    maxLines: 1,
+    style: TextStyle(fontSize: size, fontWeight: weight, color: Colors.white),
+  ),
+);
+
+/// Asosiy ombor: server qoldig'i; server bermasa — qadoqlangan minus sotilgan.
+class _MainStoreBar extends ConsumerWidget {
+  const _MainStoreBar({required this.chain});
+  final StockChain chain;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final stock = ref.watch(stockProvider);
+    final sales = ref.watch(salesProvider).value ?? const <SaleRecord>[];
+    final inStore = stock.hasValue
+        ? stock.value!.fold<int>(0, (a, r) => a + r.quantity)
+        : (chain.packed - sales.fold<int>(0, (a, s) => a + s.quantity)).clamp(
+            0,
+            chain.packed,
+          );
+    return Material(
+      color: const Color(0xFF1C1F4A),
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(Routes.packaging),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.warehouse_rounded,
+                size: 34,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _fit(l.mainStore, 20, FontWeight.w600),
+                    ),
+                    if (chain.packedToday > 0)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _fit(
+                          l.todayPlus(chain.packedToday),
+                          14,
+                          FontWeight.w500,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              _fit(l.pcsShort(inStore), 24, FontWeight.w800),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _BranchBadge extends ConsumerWidget {

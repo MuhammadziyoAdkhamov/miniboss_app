@@ -15,6 +15,7 @@ import '../../catalog/presentation/models_screen.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/work_repository.dart';
+import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
 
@@ -172,6 +173,38 @@ class _WorkerDay extends ConsumerWidget {
         stageGroupOf(dept, mainStages(all)) == StageKind.cutting;
   }
 
+  /// Oldingi bosqichdan kelganidan ko'p yozilsa so'raydi ("100 ta bor, 120
+  /// yozilyapti"). [extra] — qo'shilayotgan son (tahrirda — farqi).
+  Future<bool> _fitsChain(
+    BuildContext context,
+    WidgetRef ref,
+    int modelId,
+    int extra,
+    int quantity,
+  ) async {
+    if (extra <= 0) return true;
+    final all = ref.read(departmentsProvider).value ?? const <Department>[];
+    final dept = all.where((d) => d.id == worker.departmentId).firstOrNull;
+    if (dept == null) return true;
+    final StockChain chain;
+    try {
+      chain = await ref.read(stockChainProvider.future);
+    } on Object {
+      return true;
+    }
+    final a = chain.available(dept, modelId);
+    if (a == null || extra <= a.left || !context.mounted) return true;
+    final from = chain.steps.where((s) => s.step == a.from).firstOrNull;
+    final name = from == null
+        ? ''
+        : context.tr(from.departments.first.displayName);
+    return confirmDialog(
+      context,
+      context.l10n.chainOver(name, a.left < 0 ? 0 : a.left, quantity),
+      confirmLabel: context.l10n.writeAnyway,
+    );
+  }
+
   Future<void> _add(
     BuildContext context,
     WidgetRef ref,
@@ -185,6 +218,10 @@ class _WorkerDay extends ConsumerWidget {
       cutting: _isCutting(ref),
     );
     if (r == null || !context.mounted) return;
+    if (!await _fitsChain(context, ref, modelId, r.quantity, r.quantity) ||
+        !context.mounted) {
+      return;
+    }
     await _run(
       context,
       ref,
@@ -236,6 +273,17 @@ class _WorkerDay extends ConsumerWidget {
               context,
               context.l10n.deleteQuestion,
               confirmLabel: context.l10n.delete,
+            ) ||
+            !context.mounted)) {
+      return;
+    }
+    if (!r.delete &&
+        (!await _fitsChain(
+              context,
+              ref,
+              modelId,
+              r.quantity - item.quantity,
+              r.quantity,
             ) ||
             !context.mounted)) {
       return;

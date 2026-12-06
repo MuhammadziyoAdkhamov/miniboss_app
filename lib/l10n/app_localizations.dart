@@ -618,6 +618,36 @@ abstract class AppL10n {
   /// **'{n} та'**
   String pcsShort(Object n);
 
+  /// No description provided for @mainStore.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Асосий омбор'**
+  String get mainStore;
+
+  /// No description provided for @cutStock.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичилган'**
+  String get cutStock;
+
+  /// No description provided for @todayPlus.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун +{n}'**
+  String todayPlus(Object n);
+
+  /// No description provided for @chainOver.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{from}дан бу моделдан фақат {left} та келган. Барибир {n} та ёзилсинми?'**
+  String chainOver(Object from, Object left, Object n);
+
+  /// No description provided for @writeAnyway.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Барибир ёзиш'**
+  String get writeAnyway;
+
   /// No description provided for @ok.
   ///
   /// In uz_Cyrl, this message translates to:

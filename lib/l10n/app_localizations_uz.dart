@@ -296,6 +296,25 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
+  String get mainStore => 'Asosiy ombor';
+
+  @override
+  String get cutStock => 'Bichilgan';
+
+  @override
+  String todayPlus(Object n) {
+    return 'bugun +$n';
+  }
+
+  @override
+  String chainOver(Object from, Object left, Object n) {
+    return '${from}dan bu modeldan faqat $left ta kelgan. Baribir $n ta yozilsinmi?';
+  }
+
+  @override
+  String get writeAnyway => 'Baribir yozish';
+
+  @override
   String get ok => 'Tayyor';
 
   @override
@@ -1300,6 +1319,25 @@ class AppL10nUzCyrl extends AppL10nUz {
   String pcsShort(Object n) {
     return '$n та';
   }
+
+  @override
+  String get mainStore => 'Асосий омбор';
+
+  @override
+  String get cutStock => 'Бичилган';
+
+  @override
+  String todayPlus(Object n) {
+    return 'бугун +$n';
+  }
+
+  @override
+  String chainOver(Object from, Object left, Object n) {
+    return '$fromдан бу моделдан фақат $left та келган. Барибир $n та ёзилсинми?';
+  }
+
+  @override
+  String get writeAnyway => 'Барибир ёзиш';
 
   @override
   String get ok => 'Тайёр';

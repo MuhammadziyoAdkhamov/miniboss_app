@@ -292,9 +292,9 @@ void main() {
       }
       if (role == Role.boshqaruvchi) {
         expect(find.text('Бугун'), findsNothing);
-        expect(find.text('Бичув'), findsOneWidget);
+        expect(find.text('Бичилган'), findsOneWidget);
         expect(find.text('Тикув'), findsOneWidget);
-        expect(find.text('Упаковка'), findsOneWidget);
+        expect(find.text('Асосий омбор'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
 
@@ -555,6 +555,10 @@ void main() {
         '30',
       );
       await tester.tap(find.text('Сақлаш').last);
+      await tester.pumpAndSettle();
+      // Demo'da bu modeldan bichuvdan kelganidan ko'p yozilyapti — so'raydi.
+      expect(find.textContaining('фақат'), findsOneWidget);
+      await tester.tap(find.text('Барибир ёзиш'));
       await tester.pumpAndSettle();
       expect(find.text('30 та'), findsOneWidget);
       expect(find.text('ЖАМИ: 54 та'), findsOneWidget);

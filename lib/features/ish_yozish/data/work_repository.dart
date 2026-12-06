@@ -15,6 +15,7 @@ import '../../../data/local/database.dart';
 import '../../../data/local/database_provider.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 
 abstract class WorkRepository {
@@ -46,6 +47,9 @@ abstract class WorkRepository {
     String? note,
   });
   Future<void> deleteEntry(int id);
+
+  /// Hamma kunlarning yozuvlari (bo'limlar zanjiri qoldig'i uchun).
+  Future<List<WorkEntry>> allEntries();
 }
 
 class DemoWorkRepository implements WorkRepository {
@@ -185,6 +189,11 @@ class DemoWorkRepository implements WorkRepository {
   Future<List<DepartmentDay>> allDepartmentDays() async => [
     for (final d in _d.store.departments) await departmentDay(d.id),
   ];
+
+  @override
+  Future<List<WorkEntry>> allEntries() async => _d.store.entries
+      .where((e) => _branch == null || _d.store.branchOf(e.workerId) == _branch)
+      .toList();
 
   @override
   Future<TodayEntries> writtenOn(DateTime day) async => TodayEntries(
@@ -590,6 +599,32 @@ class ApiWorkRepository implements WorkRepository {
     return days;
   }
 
+  /// Server bir so'rovda ko'pi bilan 2000 ta beradi (yangilari birinchi):
+  /// to'lsa, eng eski kundan boshlab yana so'raladi, takrorlar id bo'yicha
+  /// tashlanadi.
+  @override
+  Future<List<WorkEntry>> allEntries() async {
+    final db = _db;
+    final rows = await _read('all', () async {
+      final byId = <Object?, Map<String, dynamic>>{};
+      Map<String, Object> query = const {};
+      for (var page = 0; page < 50; page++) {
+        final batch = await _rows(query);
+        final before = byId.length;
+        for (final j in batch) {
+          byId[j['id']] = j;
+        }
+        if (batch.length < 2000 || byId.length == before) break;
+        final oldest = batch
+            .map((j) => j['sana'].toString())
+            .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+        query = {'gacha': oldest};
+      }
+      return byId.values.toList();
+    }, orElse: const <Map<String, dynamic>>[]);
+    return _merged(db, rows, (_) => true);
+  }
+
   @override
   Future<TodayEntries> writtenOn(DateTime day) async {
     final rows = await _rows({'sana': apiDate(day)});
@@ -754,6 +789,16 @@ final departmentEntriesProvider = FutureProvider.family<List<WorkEntry>, int>(
 final allDepartmentDaysProvider = FutureProvider<List<DepartmentDay>>(
   (ref) => ref.watch(workRepositoryProvider).allDepartmentDays(),
 );
+
+/// Bo'limlar zanjiri: har bosqichda turgan mol va qadoqlangani.
+final stockChainProvider = FutureProvider<StockChain>((ref) async {
+  final repo = ref.watch(workRepositoryProvider);
+  return StockChain.from(
+    await repo.departments(),
+    await repo.allEntries(),
+    tashkentToday(),
+  );
+});
 final writtenTodayProvider = FutureProvider<TodayEntries>(
   (ref) => ref.watch(workRepositoryProvider).writtenToday(),
 );
@@ -780,6 +825,7 @@ void refreshWorkLists(Ref ref) {
   ref.invalidate(departmentDayProvider);
   ref.invalidate(departmentEntriesProvider);
   ref.invalidate(allDepartmentDaysProvider);
+  ref.invalidate(stockChainProvider);
   ref.invalidate(writtenTodayProvider);
   ref.invalidate(workerEntriesProvider);
   ref.invalidate(myWorkProvider);
