@@ -246,6 +246,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               OutlinedButton.icon(
                 onPressed: () async {
+                  // Yuborilmagan yozuvlar chiqishda o'chadi — oldindan so'raymiz.
+                  final unsent = sync.pendingCount + sync.rejectedCount;
+                  if (unsent > 0 &&
+                      !await confirmDialog(
+                        context,
+                        l.logoutUnsent(unsent),
+                        confirmLabel: l.logout,
+                      )) {
+                    return;
+                  }
                   await ref.read(authProvider.notifier).logout();
                   if (context.mounted) context.go(Routes.login);
                 },

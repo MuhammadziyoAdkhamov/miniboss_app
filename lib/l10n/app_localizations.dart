@@ -516,6 +516,18 @@ abstract class AppL10n {
   /// **'Оффлайн'**
   String get offline;
 
+  /// No description provided for @rejectedBanner.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та ёзув серверга қабул қилинмади — босинг'**
+  String rejectedBanner(Object n);
+
+  /// No description provided for @logoutUnsent.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та ёзув серверга юборилмаган. Чиқсангиз улар ўчиб кетади. Барибир чиқилсинми?'**
+  String logoutUnsent(Object n);
+
   /// No description provided for @unsent.
   ///
   /// In uz_Cyrl, this message translates to:

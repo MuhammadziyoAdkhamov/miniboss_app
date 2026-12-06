@@ -8,6 +8,7 @@ import '../../../core/data/catalog_repository.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/sync/sync_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_text.dart';
 import '../../../core/utils/format.dart';
@@ -42,28 +43,31 @@ class HomeScreen extends ConsumerWidget {
       child: PageList(
         spacing: 22,
         onRefresh: () => _refresh(ref),
-        children: switch (user.role) {
-          Role.bos => [
-            const _ChainGrid(),
-            const _BossToday(),
-            const _BranchSection(),
-            const _SalarySection(),
-            const _BossLinks(),
-          ],
-          Role.admin => [
-            if (user.branch != null) _BranchBadge(branch: user.branch!),
-            const _ChainGrid(),
-            const _ManagerList(admin: true),
-          ],
-          Role.boshqaruvchi => [
-            if (user.branch != null) _BranchBadge(branch: user.branch!),
-            const _ChainGrid(),
-            const _BranchSalary(),
-            const _ManagerList(admin: false),
-          ],
-          Role.sotuvchi => const [_SellerSection()],
-          Role.tikuvchi => [_TailorSection(workerId: user.id)],
-        },
+        children: [
+          const _RejectedBanner(),
+          ...switch (user.role) {
+            Role.bos => [
+              const _ChainGrid(),
+              const _BossToday(),
+              const _BranchSection(),
+              const _SalarySection(),
+              const _BossLinks(),
+            ],
+            Role.admin => [
+              if (user.branch != null) _BranchBadge(branch: user.branch!),
+              const _ChainGrid(),
+              const _ManagerList(admin: true),
+            ],
+            Role.boshqaruvchi => [
+              if (user.branch != null) _BranchBadge(branch: user.branch!),
+              const _ChainGrid(),
+              const _BranchSalary(),
+              const _ManagerList(admin: false),
+            ],
+            Role.sotuvchi => const [_SellerSection()],
+            Role.tikuvchi => [_TailorSection(workerId: user.id)],
+          },
+        ],
       ),
     );
   }
@@ -77,6 +81,47 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(periodsProvider);
     ref.invalidate(writtenTodayProvider);
     ref.invalidate(fabricsProvider);
+  }
+}
+
+/// Server rad etgan (yuborilmagan) yozuvlar bor bo'lsa — qizil ogohlantirish.
+class _RejectedBanner extends ConsumerWidget {
+  const _RejectedBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(syncProvider.select((s) => s.rejectedCount));
+    if (n == 0) return const SizedBox.shrink();
+    return Material(
+      color: context.appPalette.danger,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(Routes.outbox),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              const Icon(
+                CupertinoIcons.exclamationmark_triangle_fill,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.l10n.rejectedBanner(n),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -16,14 +16,23 @@ import 'sync_service.dart';
 import 'ws_client.dart';
 
 class SyncState {
-  const SyncState({this.online = true, this.pendingCount = 0});
+  const SyncState({
+    this.online = true,
+    this.pendingCount = 0,
+    this.rejectedCount = 0,
+  });
   final bool online;
   final int pendingCount;
 
-  SyncState copyWith({bool? online, int? pendingCount}) => SyncState(
-    online: online ?? this.online,
-    pendingCount: pendingCount ?? this.pendingCount,
-  );
+  /// Server rad etgan yozuvlar: ular yuborilmagan, e'tibor talab qiladi.
+  final int rejectedCount;
+
+  SyncState copyWith({bool? online, int? pendingCount, int? rejectedCount}) =>
+      SyncState(
+        online: online ?? this.online,
+        pendingCount: pendingCount ?? this.pendingCount,
+        rejectedCount: rejectedCount ?? this.rejectedCount,
+      );
 }
 
 class SyncController extends Notifier<SyncState> {
@@ -67,6 +76,7 @@ class SyncController extends Notifier<SyncState> {
     _outbox = ref.read(databaseProvider).watchOutbox().listen((rows) {
       state = state.copyWith(
         pendingCount: rows.where((r) => r.status == 'kutmoqda').length,
+        rejectedCount: rows.where((r) => r.status == 'rad_etildi').length,
       );
       final ops = [
         for (final r in rows)

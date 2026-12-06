@@ -25,8 +25,8 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 ## Holat
 - [x] 1. `sana` yuborish (ish va sotuv)
 - [x] 2. Yangilanmaydigan providerlar (oylik, zakaz, writtenOn)
-- [ ] 3. Rad etilgan navbat ogohlantirishi
-- [ ] 4. Chiqishda navbat ogohlantirishi
+- [x] 3. Rad etilgan navbat: bosh sahifada qizil banner
+- [x] 4. Chiqishda yuborilmagan yozuvlar haqida tasdiq
 - [ ] 5. Mato chiqimi: zakaz+izoh, qoldiq tuzatish, kam qoldiq
 
 ## Qarorlar

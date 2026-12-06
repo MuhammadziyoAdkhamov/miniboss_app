@@ -69,6 +69,8 @@
   "saved": "Saqlandi",
   "queued": "Navbatga qoʻshildi, internet kelganda yuboriladi",
   "offline": "Offlayn",
+  "rejectedBanner": "{n} ta yozuv serverga qabul qilinmadi — bosing",
+  "logoutUnsent": "{n} ta yozuv serverga yuborilmagan. Chiqsangiz ular oʻchib ketadi. Baribir chiqilsinmi?",
   "unsent": "Yuborilmaganlar",
   "stageBichuv": "Bichuv",
   "stageTikuv": "Tikuv",

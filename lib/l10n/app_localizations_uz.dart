@@ -237,6 +237,16 @@ class AppL10nUz extends AppL10n {
   String get offline => 'Offlayn';
 
   @override
+  String rejectedBanner(Object n) {
+    return '$n ta yozuv serverga qabul qilinmadi — bosing';
+  }
+
+  @override
+  String logoutUnsent(Object n) {
+    return '$n ta yozuv serverga yuborilmagan. Chiqsangiz ular oʻchib ketadi. Baribir chiqilsinmi?';
+  }
+
+  @override
   String get unsent => 'Yuborilmaganlar';
 
   @override
@@ -1288,6 +1298,16 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get offline => 'Оффлайн';
+
+  @override
+  String rejectedBanner(Object n) {
+    return '$n та ёзув серверга қабул қилинмади — босинг';
+  }
+
+  @override
+  String logoutUnsent(Object n) {
+    return '$n та ёзув серверга юборилмаган. Чиқсангиз улар ўчиб кетади. Барибир чиқилсинми?';
+  }
 
   @override
   String get unsent => 'Юборилмаганлар';
