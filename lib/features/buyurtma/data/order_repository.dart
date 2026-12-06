@@ -18,6 +18,7 @@ abstract class OrderRepository {
     String? customerName,
     DateTime? deadline,
     String? note,
+    List<OrderLine> lines,
   });
   Future<void> setStatus(int id, OrderStatus status);
   Future<void> delete(int id);
@@ -44,6 +45,7 @@ class DemoOrderRepository implements OrderRepository {
     String? customerName,
     DateTime? deadline,
     String? note,
+    List<OrderLine> lines = const [],
   }) async {
     _d.store.orders.insert(
       0,
@@ -57,6 +59,7 @@ class DemoOrderRepository implements OrderRepository {
         deadline: deadline,
         status: OrderStatus.yangi,
         note: note,
+        lines: lines,
       ),
     );
     _d.notify();
@@ -122,6 +125,17 @@ class ApiOrderRepository implements OrderRepository {
       deadline: j['muddat'] == null ? null : parseDay(j['muddat'].toString()),
       status: status,
       note: j['izoh']?.toString(),
+      lines: [
+        if (j['tarkib'] case final List rows)
+          for (final r in rows.whereType<Map>())
+            OrderLine(
+              typeId: asInt(r['tur_id']) ?? 0,
+              colorId: asInt(r['rang_id']),
+              sizeId: asInt(r['razmer_id']),
+              plan: asInt(r['reja']) ?? 0,
+              ready: asInt(r['tayyor']) ?? 0,
+            ),
+      ],
     );
   }
 
@@ -169,6 +183,7 @@ class ApiOrderRepository implements OrderRepository {
     String? customerName,
     DateTime? deadline,
     String? note,
+    List<OrderLine> lines = const [],
   }) => apiCall(() async {
     await _dio.post(
       '/buyurtmalar',
@@ -178,6 +193,16 @@ class ApiOrderRepository implements OrderRepository {
         'reja_soni': plan,
         if (deadline != null) 'muddat': apiDate(deadline),
         if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
+        if (lines.isNotEmpty)
+          'tarkib': [
+            for (final x in lines)
+              {
+                'tur_id': x.typeId,
+                'rang_id': ?x.colorId,
+                'razmer_id': ?x.sizeId,
+                'soni': x.plan,
+              },
+          ],
       },
     );
     _ref.invalidate(ordersProvider);

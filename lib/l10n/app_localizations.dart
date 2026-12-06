@@ -1272,6 +1272,18 @@ abstract class AppL10n {
   /// **'Режа сони'**
   String get planQty;
 
+  /// No description provided for @addColor.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ранг қўшиш'**
+  String get addColor;
+
+  /// No description provided for @planByColors.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Режа сони (рангларнинг йиғиндиси)'**
+  String get planByColors;
+
   /// No description provided for @composition.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1493,12 +1505,6 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ҳаммаси: {n} та'**
   String takeAll(Object n);
-
-  /// No description provided for @addColor.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'Ранг қўшиш'**
-  String get addColor;
 
   /// No description provided for @addWork.
   ///

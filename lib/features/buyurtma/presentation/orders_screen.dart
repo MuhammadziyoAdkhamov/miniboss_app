@@ -255,8 +255,22 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   final _customer = TextEditingController();
   final _note = TextEditingController();
 
+  /// Rang qatorlari: rang + son. Bo'lsa, umumiy son ularning yig'indisi.
+  final _rows = <({int? color, TextEditingController qty})>[];
+
+  /// O'chirilgan qatorlar controlleri (forma yopilganda dispose qilinadi).
+  final _removed = <TextEditingController>[];
+
+  int get _rowsTotal =>
+      _rows.fold(0, (a, r) => a + (int.tryParse(r.qty.text) ?? 0));
+
+  int? get _planValue => _rows.isEmpty ? int.tryParse(_plan.text) : _rowsTotal;
+
   @override
   void dispose() {
+    for (final c in [for (final r in _rows) r.qty, ..._removed]) {
+      c.dispose();
+    }
     _modelName.dispose();
     _plan.dispose();
     _customer.dispose();
@@ -317,11 +331,25 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     _photoError = null;
     try {
       final modelId = await _resolveModel();
+      final typeId =
+          ref.read(catalogProvider).value?.types.firstOrNull?.id ?? 0;
       await ref
           .read(orderRepositoryProvider)
           .create(
             modelId: modelId,
-            plan: int.parse(_plan.text),
+            plan: _planValue!,
+            lines: [
+              // Server har qatorga mahsulot turini talab qiladi.
+              if (typeId != 0)
+                for (final r in _rows)
+                  if ((int.tryParse(r.qty.text) ?? 0) > 0)
+                    OrderLine(
+                      typeId: typeId,
+                      colorId: r.color,
+                      plan: int.parse(r.qty.text),
+                      ready: 0,
+                    ),
+            ],
             customerName: _customer.text.trim().isEmpty
                 ? null
                 : _customer.text.trim(),
@@ -346,7 +374,8 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final plan = int.tryParse(_plan.text);
+    final plan = _planValue;
+    final colors = ref.watch(catalogProvider).value?.colors ?? const [];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -374,11 +403,93 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _plan,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l.planQty),
+            if (_rows.isEmpty)
+              TextField(
+                controller: _plan,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l.planQty),
+              )
+            else
+              InputDecorator(
+                decoration: InputDecoration(labelText: l.planByColors),
+                child: Text(
+                  '$_rowsTotal',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            for (final (i, r) in _rows.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<int>(
+                        initialValue: r.color,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: l.color),
+                        items: [
+                          for (final c in colors)
+                            DropdownMenuItem(
+                              value: c.id,
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 8,
+                                    backgroundColor:
+                                        c.color ?? context.appPalette.fill,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      context.tr(c.name),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _rows[i] = (color: v, qty: r.qty)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: r.qty,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(labelText: l.planQty),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () =>
+                          setState(() => _removed.add(_rows.removeAt(i).qty)),
+                      icon: const Icon(CupertinoIcons.minus_circle),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: colors.isEmpty
+                    ? null
+                    : () => setState(
+                        () => _rows.add((
+                          color: null,
+                          qty: TextEditingController(),
+                        )),
+                      ),
+                icon: const Icon(CupertinoIcons.add_circled),
+                label: Text(l.addColor),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
