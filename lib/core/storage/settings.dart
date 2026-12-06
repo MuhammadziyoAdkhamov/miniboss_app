@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,7 +41,13 @@ class AppSettings {
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _kLocale = 'locale', _kBase = 'base_url', _kTheme = 'theme_mode';
 
-  static String get defaultBaseUrl => 'https://189.74.101.44';
+  /// Telefonda — asosiy server. Web'da — sayt qaysi serverdan ochilgan bo'lsa
+  /// o'sha (masalan https://189.74.101.44/app → https://189.74.101.44):
+  /// bir manzil bo'lgani uchun CORS sozlash kerak emas.
+  static String get defaultBaseUrl =>
+      kIsWeb && Uri.base.scheme.startsWith('http')
+      ? Uri.base.origin
+      : 'https://189.74.101.44';
 
   @override
   AppSettings build() {

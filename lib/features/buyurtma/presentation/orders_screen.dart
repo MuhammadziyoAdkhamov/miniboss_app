@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -529,12 +526,12 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                       color: context.appPalette.fill,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: _photo == null || kIsWeb
+                    child: _photo == null
                         ? Icon(
                             CupertinoIcons.camera,
                             color: context.appPalette.accent,
                           )
-                        : Image.file(File(_photo!), fit: BoxFit.cover),
+                        : PickedPhoto(_photo!, height: 56),
                   ),
                 ),
               ],

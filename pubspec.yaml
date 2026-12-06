@@ -27,6 +27,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   crypto: ^3.0.8
+  web: ^1.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -77,3 +77,10 @@ Backend javobi (BACKEND_JAVOB.md, foydalanuvchi yuborgan) asosida. Serverga SSH/
 - [ ] Bos/admin uchun yozuvdagi narx/summa.
 - [ ] 2-qism deploy bo'lgach: qabul, oqim, bo'lim bichuv/tartib, 409.
 - Taxmin qilingan javob shakli (`/xarajatlar`): ro'yxat yoki `{xarajatlar: [...]}`; maydonlar id, nomi, summa, izoh, sana/yaratilgan_vaqt, bekor. Serverdan namuna bilan tekshirilsin.
+
+## Web (sayt) tayyorlash (2026-12-06)
+- [x] Web'da server manzili = sayt ochilgan server (`settings.dart`), CORS kerak emas.
+- [x] Excel web'da brauzer yuklab beradi (`core/utils/save_file*.dart`), rasm yuklash baytlar orqali.
+- [x] `index.html`: tavsif, yuklanish matni. `flutter build web --base-href /app/` (PowerShell'da; Git Bash yo'lni buzadi).
+- [x] `release/miniboss-web-1.0.5.zip` (gitignore), ko'rsatma: `SAYT_JOYLASH.md`.
+- Tekshirildi: lokal serverda /app/ ostida kirish ekrani (Chrome headless, tor va keng). Haqiqiy serverga kirib ko'rilmagan.
