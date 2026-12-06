@@ -63,8 +63,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
         builder: (everyone) {
           // O'chirilgan (serverda bloklangan) xodimlar ro'yxatda ko'rinmaydi.
           final all = everyone.where((m) => m.active);
-          final heads = all.where((m) => m.role != Role.tikuvchi).toList()
-            ..sort((a, b) => a.role.index.compareTo(b.role.index));
+          final heads = staffHeads(all);
           final workers = all.where((m) => m.role == Role.tikuvchi);
           final noDept = workers
               .where((m) => !depts.any((d) => d.id == m.departmentId))
@@ -246,23 +245,12 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     }
   }
 
-  Future<void> _resetPassword() async {
-    final l = context.l10n;
-    final id = widget.member!.id;
-    final pw = await askText(
-      context,
-      title: l.resetPassword,
-      label: l.newPassword,
-    );
-    if (pw == null || !mounted) return;
-    if (pw.length < 8) return context.toast(l.passwordMin8);
-    try {
-      await ref.read(staffRepositoryProvider).resetPassword(id, pw);
-      if (mounted) context.toast(l.saved);
-    } catch (e) {
-      if (mounted) context.toastError(e);
-    }
-  }
+  Future<void> _resetPassword() => resetStaffPassword(
+    context,
+    ref,
+    widget.member!.id,
+    title: context.l10n.resetPassword,
+  );
 
   Future<void> _forceLogout() async {
     final l = context.l10n;
@@ -437,5 +425,24 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
         ),
       ),
     );
+  }
+}
+
+/// Xodimga yangi parol (bos): so'raydi, kamida 8 belgi, serverga yuboradi.
+Future<void> resetStaffPassword(
+  BuildContext context,
+  WidgetRef ref,
+  int id, {
+  required String title,
+}) async {
+  final l = context.l10n;
+  final pw = await askText(context, title: title, label: l.newPassword);
+  if (pw == null || !context.mounted) return;
+  if (pw.length < 8) return context.toast(l.passwordMin8);
+  try {
+    await ref.read(staffRepositoryProvider).resetPassword(id, pw);
+    if (context.mounted) context.toast(l.saved);
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
   }
 }

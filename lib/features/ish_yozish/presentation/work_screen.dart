@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -165,10 +167,16 @@ class _WorkerDay extends ConsumerWidget {
     }
   }
 
+  List<Department> _departments(WidgetRef ref) =>
+      ref.read(departmentsProvider).value ?? const <Department>[];
+
+  Department? _dept(List<Department> all) =>
+      all.where((d) => d.id == worker.departmentId).firstOrNull;
+
   /// Bichuv bosqichidagi bo'limda model rasmi ham ko'rsatiladi.
   bool _isCutting(WidgetRef ref) {
-    final all = ref.read(departmentsProvider).value ?? const <Department>[];
-    final dept = all.where((d) => d.id == worker.departmentId).firstOrNull;
+    final all = _departments(ref);
+    final dept = _dept(all);
     return dept != null &&
         stageGroupOf(dept, mainStages(all)) == StageKind.cutting;
   }
@@ -183,8 +191,7 @@ class _WorkerDay extends ConsumerWidget {
     int quantity,
   ) async {
     if (extra <= 0) return true;
-    final all = ref.read(departmentsProvider).value ?? const <Department>[];
-    final dept = all.where((d) => d.id == worker.departmentId).firstOrNull;
+    final dept = _dept(_departments(ref));
     if (dept == null) return true;
     final StockChain chain;
     try {
@@ -194,13 +201,13 @@ class _WorkerDay extends ConsumerWidget {
     }
     final a = chain.available(dept, modelId);
     if (a == null || extra <= a.left || !context.mounted) return true;
-    final from = chain.steps.where((s) => s.step == a.from).firstOrNull;
-    final name = from == null
-        ? ''
-        : context.tr(from.departments.first.displayName);
     return confirmDialog(
       context,
-      context.l10n.chainOver(name, a.left < 0 ? 0 : a.left, quantity),
+      context.l10n.chainOver(
+        context.tr(a.from.displayName),
+        max(0, a.left),
+        quantity,
+      ),
       confirmLabel: context.l10n.writeAnyway,
     );
   }
@@ -218,10 +225,10 @@ class _WorkerDay extends ConsumerWidget {
       cutting: _isCutting(ref),
     );
     if (r == null || !context.mounted) return;
-    if (!await _fitsChain(context, ref, modelId, r.quantity, r.quantity) ||
-        !context.mounted) {
+    if (!await _fitsChain(context, ref, modelId, r.quantity, r.quantity)) {
       return;
     }
+    if (!context.mounted) return;
     await _run(
       context,
       ref,
@@ -278,16 +285,16 @@ class _WorkerDay extends ConsumerWidget {
       return;
     }
     if (!r.delete &&
-        (!await _fitsChain(
-              context,
-              ref,
-              modelId,
-              r.quantity - item.quantity,
-              r.quantity,
-            ) ||
-            !context.mounted)) {
+        !await _fitsChain(
+          context,
+          ref,
+          modelId,
+          r.quantity - item.quantity,
+          r.quantity,
+        )) {
       return;
     }
+    if (!context.mounted) return;
     await _run(
       context,
       ref,

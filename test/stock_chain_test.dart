@@ -74,9 +74,9 @@ void main() {
     expect(c.packedToday, 0);
 
     expect(c.available(tikuv, 80), isNull);
-    expect(c.available(chistka, 80), (from: ChainStep.sewing, left: 290));
-    expect(c.available(dazmol, 80), (from: ChainStep.cleaning, left: 70));
-    expect(c.available(upakovka, 80), (from: ChainStep.cleaning, left: -50));
+    expect(c.available(chistka, 80), (from: tikuv, left: 290));
+    expect(c.available(dazmol, 80), (from: chistka, left: 70));
+    expect(c.available(upakovka, 80), (from: chistka, left: -50));
     expect(c.available(averlok, 80), isNull);
     expect(c.available(bichuv, 77), isNull);
   });
@@ -89,7 +89,7 @@ void main() {
     expect(balanceOf(c, ChainStep.cutting), 70);
     expect(balanceOf(c, ChainStep.sewing), 30);
     final a = c.available(tikuv, 1)!;
-    expect(a.from, ChainStep.cutting);
+    expect(a.from, bichuv);
     expect(a.left, 70);
     expect(120 > a.left, isTrue);
     expect(70 > a.left, isFalse);
@@ -109,7 +109,7 @@ void main() {
     expect(balanceOf(c, ChainStep.ironing), 50);
     expect(c.packed, 200);
     expect(c.packedToday, 200);
-    expect(c.available(upakovka, 1), (from: ChainStep.ironing, left: 50));
+    expect(c.available(upakovka, 1), (from: dazmol, left: 50));
   });
 
   test('filiallar alohida hisoblanadi', () {
@@ -122,7 +122,7 @@ void main() {
     );
     expect(balanceOf(c, ChainStep.cutting), 100);
     expect(balanceOf(c, ChainStep.sewing), 80);
-    expect(c.available(tikuv, 1), (from: ChainStep.cutting, left: 100));
+    expect(c.available(tikuv, 1), (from: bichuv, left: 100));
     expect(c.available(tikuv2, 1), isNull);
   });
 }

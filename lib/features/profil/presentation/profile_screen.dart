@@ -194,7 +194,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => context.push(Routes.permissions),
                   ),
                 ),
-              if (ref.watch(apiModeProvider))
+              if (user.role == Role.bos && ref.watch(apiModeProvider))
                 SectionCard(
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -202,14 +202,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       CupertinoIcons.lock,
                       color: context.appPalette.accent,
                     ),
-                    title: Text(l.changePassword),
+                    title: Text(l.passwords),
                     trailing: const Icon(CupertinoIcons.chevron_forward),
-                    onTap: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      showDragHandle: true,
-                      builder: (_) => const _PasswordSheet(),
-                    ),
+                    onTap: () => context.push(Routes.passwords),
                   ),
                 ),
               if (canManageOutbox)
@@ -265,14 +260,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-class _PasswordSheet extends ConsumerStatefulWidget {
-  const _PasswordSheet();
+class PasswordSheet extends ConsumerStatefulWidget {
+  const PasswordSheet({super.key});
 
   @override
-  ConsumerState<_PasswordSheet> createState() => _PasswordSheetState();
+  ConsumerState<PasswordSheet> createState() => _PasswordSheetState();
 }
 
-class _PasswordSheetState extends ConsumerState<_PasswordSheet> {
+class _PasswordSheetState extends ConsumerState<PasswordSheet> {
   final _old = TextEditingController();
   final _new = TextEditingController();
   bool _busy = false;

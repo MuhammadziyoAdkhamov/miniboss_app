@@ -792,12 +792,11 @@ final allDepartmentDaysProvider = FutureProvider<List<DepartmentDay>>(
 
 /// Bo'limlar zanjiri: har bosqichda turgan mol va qadoqlangani.
 final stockChainProvider = FutureProvider<StockChain>((ref) async {
-  final repo = ref.watch(workRepositoryProvider);
-  return StockChain.from(
-    await repo.departments(),
-    await repo.allEntries(),
-    tashkentToday(),
-  );
+  final (departments, entries) = await (
+    ref.watch(departmentsProvider.future),
+    ref.watch(workRepositoryProvider).allEntries(),
+  ).wait;
+  return StockChain.from(departments, entries, tashkentToday());
 });
 final writtenTodayProvider = FutureProvider<TodayEntries>(
   (ref) => ref.watch(workRepositoryProvider).writtenToday(),

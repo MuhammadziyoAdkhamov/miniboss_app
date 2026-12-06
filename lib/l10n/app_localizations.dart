@@ -1398,6 +1398,24 @@ abstract class AppL10n {
   /// **'Паролни ўзгартириш'**
   String get changePassword;
 
+  /// No description provided for @passwords.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Пароллар'**
+  String get passwords;
+
+  /// No description provided for @passwordsHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ходимни босинг ва янги парол беринг'**
+  String get passwordsHint;
+
+  /// No description provided for @newPasswordFor.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{name}: янги парол'**
+  String newPasswordFor(Object name);
+
   /// No description provided for @oldPassword.
   ///
   /// In uz_Cyrl, this message translates to:

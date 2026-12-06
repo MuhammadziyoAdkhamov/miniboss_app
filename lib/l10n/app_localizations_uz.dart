@@ -718,6 +718,17 @@ class AppL10nUz extends AppL10n {
   String get changePassword => 'Parolni oʻzgartirish';
 
   @override
+  String get passwords => 'Parollar';
+
+  @override
+  String get passwordsHint => 'Xodimni bosing va yangi parol bering';
+
+  @override
+  String newPasswordFor(Object name) {
+    return '$name: yangi parol';
+  }
+
+  @override
   String get oldPassword => 'Eski parol';
 
   @override
@@ -1741,6 +1752,17 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get changePassword => 'Паролни ўзгартириш';
+
+  @override
+  String get passwords => 'Пароллар';
+
+  @override
+  String get passwordsHint => 'Ходимни босинг ва янги парол беринг';
+
+  @override
+  String newPasswordFor(Object name) {
+    return '$name: янги парол';
+  }
 
   @override
   String get oldPassword => 'Эски парол';

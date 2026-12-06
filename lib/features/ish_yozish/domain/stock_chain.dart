@@ -4,42 +4,38 @@ import 'work_models.dart';
 /// yordamchi ishlar zanjirga kirmaydi (ular faqat oylik uchun).
 enum ChainStep { cutting, sewing, smallStore, cleaning, ironing, packaging }
 
-final _patterns = <ChainStep, RegExp>{
-  ChainStep.cutting: RegExp(r'бичув|bichuv', caseSensitive: false),
-  ChainStep.sewing: RegExp(r'тикув|tikuv', caseSensitive: false),
-  ChainStep.smallStore: RegExp(
-    r'кичик\s*омбор|kichik\s*ombor',
-    caseSensitive: false,
-  ),
-  ChainStep.cleaning: RegExp(r'чистка|chistka', caseSensitive: false),
-  ChainStep.ironing: RegExp(r'дазмол|dazmol', caseSensitive: false),
-  ChainStep.packaging: RegExp(
-    r'упаков|upakov|қадоқ|qadoq',
-    caseSensitive: false,
-  ),
+final _patterns = {
+  for (final (step, pattern) in [
+    (ChainStep.cutting, stageNames[StageKind.cutting]!),
+    (ChainStep.sewing, stageNames[StageKind.sewing]!),
+    (ChainStep.smallStore, r'кичик\s*омбор|kichik\s*ombor'),
+    (ChainStep.cleaning, r'чистка|chistka'),
+    (ChainStep.ironing, r'дазмол|dazmol'),
+    (ChainStep.packaging, stageNames[StageKind.packaging]!),
+  ])
+    step: RegExp(pattern, caseSensitive: false),
 };
 
 /// Bo'lim zanjirning qaysi bosqichi (nomidan; yakuniy bosqich — upakovka).
 ChainStep? chainStepOf(Department d) {
   if (d.isFinal) return ChainStep.packaging;
-  final name = d.name.split(' · ').first;
   for (final MapEntry(:key, :value) in _patterns.entries) {
-    if (value.hasMatch(name)) return key;
+    if (value.hasMatch(d.baseName)) return key;
   }
   return null;
 }
 
 /// Bosqichda turgan mol: [balance] — shu bosqich qilgan, keyingisi hali
-/// olmagan; [today] — bugun qilingani.
+/// olmagan; [today] — bugun qilingani; [department] — nomi uchun birinchisi.
 class StepBalance {
   const StepBalance({
     required this.step,
-    required this.departments,
+    required this.department,
     required this.balance,
     required this.today,
   });
   final ChainStep step;
-  final List<Department> departments;
+  final Department department;
   final int balance;
   final int today;
 }
@@ -47,7 +43,13 @@ class StepBalance {
 typedef _Key = (int branch, int model);
 
 class StockChain {
-  StockChain._(this.steps, this.packed, this.packedToday, this._done);
+  StockChain._(
+    this.steps,
+    this.packed,
+    this.packedToday,
+    this._done,
+    this._deps,
+  );
 
   /// Upakovkadan oldingi bosqichlar (faqat bo'limi borlari).
   final List<StepBalance> steps;
@@ -57,25 +59,28 @@ class StockChain {
   final int packedToday;
 
   final Map<_Key, Map<ChainStep, int>> _done;
+  final Map<ChainStep, List<Department>> _deps;
 
   factory StockChain.from(
     List<Department> departments,
     List<WorkEntry> entries,
     DateTime today,
   ) {
-    final byId = {for (final d in departments) d.id: d};
+    // Bo'lim id → (bosqich, filial): nom har yozuv uchun qayta tekshirilmaydi.
+    final stepOf = <int, (ChainStep, int)>{};
     final deps = <ChainStep, List<Department>>{};
     for (final d in departments) {
       final step = chainStepOf(d);
-      if (step != null) deps.putIfAbsent(step, () => []).add(d);
+      if (step == null) continue;
+      stepOf[d.id] = (step, d.branchId ?? 0);
+      deps.putIfAbsent(step, () => []).add(d);
     }
     final done = <_Key, Map<ChainStep, int>>{};
     final todayBy = <ChainStep, int>{};
     for (final e in entries) {
-      final d = byId[e.departmentId];
-      final step = d == null ? null : chainStepOf(d);
+      final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
       if (step == null) continue;
-      final m = done.putIfAbsent((d!.branchId ?? 0, e.modelId), () => {});
+      final m = done.putIfAbsent((branch, e.modelId), () => {});
       m[step] = (m[step] ?? 0) + e.quantity;
       if (e.date == today) todayBy[step] = (todayBy[step] ?? 0) + e.quantity;
     }
@@ -98,7 +103,7 @@ class StockChain {
           if (s != ChainStep.packaging && deps[s] != null)
             StepBalance(
               step: s,
-              departments: deps[s]!,
+              department: deps[s]!.first,
               balance: balance[s] ?? 0,
               today: todayBy[s] ?? 0,
             ),
@@ -106,22 +111,31 @@ class StockChain {
       done.values.fold(0, (a, m) => a + (m[ChainStep.packaging] ?? 0)),
       todayBy[ChainStep.packaging] ?? 0,
       done,
+      deps,
     );
   }
 
   /// [department]ga [modelId]dan yana nechta yozish mumkin: oldingi
-  /// bosqichdan kelgani minus shu bosqich allaqachon qilgani. Zanjirdan
-  /// tashqari bo'lim yoki oldingi bosqichda bu model yo'q bo'lsa — null
-  /// (tekshirilmaydi: masalan, ilovadan oldin bor bo'lgan mol).
-  ({ChainStep from, int left})? available(Department department, int modelId) {
+  /// bosqich bo'limidan ([from]) kelgani minus shu bosqich allaqachon
+  /// qilgani. Zanjirdan tashqari bo'lim yoki oldingi bosqichda bu model
+  /// yo'q bo'lsa — null (tekshirilmaydi: masalan, ilovadan oldin bor mol).
+  ({Department from, int left})? available(Department department, int modelId) {
     final step = chainStepOf(department);
     if (step == null) return null;
-    final m = _done[(department.branchId ?? 0, modelId)];
+    final branch = department.branchId ?? 0;
+    final m = _done[(branch, modelId)];
     if (m == null) return null;
     for (var i = step.index - 1; i >= 0; i--) {
       final prev = ChainStep.values[i];
       final came = m[prev] ?? 0;
-      if (came > 0) return (from: prev, left: came - (m[step] ?? 0));
+      if (came == 0) continue;
+      final from = _deps[prev]!;
+      return (
+        from:
+            from.where((d) => (d.branchId ?? 0) == branch).firstOrNull ??
+            from.first,
+        left: came - (m[step] ?? 0),
+      );
     }
     return null;
   }

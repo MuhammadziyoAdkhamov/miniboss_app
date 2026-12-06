@@ -41,3 +41,9 @@ class StaffMember {
     branch: branch ?? this.branch,
   );
 }
+
+/// Ilovaga kiradiganlar (tikuvchidan boshqa faol xodimlar), rol tartibida.
+List<StaffMember> staffHeads(Iterable<StaffMember> all) => [
+  for (final m in all)
+    if (m.active && m.role != Role.tikuvchi) m,
+]..sort((a, b) => a.role.index.compareTo(b.role.index));

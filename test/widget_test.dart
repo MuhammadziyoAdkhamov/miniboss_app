@@ -35,6 +35,7 @@ import 'package:miniboss/features/oylik/domain/salary_models.dart';
 import 'package:miniboss/features/profil/presentation/profile_screen.dart';
 import 'package:miniboss/features/sotuv/presentation/sale_screen.dart';
 import 'package:miniboss/features/sotuv/presentation/sales_screen.dart';
+import 'package:miniboss/features/xodimlar/presentation/passwords_screen.dart';
 import 'package:miniboss/features/xodimlar/presentation/staff_screen.dart';
 import 'package:miniboss/features/ombor/presentation/fabric_screen.dart';
 import 'package:miniboss/features/sotuv/data/sale_repository.dart';
@@ -564,6 +565,32 @@ void main() {
       expect(find.text('ЖАМИ: 54 та'), findsOneWidget);
     },
   );
+
+  testWidgets('bos: parollar — ilovaga kiradiganlar, kamida 8 belgi', (
+    tester,
+  ) async {
+    await _setSize(tester, const Size(390, 1200));
+    await tester.pumpWidget(_app(const PasswordsScreen(), Role.bos));
+    await tester.pumpAndSettle();
+    expect(find.text('Дилфуза Раҳмонова'), findsOneWidget);
+    expect(find.text('Моҳира Султонова'), findsOneWidget);
+    expect(find.text('Малика Каримова'), findsNothing);
+    await tester.tap(find.text('Моҳира Султонова'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '123');
+    await tester.tap(find.text('Сақлаш').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Парол камида 8 белги бўлсин'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.text('Моҳира Султонова'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'yangi1234');
+    await tester.tap(find.text('Сақлаш').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Сақланди'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+  });
 
   testWidgets('sotuv: mijozni bosib turib o‘zgartirish va o‘chirish', (
     tester,

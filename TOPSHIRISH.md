@@ -1,13 +1,13 @@
 # mini BOSS — topshirishga tayyorlash ro'yxati (2026-12-06)
 
-Holat: `flutter analyze` toza, 196 test o'tadi, `release/miniboss-1.0.3.apk` yig'ilgan.
+Holat: `flutter analyze` toza, 197 test o‘tadi, `release/miniboss-1.0.4.apk` yig‘ilgan.
 Server: https://189.74.101.44 (bos, admin, 2 boshqaruvchi, sotuvchi bilan kirish ishlaydi).
 
 ## Bugun qilindi (1.0.3)
 - [x] Bo'limlar zanjiri qoldig'i: Bichilgan → Tikuv → (Kichik ombor) → Chistka → Dazmol → Asosiy ombor.
       Kartochkada katta son — shu bosqichda turgan mol (keyingi bosqich hali olmagan), kichik qator — "bugun +N".
       Model va filial bo'yicha alohida hisoblanadi. Averlok, raspad, chok zanjirga kirmaydi (faqat oylik uchun).
-      Fayllar: `lib/features/ish_yozish/domain/stock_chain.dart`, `home_screen.dart` (`_ChainGrid`).
+      Fayllar: `lib/features/ish_yozish/domain/stock_chain.dart`, `home_screen.dart` (`_ChainGrid`)
 - [x] Oldingi bosqichdan kelganidan ko'p yozilsa ogohlantiradi ("Бичувдан бу моделдан фақат 70 та келган. Барибир 120 та ёзилсинми?").
       Ish yozishda va tahrirda (`work_screen.dart`, `_fitsChain`).
 - [x] "Кичик омбор" bo'limi serverda ochilsa, zanjirga nomidan o'zi qo'shiladi.
@@ -19,10 +19,11 @@ Server: https://189.74.101.44 (bos, admin, 2 boshqaruvchi, sotuvchi bilan kirish
 - [ ] S4. "Qabul qildim" (bo'limdan bo'limga o'tkazish va qabul tasdig'i) uchun endpoint yo'q. Kerak bo'lsa — backend yangi jadval/endpoint qiladi, keyin ilova 1–2 kunda ulanadi.
 - [ ] S5. `omborchi` roli serverda bor ("Sinov omborchi"), `/xarajatlar` yo'q. Omborchi nima qilishi aniq yozilsin.
 - [ ] S6. Hamma test hisoblarining paroli bir xil — topshirishdan oldin har biriga yangi parol.
+      Ilovada tayyor (1.0.4): Bos → Profil → "Пароллар" — hamma xodimga yangi parol, o'ziga — eski parol bilan.
 
 ## 2. ILOVA — qolgan ishlar (taxminan 3–4 soat, S1 va S2 tuzatilgach)
 - [ ] I1. **Doimiy imzo kaliti (keystore) va `applicationId`** (hozir `com.example.miniboss`, debug kalit bilan imzolanadi). Topshirishdan OLDIN qilinishi shart: keyin o'zgartirilsa, telefonlarda ilovani o'chirib qayta o'rnatish kerak bo'ladi (ma'lumot serverda qoladi). ~1 soat.
-- [ ] I2. Ilova ikonkasi (hozir Flutter logosi). ~20 daqiqa (rasm kerak).
+- [x] I2. Ilova ikonkasi — `assets/logo.png` dan (1.0.4).
 - [ ] I3. `omborchi` bilan kirilsa ilova uni tikuvchi deb ko'rsatadi (`Role.fromApi` → tikuvchi). Yo omborchi sahifasi qilinadi, yo kirishda "bu rol uchun ilova yo'q" deyiladi. ~30 daqiqa (S5 javobiga qarab).
 - [ ] I4. Asosiy ombor soni server qoldig'i ishlamasa `qadoqlangan − sotilgan` dan hisoblanadi; sotuvlar ro'yxati serverdan ko'pi bilan 200 ta keladi. S1 tuzatilsa muammo yo'q; aks holda sotuvlarni sahifalab olish. ~15 daqiqa.
 - [ ] I5. "Bugun kiritilgan ish" sahifasidan sonni o'zgartirganda zanjir ogohlantirishi yo'q (faqat ishchi sahifasida bor). ~15 daqiqa.

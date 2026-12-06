@@ -24,6 +24,7 @@ import '../../features/sync/presentation/outbox_screen.dart';
 import '../../features/sotuv/presentation/sale_screen.dart';
 import '../../features/sotuv/presentation/customers_screen.dart';
 import '../../features/sotuv/presentation/sales_screen.dart';
+import '../../features/xodimlar/presentation/passwords_screen.dart';
 import '../../features/xodimlar/presentation/permissions_screen.dart';
 import '../../features/xodimlar/presentation/staff_screen.dart';
 import '../../features/catalog/presentation/models_screen.dart';
@@ -51,6 +52,7 @@ const _access = <String, Set<Role>>{
   Routes.reports: {Role.bos},
   Routes.finance: {Role.bos},
   Routes.permissions: {Role.bos},
+  Routes.passwords: {Role.bos},
   Routes.audit: {Role.bos},
   Routes.outbox: {Role.bos, Role.admin, Role.boshqaruvchi, Role.sotuvchi},
   Routes.cutting: _writers,
@@ -143,6 +145,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.permissions,
         builder: (_, _) => const PermissionsScreen(),
+      ),
+      GoRoute(
+        path: Routes.passwords,
+        builder: (_, _) => const PasswordsScreen(),
       ),
       GoRoute(path: Routes.finance, builder: (_, _) => const FinanceScreen()),
       GoRoute(path: Routes.audit, builder: (_, _) => const AuditScreen()),

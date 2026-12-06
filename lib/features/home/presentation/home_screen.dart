@@ -197,35 +197,21 @@ class _ChainGrid extends ConsumerWidget {
       builder: (chain) {
         final tiles = [
           for (final s in chain.steps)
-            _ChainTile(
-              icon: _chainStyle(s.step).$1,
-              color: _chainStyle(s.step).$2,
-              title: s.step == ChainStep.cutting
-                  ? l.cutStock
-                  : context.tr(s.departments.first.displayName),
-              value: l.pcsShort(s.balance),
-              today: s.today > 0 ? l.todayPlus(s.today) : null,
-              onTap: () => context.push(_chainRoute(s.step)),
-            ),
+            if (_chainStyle(s.step) case (final icon, final color))
+              _ChainTile(
+                icon: icon,
+                color: color,
+                title: s.step == ChainStep.cutting
+                    ? l.cutStock
+                    : context.tr(s.department.displayName),
+                value: l.pcsShort(s.balance),
+                today: s.today > 0 ? l.todayPlus(s.today) : null,
+                onTap: () => context.push(_chainRoute(s.step)),
+              ),
         ];
-        final columns = tiles.length <= 4 ? 2 : 3;
         return Column(
           children: [
-            for (var i = 0; i < tiles.length; i += columns) ...[
-              if (i > 0) const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (var j = i; j < i + columns; j++) ...[
-                    if (j > i) const SizedBox(width: 10),
-                    Expanded(
-                      child: j < tiles.length
-                          ? tiles[j]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+            TileGrid(phoneColumns: tiles.length <= 4 ? 2 : 3, children: tiles),
             if (tiles.isNotEmpty) const SizedBox(height: 10),
             _MainStoreBar(chain: chain),
           ],
@@ -301,14 +287,15 @@ class _MainStoreBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final stock = ref.watch(stockProvider);
-    final sales = ref.watch(salesProvider).value ?? const <SaleRecord>[];
-    final inStore = stock.hasValue
-        ? stock.value!.fold<int>(0, (a, r) => a + r.quantity)
-        : (chain.packed - sales.fold<int>(0, (a, s) => a + s.quantity)).clamp(
-            0,
-            chain.packed,
-          );
+    final stock = ref.watch(stockProvider).value;
+    final int inStore;
+    if (stock != null) {
+      inStore = stock.fold(0, (a, r) => a + r.quantity);
+    } else {
+      final sales = ref.watch(salesProvider).value ?? const <SaleRecord>[];
+      final sold = sales.fold(0, (a, s) => a + s.quantity);
+      inStore = (chain.packed - sold).clamp(0, chain.packed);
+    }
     return Material(
       color: const Color(0xFF1C1F4A),
       borderRadius: BorderRadius.circular(22),
@@ -329,19 +316,9 @@ class _MainStoreBar extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: _fit(l.mainStore, 20, FontWeight.w600),
-                    ),
+                    _fit(l.mainStore, 20, FontWeight.w600),
                     if (chain.packedToday > 0)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _fit(
-                          l.todayPlus(chain.packedToday),
-                          14,
-                          FontWeight.w500,
-                        ),
-                      ),
+                      _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w500),
                   ],
                 ),
               ),

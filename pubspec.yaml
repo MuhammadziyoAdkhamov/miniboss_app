@@ -1,7 +1,7 @@
 name: miniboss
 description: "mini BOSS — tikuv sexi boshqaruvi"
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
-version: 1.0.3+5
+version: 1.0.4+6
 environment:
   sdk: ^3.13.0
 dependencies:

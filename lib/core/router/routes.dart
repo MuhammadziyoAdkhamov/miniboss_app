@@ -24,6 +24,7 @@ abstract final class Routes {
   static const finance = '/moliya';
   static const photos = '/rasmlar';
   static const permissions = '/ruxsatlar';
+  static const passwords = '/parollar';
   static const audit = '/ozgarishlar-tarixi';
   static const profile = '/profil';
   static const outbox = '/yuborilmaganlar';

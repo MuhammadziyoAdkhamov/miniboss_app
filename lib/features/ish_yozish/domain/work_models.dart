@@ -18,6 +18,9 @@ class Department {
         '',
       )
       .trim();
+
+  /// Filial qo'shimchasisiz nom: "Распад · Чилонзор" → "Распад".
+  String get baseName => name.split(' · ').first;
 }
 
 class Worker {
@@ -271,11 +274,11 @@ Map<StageKind, Department> mainStages(List<Department> ordered) {
       .firstOrNull;
   final packaging =
       ordered.where((d) => d.isFinal).firstOrNull ??
-      byName(r'упаков|upakov|қадоқ|qadoq');
+      byName(stageNames[StageKind.packaging]!);
   final cutting =
-      byName(r'бичув|bichuv', except: packaging) ??
+      byName(stageNames[StageKind.cutting]!, except: packaging) ??
       ordered.where((d) => d != packaging).firstOrNull;
-  final sewing = byName(r'тикув|tikuv', except: cutting);
+  final sewing = byName(stageNames[StageKind.sewing]!, except: cutting);
   return {
     StageKind.cutting: ?cutting,
     if (sewing != packaging) StageKind.sewing: ?sewing,
@@ -287,7 +290,10 @@ final _sewingGroup = RegExp(
   r'тикув|tikuv|распад|raspad|чок|chok|аверлок|оверлок|averlo|overlo',
   caseSensitive: false,
 );
-final _cuttingGroup = RegExp(r'бичув|bichuv', caseSensitive: false);
+final _cuttingGroup = RegExp(
+  stageNames[StageKind.cutting]!,
+  caseSensitive: false,
+);
 
 /// Bo'lim qaysi katta tugmaga (bosqichga) tegishli. Asosiy uchtasi ([mains])
 /// — o'zi; qolganlari nomidan: tikuv, raspad, chok, averlok — tikuv;
@@ -298,7 +304,7 @@ StageKind stageGroupOf(Department d, Map<StageKind, Department> mains) {
     if (value.id == d.id) return key;
   }
   // "Распад · Чилонзор": filial nomi hisobga olinmaydi.
-  final name = d.name.split(' · ').first;
+  final name = d.baseName;
   if (_sewingGroup.hasMatch(name)) return StageKind.sewing;
   if (_cuttingGroup.hasMatch(name)) return StageKind.cutting;
   return StageKind.packaging;
@@ -319,8 +325,9 @@ Map<StageKind, List<Department>> departmentsByStage(List<Department> ordered) {
   return groups;
 }
 
-/// Asosiy bosqichni nomidan taniydigan so'zlar ([mainStages]dagi bilan bir xil).
-const _stageNames = {
+/// Asosiy bosqichni nomidan taniydigan so'zlar ([mainStages], zanjir va
+/// [namesStage] shu bitta jadvaldan foydalanadi).
+const stageNames = {
   StageKind.cutting: r'бичув|bichuv',
   StageKind.sewing: r'тикув|tikuv',
   StageKind.packaging: r'упаков|upakov|қадоқ|qadoq',
@@ -329,7 +336,7 @@ const _stageNames = {
 /// Nom shu bosqichni bildiradimi ("Тикув 2" — tikuv). Asosiy bo'lim nomidan
 /// bu so'z olib tashlansa, bosh sahifadagi katta tugma uni topa olmaydi.
 bool namesStage(String name, StageKind kind) =>
-    RegExp(_stageNames[kind]!, caseSensitive: false).hasMatch(name);
+    RegExp(stageNames[kind]!, caseSensitive: false).hasMatch(name);
 
 /// Standart bo'lim taklifi: nomi — ma'lumot (boshqa bo'limlar kabi kirillda
 /// saqlanadi), [pattern] — shunday bo'lim borligini nomidan topadi.
