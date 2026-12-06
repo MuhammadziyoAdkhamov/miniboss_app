@@ -325,5 +325,14 @@
   "writtenByManagers": "Boshqaruvchilar yozgan",
   "entriesCount": "{n} ta yozuv",
   "expenseBreakdown": "Chiqim tarkibi",
-  "ledger": "Kirim-chiqim daftari"
+  "ledger": "Kirim-chiqim daftari",
+  "purchases": "Bozorlik",
+  "addPurchase": "Xarajat yozish",
+  "purchaseName": "Nima olindi",
+  "purchaseAmount": "Toʻlangan pul",
+  "spentTotal": "Jami sarf",
+  "cancelReason": "Bekor qilish sababi",
+  "cancelledMark": "bekor qilingan",
+  "thisWeekShort": "Hafta",
+  "longPressCancel": "Xato yozilganini bosib turib bekor qiling"
 }

@@ -290,12 +290,12 @@ void main() {
         final l = AppL10n.of(tester.element(find.byType(CupertinoTabBar)));
         expect(tabs.items.length, switch (role) {
           Role.sotuvchi => 4,
-          Role.omborchi => 2,
+          Role.omborchi => 3,
           _ => 3,
         });
         expect(
           tabs.items.last.label,
-          role == Role.omborchi ? l.warehouse : l.mySalary,
+          role == Role.omborchi ? l.purchases : l.mySalary,
         );
       }
       if (role == Role.boshqaruvchi) {

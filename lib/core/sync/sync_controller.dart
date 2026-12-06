@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/xarajat/data/expense_repository.dart';
 import '../../features/buyurtma/data/order_repository.dart';
 import '../../features/ish_yozish/data/work_repository.dart';
 import '../../features/ombor/data/fabric_repository.dart';
@@ -74,6 +75,7 @@ class SyncController extends Notifier<SyncState> {
     _outbox?.cancel();
     String? workOps;
     String? saleOps;
+    String? expenseOps;
     _outbox = ref.read(databaseProvider).watchOutbox().listen((rows) {
       state = state.copyWith(
         pendingCount: rows.where((r) => r.status == 'kutmoqda').length,
@@ -95,6 +97,14 @@ class SyncController extends Notifier<SyncState> {
         ref.invalidate(salesProvider);
       }
       saleOps = sales;
+      final expenses = [
+        for (final r in rows)
+          if (r.status == 'kutmoqda' && r.path == '/xarajatlar') r.opId,
+      ].join(',');
+      if (expenseOps != null && expenses != expenseOps) {
+        ref.invalidate(expensesProvider);
+      }
+      expenseOps = expenses;
     });
   }
 

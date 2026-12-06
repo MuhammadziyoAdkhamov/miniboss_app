@@ -348,5 +348,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "purchases": "Бозорлик",
+  "addPurchase": "Харажат ёзиш",
+  "purchaseName": "Нима олинди",
+  "purchaseAmount": "Тўланган пул",
+  "spentTotal": "Жами сарф",
+  "cancelReason": "Бекор қилиш сабаби",
+  "cancelledMark": "бекор қилинган",
+  "thisWeekShort": "Ҳафта",
+  "longPressCancel": "Хато ёзилганини босиб туриб бекор қилинг"
 }

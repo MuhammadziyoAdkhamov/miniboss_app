@@ -86,6 +86,12 @@ List<AppDestination> destinationsFor(BuildContext context, Role role) {
         CupertinoIcons.cube_box,
         CupertinoIcons.cube_box_fill,
       ),
+      d(
+        Routes.expenses,
+        l.purchases,
+        CupertinoIcons.cart,
+        CupertinoIcons.cart_fill,
+      ),
     ],
     Role.tikuvchi => [
       home,

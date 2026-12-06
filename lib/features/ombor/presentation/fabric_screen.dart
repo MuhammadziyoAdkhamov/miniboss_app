@@ -238,8 +238,11 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     super.build(context);
     final l = context.l10n;
     final state = ref.watch(authProvider);
-    final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
-    final showPrice = widget.action == FabricAction.receive && isBos;
+    // Narxni bozordan olib kelgan omborchi ham, bos ham yozadi.
+    final canPrice =
+        state is AuthLoggedIn &&
+        (state.user.role == Role.bos || state.user.role == Role.omborchi);
+    final showPrice = widget.action == FabricAction.receive && canPrice;
     final fabrics = ref.watch(fabricsProvider);
     final fabric = fabrics.value?.where((f) => f.id == _fabric).firstOrNull;
     final qty = _num(_qty);

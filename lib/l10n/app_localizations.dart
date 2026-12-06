@@ -2057,6 +2057,60 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Кирим-чиқим дафтари'**
   String get ledger;
+
+  /// No description provided for @purchases.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бозорлик'**
+  String get purchases;
+
+  /// No description provided for @addPurchase.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Харажат ёзиш'**
+  String get addPurchase;
+
+  /// No description provided for @purchaseName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нима олинди'**
+  String get purchaseName;
+
+  /// No description provided for @purchaseAmount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тўланган пул'**
+  String get purchaseAmount;
+
+  /// No description provided for @spentTotal.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жами сарф'**
+  String get spentTotal;
+
+  /// No description provided for @cancelReason.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бекор қилиш сабаби'**
+  String get cancelReason;
+
+  /// No description provided for @cancelledMark.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бекор қилинган'**
+  String get cancelledMark;
+
+  /// No description provided for @thisWeekShort.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳафта'**
+  String get thisWeekShort;
+
+  /// No description provided for @longPressCancel.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Хато ёзилганини босиб туриб бекор қилинг'**
+  String get longPressCancel;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

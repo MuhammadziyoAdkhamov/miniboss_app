@@ -56,3 +56,22 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 - flutter analyze toza, flutter test 199/199.
 - Tekshirilmagan: real telefon/server (parol bizda yo'q), imzolangan APK, omborchining server huquqlari.
 
+## To'rtinchi tur (2026-12-06): butun sex jarayoni, rollar bo'yicha
+Backend javobi (BACKEND_JAVOB.md, foydalanuvchi yuborgan) asosida. Serverga SSH/o'zgartirish qilinmadi (production, egasi Tizimon).
+`docs/openapi.json` (5-dek) yangi endpointlarni o'z ichiga olmaydi: javob maydonlari ehtiyotkor o'qiladi, yangilangan spetsifikatsiya kerak.
+
+| Rol | Sexdagi ishi | Ilovada | Holat |
+|---|---|---|---|
+| Bos | hamma narsani ko'radi, narx, oylik, bekor qilish | zanjir, filial, oylik, moliya, zakaz, bozorlik (bekor qilish) | bor |
+| Admin | filial bo'limlari, ishchilar | zanjir, bo'limlar, xodim | bor |
+| Boshqaruvchi | bichuv/tikuv/chistka/dazmol/upakovka yozuvi | ish yozish, zakaz tanlash, ortiqcha ogohlantirish | bor; bichuv qavat/kg/metr/marker — keyingi qadam |
+| Omborchi | bozordan xarid (narx bilan), mato kirim/chiqim | **Bozorlik** sahifasi (yangi), mato kirimida narx, bichuvga berish, brak, tuzatish | bor |
+| Sotuvchi | tayyor moldan sotuv | sotuv, mijoz, zakazga bog'lash | bor |
+| Tikuvchi | o'z ishi va oyligi | mening ishim, oylik | bor |
+
+- [x] Bozorlik (`lib/features/xarajat/`): GET/POST /xarajatlar, bos uchun POST /xarajatlar/{id}/bekor; offline navbat (uuid); omborchi 3-tab, bosh sahifada "bugun sarf" + katta "Харажат ёзиш"; bosda ham qator.
+- [x] Mato kirimida narxni omborchi ham yozadi (oldin faqat bos).
+- [ ] Bichuv "Qo'shimcha": qavat_soni, qavatdagi_dona, mato_kg, mato_metr, mato_eni; marker rasmi (PUT /ish-yozuvlari/{id}/marker).
+- [ ] Bos/admin uchun yozuvdagi narx/summa.
+- [ ] 2-qism deploy bo'lgach: qabul, oqim, bo'lim bichuv/tartib, 409.
+- Taxmin qilingan javob shakli (`/xarajatlar`): ro'yxat yoki `{xarajatlar: [...]}`; maydonlar id, nomi, summa, izoh, sana/yaratilgan_vaqt, bekor. Serverdan namuna bilan tekshirilsin.

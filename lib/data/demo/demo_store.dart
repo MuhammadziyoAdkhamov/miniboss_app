@@ -12,6 +12,7 @@ import '../../features/ish_yozish/domain/work_models.dart';
 import '../../features/ombor/domain/fabric_models.dart';
 import '../../features/oylik/domain/salary_models.dart';
 import '../../features/sotuv/domain/sale_models.dart';
+import '../../features/xarajat/domain/expense_models.dart';
 import '../../features/xodimlar/domain/staff_models.dart';
 
 class _Version extends Notifier<int> {
@@ -221,6 +222,7 @@ class DemoStore {
   final customers = <Customer>[];
   final sales = <SaleRecord>[];
   var fabrics = <Fabric>[];
+  final expenses = <Expense>[];
   final periods = <SalaryPeriod>[];
   final salaryRows = <int, List<SalaryRow>>{};
   final orders = <Order>[];

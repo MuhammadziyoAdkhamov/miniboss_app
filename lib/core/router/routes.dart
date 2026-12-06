@@ -14,6 +14,7 @@ abstract final class Routes {
   static const sales = '/sotuvlar';
   static const customers = '/mijozlar';
   static const fabric = '/ombor';
+  static const expenses = '/xarajatlar';
   static const salary = '/oylik';
   static const mySalary = '/men/oylik';
   static const orders = '/buyurtmalar';

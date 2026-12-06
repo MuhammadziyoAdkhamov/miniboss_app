@@ -16,6 +16,9 @@ import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
+import '../../xarajat/data/expense_repository.dart';
+import '../../xarajat/domain/expense_models.dart';
+import '../../xarajat/presentation/expenses_screen.dart';
 import '../../xodimlar/data/staff_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../buyurtma/data/order_repository.dart';
@@ -68,7 +71,17 @@ class HomeScreen extends ConsumerWidget {
             ],
             Role.sotuvchi => const [_SellerSection()],
             Role.omborchi => [
-              GroupSection(children: [_fabricRow(context, ref)]),
+              GroupSection(
+                children: [
+                  _expensesRow(context, ref),
+                  _fabricRow(context, ref),
+                ],
+              ),
+              GoldButton(
+                label: context.l10n.addPurchase,
+                icon: CupertinoIcons.cart_badge_plus,
+                onPressed: () => openExpenseForm(context),
+              ),
             ],
             Role.tikuvchi => [_TailorSection(workerId: user.id)],
           },
@@ -86,6 +99,7 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(periodsProvider);
     ref.invalidate(writtenTodayProvider);
     ref.invalidate(fabricsProvider);
+    ref.invalidate(expensesProvider);
   }
 }
 
@@ -182,6 +196,20 @@ GroupRow _fabricRow(BuildContext context, WidgetRef ref) {
     subtitle: l.inStock,
     value: fabrics.isEmpty ? null : '${fmtNum(kg)} ${l.kg}',
     onTap: () => context.go(Routes.fabric),
+  );
+}
+
+/// Bugungi bozorlik (omborchi xarajatlari) jami.
+GroupRow _expensesRow(BuildContext context, WidgetRef ref) {
+  final l = context.l10n;
+  final list = ref.watch(expensesProvider(ExpensePeriod.day)).value;
+  return GroupRow(
+    icon: CupertinoIcons.cart_fill,
+    iconColor: AppColors.red,
+    title: l.purchases,
+    subtitle: l.today,
+    value: list == null ? null : somText(context, expenseTotal(list)),
+    onTap: () => context.go(Routes.expenses),
   );
 }
 
@@ -680,6 +708,7 @@ class _BossLinks extends ConsumerWidget {
     return GroupSection(
       children: [
         _fabricRow(context, ref),
+        _expensesRow(context, ref),
         _ordersRow(context, ref),
         GroupRow(
           icon: CupertinoIcons.person_2_fill,

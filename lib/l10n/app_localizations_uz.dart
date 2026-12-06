@@ -1084,6 +1084,33 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get ledger => 'Kirim-chiqim daftari';
+
+  @override
+  String get purchases => 'Bozorlik';
+
+  @override
+  String get addPurchase => 'Xarajat yozish';
+
+  @override
+  String get purchaseName => 'Nima olindi';
+
+  @override
+  String get purchaseAmount => 'Toʻlangan pul';
+
+  @override
+  String get spentTotal => 'Jami sarf';
+
+  @override
+  String get cancelReason => 'Bekor qilish sababi';
+
+  @override
+  String get cancelledMark => 'bekor qilingan';
+
+  @override
+  String get thisWeekShort => 'Hafta';
+
+  @override
+  String get longPressCancel => 'Xato yozilganini bosib turib bekor qiling';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -2163,4 +2190,31 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get ledger => 'Кирим-чиқим дафтари';
+
+  @override
+  String get purchases => 'Бозорлик';
+
+  @override
+  String get addPurchase => 'Харажат ёзиш';
+
+  @override
+  String get purchaseName => 'Нима олинди';
+
+  @override
+  String get purchaseAmount => 'Тўланган пул';
+
+  @override
+  String get spentTotal => 'Жами сарф';
+
+  @override
+  String get cancelReason => 'Бекор қилиш сабаби';
+
+  @override
+  String get cancelledMark => 'бекор қилинган';
+
+  @override
+  String get thisWeekShort => 'Ҳафта';
+
+  @override
+  String get longPressCancel => 'Хато ёзилганини босиб туриб бекор қилинг';
 }
