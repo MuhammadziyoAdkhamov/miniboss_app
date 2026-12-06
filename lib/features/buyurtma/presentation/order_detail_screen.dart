@@ -11,6 +11,8 @@ import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
+import '../../catalog/presentation/model_photo.dart';
+import '../../ish_yozish/data/work_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/order_repository.dart';
 import '../domain/order_models.dart';
@@ -27,6 +29,7 @@ class OrderDetailScreen extends ConsumerWidget {
     final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
     final order = ref.watch(orderProvider(id));
     final catalog = ref.watch(catalogProvider).value;
+    final chain = ref.watch(stockChainProvider).value;
 
     return AppShell(
       title: order.hasValue
@@ -38,6 +41,7 @@ class OrderDetailScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(orderProvider(id)),
         builder: (o) => PageList(
           children: [
+            ModelPhoto(modelId: o.modelId, height: 180),
             SectionCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,6 +88,49 @@ class OrderDetailScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (chain != null)
+              SectionCard(
+                title: l.stagesTitle,
+                child: Column(
+                  children: [
+                    for (final st in chain.orderStages(o.id))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    context.tr(st.department.baseName),
+                                  ),
+                                ),
+                                Text(
+                                  '${l.pcsShort(st.done)} / ${l.pcsShort(o.plan)}',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ProgressLine(
+                              percent: o.plan == 0
+                                  ? 0
+                                  : (st.done * 100 / o.plan).clamp(0, 100),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(l.sold)),
+                          Text('${l.pcsShort(o.sold)} / ${l.pcsShort(o.plan)}'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (o.lines.isNotEmpty)
               SectionCard(
                 title: l.composition,

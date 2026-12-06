@@ -53,6 +53,7 @@ class StockChain {
     this.packedOver,
     this._done,
     this._deps,
+    this._byOrder,
   );
 
   /// Upakovkadan oldingi bosqichlar (faqat bo'limi borlari).
@@ -67,6 +68,19 @@ class StockChain {
 
   final Map<_Key, Map<ChainStep, int>> _done;
   final Map<ChainStep, List<Department>> _deps;
+
+  /// Zakaz id → bosqich → yozilgan son (faqat zakazga bog'langan yozuvlar).
+  final Map<int, Map<ChainStep, int>> _byOrder;
+
+  /// Zakaz bosqichlar bo'yicha qancha bajarilgan (zanjirdagi bosqichlar,
+  /// upakovka ham): [(bosqich bo'limi, bajarilgan son)].
+  List<({Department department, int done})> orderStages(int orderId) {
+    final m = _byOrder[orderId] ?? const <ChainStep, int>{};
+    return [
+      for (final s in ChainStep.values)
+        if (_deps[s] case final d?) (department: d.first, done: m[s] ?? 0),
+    ];
+  }
 
   factory StockChain.from(
     List<Department> departments,
@@ -84,11 +98,16 @@ class StockChain {
     }
     final done = <_Key, Map<ChainStep, int>>{};
     final todayBy = <ChainStep, int>{};
+    final byOrder = <int, Map<ChainStep, int>>{};
     for (final e in entries) {
       final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
       if (step == null) continue;
       final m = done.putIfAbsent((branch, e.modelId), () => {});
       m[step] = (m[step] ?? 0) + e.quantity;
+      if (e.orderId case final o?) {
+        final om = byOrder.putIfAbsent(o, () => {});
+        om[step] = (om[step] ?? 0) + e.quantity;
+      }
       if (e.date == today) todayBy[step] = (todayBy[step] ?? 0) + e.quantity;
     }
     final balance = <ChainStep, int>{};
@@ -128,6 +147,7 @@ class StockChain {
       over[ChainStep.packaging] ?? 0,
       done,
       deps,
+      byOrder,
     );
   }
 

@@ -1272,6 +1272,12 @@ abstract class AppL10n {
   /// **'Режа сони'**
   String get planQty;
 
+  /// No description provided for @stagesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Босқичлар бўйича'**
+  String get stagesTitle;
+
   /// No description provided for @orderLabel.
   ///
   /// In uz_Cyrl, this message translates to:

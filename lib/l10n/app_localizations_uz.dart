@@ -657,6 +657,9 @@ class AppL10nUz extends AppL10n {
   String get planQty => 'Reja soni';
 
   @override
+  String get stagesTitle => 'Bosqichlar boʻyicha';
+
+  @override
   String get orderLabel => 'Zakaz';
 
   @override
@@ -1705,6 +1708,9 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get planQty => 'Режа сони';
+
+  @override
+  String get stagesTitle => 'Босқичлар бўйича';
 
   @override
   String get orderLabel => 'Заказ';
