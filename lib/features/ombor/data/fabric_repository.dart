@@ -17,7 +17,12 @@ abstract class FabricRepository {
     int fabricId,
     Decimal quantity, {
     Decimal? price,
+    int? orderId,
+    String? note,
   });
+
+  /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi (farqni server yozadi).
+  Future<void> correct(int fabricId, Decimal actual, String note);
   Future<void> addFabric(String name);
 }
 
@@ -34,6 +39,8 @@ class DemoFabricRepository implements FabricRepository {
     int fabricId,
     Decimal quantity, {
     Decimal? price,
+    int? orderId,
+    String? note,
   }) async {
     final f = _d.store.fabrics.firstWhere((e) => e.id == fabricId);
     final incoming = action == FabricAction.receive;
@@ -53,6 +60,18 @@ class DemoFabricRepository implements FabricRepository {
             unit: e.unit,
             stock: incoming ? e.stock + quantity : e.stock - quantity,
           )
+        else
+          e,
+    ];
+    _d.notify();
+  }
+
+  @override
+  Future<void> correct(int fabricId, Decimal actual, String note) async {
+    _d.store.fabrics = [
+      for (final e in _d.store.fabrics)
+        if (e.id == fabricId)
+          Fabric(id: e.id, name: e.name, unit: e.unit, stock: actual)
         else
           e,
     ];
@@ -105,6 +124,8 @@ class ApiFabricRepository implements FabricRepository {
     int fabricId,
     Decimal quantity, {
     Decimal? price,
+    int? orderId,
+    String? note,
   }) => apiCall(() async {
     final path = switch (action) {
       FabricAction.receive => '/ombor/mato-kirim',
@@ -119,10 +140,26 @@ class ApiFabricRepository implements FabricRepository {
         'miqdor': quantity.toString(),
         if (action == FabricAction.receive && price != null)
           'narx': price.toString(),
+        'buyurtma_id': ?orderId,
+        if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
       },
     );
     _ref.invalidate(fabricsProvider);
   });
+
+  @override
+  Future<void> correct(int fabricId, Decimal actual, String note) =>
+      apiCall(() async {
+        await _dio.post(
+          '/ombor/tuzatish',
+          data: {
+            'mato_id': fabricId,
+            'haqiqiy_qoldiq': actual.toString(),
+            'izoh': note.trim(),
+          },
+        );
+        _ref.invalidate(fabricsProvider);
+      });
 
   @override
   Future<void> addFabric(String name) => apiCall(() async {

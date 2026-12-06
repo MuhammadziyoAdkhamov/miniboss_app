@@ -247,6 +247,20 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
+  String get tapToCorrect => 'Qoldiqni tuzatish uchun matoni bosing';
+
+  @override
+  String get actualStock => 'haqiqiy qoldiq';
+
+  @override
+  String get correctReason => 'Tuzatish sababi';
+
+  @override
+  String remainsAfter(Object v) {
+    return 'Qoladi: $v';
+  }
+
+  @override
   String get unsent => 'Yuborilmaganlar';
 
   @override
@@ -1307,6 +1321,20 @@ class AppL10nUzCyrl extends AppL10nUz {
   @override
   String logoutUnsent(Object n) {
     return '$n та ёзув серверга юборилмаган. Чиқсангиз улар ўчиб кетади. Барибир чиқилсинми?';
+  }
+
+  @override
+  String get tapToCorrect => 'Қолдиқни тузатиш учун матони босинг';
+
+  @override
+  String get actualStock => 'ҳақиқий қолдиқ';
+
+  @override
+  String get correctReason => 'Тузатиш сабаби';
+
+  @override
+  String remainsAfter(Object v) {
+    return 'Қолади: $v';
   }
 
   @override

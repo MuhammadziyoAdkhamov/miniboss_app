@@ -27,7 +27,7 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 - [x] 2. Yangilanmaydigan providerlar (oylik, zakaz, writtenOn)
 - [x] 3. Rad etilgan navbat: bosh sahifada qizil banner
 - [x] 4. Chiqishda yuborilmagan yozuvlar haqida tasdiq
-- [ ] 5. Mato chiqimi: zakaz+izoh, qoldiq tuzatish, kam qoldiq
+- [x] 5. Mato chiqimi: zakaz+izoh, qoldiqni tuzatish (/ombor/tuzatish), "qoladi" ko‘rsatkichi
 
 ## Qarorlar
 - `flutter test` faqat modul tugaganda va oxirida.

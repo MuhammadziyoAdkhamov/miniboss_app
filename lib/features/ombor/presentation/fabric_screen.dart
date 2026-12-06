@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/routes.dart';
+import '../../../core/data/catalog_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
@@ -12,6 +13,8 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../buyurtma/data/order_repository.dart';
+import '../../buyurtma/domain/order_models.dart';
 import '../data/fabric_repository.dart';
 import '../domain/fabric_models.dart';
 
@@ -95,27 +98,35 @@ class _StockCard extends ConsumerWidget {
       builder: (list) => Column(
         children: [
           for (final f in list)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.tr(f.name),
-                      style: const TextStyle(fontSize: 16),
+            InkWell(
+              onTap: () => _correct(context, ref, f),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.tr(f.name),
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: context.appPalette.text,
-                      fontSize: 16,
+                    Text(
+                      '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: context.appPalette.text,
+                        fontSize: 16,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.tapToCorrect,
+            style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+          ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () async {
@@ -141,6 +152,28 @@ class _StockCard extends ConsumerWidget {
   );
 }
 
+/// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi: haqiqiy miqdor va sabab so'raladi.
+Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
+  final l = context.l10n;
+  final raw = await askText(
+    context,
+    title: '${context.tr(f.name)}: ${l.actualStock}',
+    label: _unit(context, f.unit),
+  );
+  final actual = raw == null
+      ? null
+      : Decimal.tryParse(raw.replaceAll(' ', '').replaceAll(',', '.'));
+  if (actual == null || actual < Decimal.zero || !context.mounted) return;
+  final reason = await askText(context, title: l.correctReason, label: l.note);
+  if (reason == null || reason.trim().isEmpty || !context.mounted) return;
+  try {
+    await ref.read(fabricRepositoryProvider).correct(f.id, actual, reason);
+    if (context.mounted) context.toast(l.saved);
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+  }
+}
+
 class _FabricForm extends ConsumerStatefulWidget {
   const _FabricForm({required this.action});
   final FabricAction action;
@@ -152,7 +185,9 @@ class _FabricForm extends ConsumerStatefulWidget {
 class _FabricFormState extends ConsumerState<_FabricForm>
     with AutomaticKeepAliveClientMixin {
   int? _fabric;
+  int? _order;
   bool _busy = false;
+  final _note = TextEditingController();
   final _qty = TextEditingController();
   final _price = TextEditingController();
 
@@ -162,6 +197,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
   @override
   void dispose() {
     _qty.dispose();
+    _note.dispose();
     _price.dispose();
     super.dispose();
   }
@@ -182,11 +218,14 @@ class _FabricFormState extends ConsumerState<_FabricForm>
             _fabric!,
             _num(_qty)!,
             price: withPrice ? _num(_price) : null,
+            orderId: widget.action == FabricAction.toCutting ? _order : null,
+            note: _note.text,
           );
       if (!mounted) return;
       context.toast(context.l10n.saved);
       _qty.clear();
       _price.clear();
+      _note.clear();
     } catch (e) {
       if (mounted) context.toastError(e);
     } finally {
@@ -209,6 +248,15 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     final outgoing = widget.action != FabricAction.receive;
     final overStock =
         outgoing && fabric != null && qty != null && qty > fabric.stock;
+    final remains = outgoing && fabric != null && qty != null && !overStock
+        ? fabric.stock - qty
+        : null;
+    final orders = [
+      for (final o in ref.watch(ordersProvider).value ?? const <Order>[])
+        if (o.status == OrderStatus.yangi || o.status == OrderStatus.jarayonda)
+          o,
+    ];
+    final catalog = ref.watch(catalogProvider).value;
     final ready =
         fabric != null && qty != null && qty > Decimal.zero && !overStock;
 
@@ -265,6 +313,57 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                     labelText: l.fabricQty,
                     suffixText: unit,
                     errorText: overStock ? l.notEnough : null,
+                  ),
+                ),
+              ],
+              if (remains != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    l.remainsAfter('${fmtNum(remains)} $unit'),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: remains == Decimal.zero
+                          ? AppColors.orange
+                          : context.appPalette.muted,
+                    ),
+                  ),
+                ),
+              if (fabric != null &&
+                  widget.action == FabricAction.toCutting &&
+                  orders.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  l.orderLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final o in orders)
+                      ChoiceChip(
+                        label: Text(
+                          '№${o.id} · ${context.tr(catalog?.model(o.modelId) ?? '')}',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        selected: _order == o.id,
+                        onSelected: (v) =>
+                            setState(() => _order = v ? o.id : null),
+                      ),
+                  ],
+                ),
+              ],
+              if (fabric != null && outgoing) ...[
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _note,
+                  maxLength: 255,
+                  decoration: InputDecoration(
+                    labelText: l.note,
+                    counterText: '',
                   ),
                 ),
               ],

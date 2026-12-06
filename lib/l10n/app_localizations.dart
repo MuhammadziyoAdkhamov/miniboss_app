@@ -528,6 +528,30 @@ abstract class AppL10n {
   /// **'{n} та ёзув серверга юборилмаган. Чиқсангиз улар ўчиб кетади. Барибир чиқилсинми?'**
   String logoutUnsent(Object n);
 
+  /// No description provided for @tapToCorrect.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қолдиқни тузатиш учун матони босинг'**
+  String get tapToCorrect;
+
+  /// No description provided for @actualStock.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'ҳақиқий қолдиқ'**
+  String get actualStock;
+
+  /// No description provided for @correctReason.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатиш сабаби'**
+  String get correctReason;
+
+  /// No description provided for @remainsAfter.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қолади: {v}'**
+  String remainsAfter(Object v);
+
   /// No description provided for @unsent.
   ///
   /// In uz_Cyrl, this message translates to:
