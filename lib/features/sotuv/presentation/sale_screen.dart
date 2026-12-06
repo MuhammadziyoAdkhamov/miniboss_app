@@ -9,12 +9,15 @@ import '../../../core/sync/offline_writer.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/date_text.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../buyurtma/data/order_repository.dart';
+import '../../buyurtma/domain/order_models.dart';
 import '../../catalog/presentation/edit_sheets.dart';
 import '../../catalog/presentation/models_screen.dart';
 import '../data/sale_repository.dart';
@@ -33,6 +36,9 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   int? _color;
   int? _size;
   int? _customer;
+
+  /// Sotuvchi avtomatik tanlangan zakazni olib tashlagan.
+  bool _noOrder = false;
   bool _busy = false;
   final _qtyCtl = TextEditingController();
   final _price = TextEditingController();
@@ -45,6 +51,24 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   }
 
   int get _qty => int.tryParse(_qtyCtl.text) ?? 0;
+
+  /// Shu mijozning shu modeldan faol zakazi (muddati yaqini) — sotuv unga
+  /// avtomatik bog'lanadi.
+  Order? _orderFor(String? customerName) {
+    if (_noOrder || _model == null || customerName == null) return null;
+    final name = customerName.trim().toLowerCase();
+    return activeOrdersFor(
+      ref.read(ordersProvider).value ?? const [],
+      _model!,
+    ).where((o) => o.customerName?.trim().toLowerCase() == name).firstOrNull;
+  }
+
+  String? get _customerName => ref
+      .read(customersProvider(''))
+      .value
+      ?.where((c) => c.id == _customer)
+      .firstOrNull
+      ?.name;
 
   Iterable<int> _distinct(Iterable<int?> v) => v.whereType<int>().toSet();
 
@@ -97,6 +121,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     setState(() {
       _model = _type = _color = _size = null;
       _customer = null;
+      _noOrder = false;
     });
     _qtyCtl.clear();
     _price.clear();
@@ -115,6 +140,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               sizeId: row.sizeId,
               quantity: _qty,
               customerId: _customer,
+              orderId: _orderFor(_customerName)?.id,
               price: _priceValue,
             ),
           );
@@ -372,7 +398,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     for (final c in list) Choice(c.id, context.tr(c.name)),
                   ],
                   value: _customer,
-                  onChanged: (v) => setState(() => _customer = v),
+                  onChanged: (v) => setState(() {
+                    _customer = v;
+                    _noOrder = false;
+                  }),
                   onLongPress: canEdit
                       ? (id) => editCustomer(
                           context,
@@ -380,6 +409,31 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                         )
                       : null,
                 ),
+                if (_orderFor(
+                      list.where((c) => c.id == _customer).firstOrNull?.name,
+                    )
+                    case final o?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${l.orderLabel} №${o.id}'
+                            '${o.deadline == null ? '' : ' · ${shortDate(o.deadline!)}'}',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => setState(() => _noOrder = true),
+                          icon: const Icon(CupertinoIcons.xmark_circle),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (canEdit && list.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

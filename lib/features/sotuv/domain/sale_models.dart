@@ -32,6 +32,7 @@ class SaleDraft {
     this.customerId,
     this.note,
     this.price,
+    this.orderId,
   });
   final int modelId;
   final int typeId;
@@ -39,6 +40,7 @@ class SaleDraft {
   final int? sizeId;
   final int quantity;
   final int? customerId;
+  final int? orderId;
   final String? note;
   final Decimal? price;
 }

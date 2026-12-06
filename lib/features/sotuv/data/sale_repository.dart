@@ -257,6 +257,7 @@ class ApiSaleRepository implements SaleRepository {
       'razmer_id': ?d.sizeId,
       'soni': d.quantity,
       'mijoz_id': ?d.customerId,
+      'buyurtma_id': ?d.orderId,
       if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
       if (d.price != null) 'narx': d.price.toString(),
     });
