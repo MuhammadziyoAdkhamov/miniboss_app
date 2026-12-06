@@ -10,6 +10,8 @@ import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/utils/format.dart';
+import '../../buyurtma/data/order_repository.dart';
+import '../../oylik/data/salary_repository.dart';
 import '../../../data/demo/demo_deps.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/database_provider.dart';
@@ -701,6 +703,8 @@ class ApiWorkRepository implements WorkRepository {
     'soni': d.quantity,
     if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
     'buyurtma_id': ?d.orderId,
+    // Yozilgan kun: internetsiz yozilib keyin yuborilsa ham o'sha kunda qoladi.
+    'sana': apiDate(tashkentToday()),
   };
 
   @override
@@ -828,6 +832,12 @@ void refreshWorkLists(Ref ref) {
   ref.invalidate(writtenTodayProvider);
   ref.invalidate(workerEntriesProvider);
   ref.invalidate(myWorkProvider);
+  ref.invalidate(writtenOnProvider);
+  // Oylik va zakaz progressi shu yozuvlardan hisoblanadi.
+  ref.invalidate(salaryReportProvider);
+  ref.invalidate(mySalaryProvider);
+  ref.invalidate(ordersProvider);
+  ref.invalidate(orderProvider);
 }
 
 /// Navbatda turgan (serverga hali yetmagan) ish yozuvi amali.

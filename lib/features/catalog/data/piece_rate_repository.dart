@@ -5,6 +5,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
+import '../../oylik/data/salary_repository.dart';
 
 /// Ishbay narx: model + qism (tur) + bo'lim uchun 1 dona ish haqi.
 class PieceRate {
@@ -65,4 +66,7 @@ Future<void> setPieceRate(
         ),
   );
   ref.invalidate(pieceRatesProvider(modelId));
+  // Server yangi narxni narxsiz yozuvlarga ham qo'llaydi: oylik o'zgaradi.
+  ref.invalidate(salaryReportProvider);
+  ref.invalidate(mySalaryProvider);
 }

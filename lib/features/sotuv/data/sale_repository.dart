@@ -10,6 +10,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
+import '../../buyurtma/data/order_repository.dart';
 import '../../../data/demo/demo_deps.dart';
 import '../domain/sale_models.dart';
 
@@ -186,6 +187,7 @@ class ApiSaleRepository implements SaleRepository {
     _ref.invalidate(stockProvider);
     _ref.invalidate(customersProvider);
     _ref.invalidate(salesProvider);
+    _ref.invalidate(ordersProvider); // zakazdagi "sotilgan" soni
   }
 
   @override
@@ -258,6 +260,7 @@ class ApiSaleRepository implements SaleRepository {
       'soni': d.quantity,
       'mijoz_id': ?d.customerId,
       'buyurtma_id': ?d.orderId,
+      'sana': apiDate(tashkentToday()),
       if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
       if (d.price != null) 'narx': d.price.toString(),
     });
