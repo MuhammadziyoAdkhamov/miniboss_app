@@ -37,3 +37,13 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 ## Commitlar
 - 1-5 bandlar alohida commitlar (git log). Yakun: flutter analyze toza, flutter test 198/198 o‘tdi (suratlar yangilandi).
 - Keyingi qadam: backend talablari (yuqorida), keyin past ustuvorlik ro‘yxati.
+
+## Past ustuvorlik bosqichi (2026-12-06, ikkinchi tur)
+- [x] Offline tahrir (soni/izoh) va o'chirish navbatga tushadi (`work_repository.dart`: updateEntry, deleteEntry). Qism/rang o'zgarsa baribir onlayn (POST+DELETE, server cheklovi).
+- [x] Navbatdagi sotuvlar qoldiqdan ayriladi (`sale_repository.dart` stock) va navbat o'zgarganda qoldiq yangilanadi (`sync_controller.dart`).
+- [x] Qotirilgan bo'lim ID (2/4/5) marshrutlari olib tashlandi (hech joydan chaqirilmasdi).
+- [x] Drift `MigrationStrategy` qo'shildi (Outbox hech qachon o'chirilmaydi qoidasi bilan).
+- [ ] `ReportsScreen` testlarda ishlatiladi (marshrutlanmagan): olib tashlash uchun testlar va suratlar o'zgaradi, keyinga.
+- [ ] `parseUtc` telefon vaqt zonasida (Toshkent vaqtiga o'tkazish) — keyinga.
+- Backend talablari: `BACKEND_TALABLARI.md`.
+- flutter analyze toza, flutter test 198/198.

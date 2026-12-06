@@ -73,6 +73,7 @@ class SyncController extends Notifier<SyncState> {
   void _watchOutbox() {
     _outbox?.cancel();
     String? workOps;
+    String? saleOps;
     _outbox = ref.read(databaseProvider).watchOutbox().listen((rows) {
       state = state.copyWith(
         pendingCount: rows.where((r) => r.status == 'kutmoqda').length,
@@ -84,6 +85,16 @@ class SyncController extends Notifier<SyncState> {
       ].join(',');
       if (workOps != null && ops != workOps) refreshWorkLists(ref);
       workOps = ops;
+      // Navbatdagi sotuvlar o'zgarsa qoldiq va sotuvlar qayta o'qiladi.
+      final sales = [
+        for (final r in rows)
+          if (r.status == 'kutmoqda' && r.path == '/sotuvlar') r.opId,
+      ].join(',');
+      if (saleOps != null && sales != saleOps) {
+        ref.invalidate(stockProvider);
+        ref.invalidate(salesProvider);
+      }
+      saleOps = sales;
     });
   }
 

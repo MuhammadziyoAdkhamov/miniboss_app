@@ -11,6 +11,9 @@ enum Role {
   /// Ishbay narx va summa ko'rinadi.
   bool get seesMoney => this == bos || this == admin;
 
+  /// Ilovada sahifasi bor rolmi (masalan `omborchi` hozircha yo'q).
+  static bool isSupported(String s) => Role.values.any((r) => r.name == s);
+
   static Role parse(String s) =>
       Role.values.firstWhere((r) => r.name == s, orElse: () => Role.tikuvchi);
 }

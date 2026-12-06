@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,7 @@ import '../../sync/presentation/not_sent_mark.dart';
 import '../../xodimlar/data/staff_repository.dart';
 import '../../xodimlar/domain/staff_models.dart';
 import '../data/work_repository.dart';
+import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 
 class TodayEntriesScreen extends ConsumerStatefulWidget {
@@ -36,6 +39,39 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
   /// Boshliq va admin boshqa kunni ko'rishi uchun (null — bugun).
   DateTime? _day;
 
+  /// Oldingi bosqichdan kelganidan ko'p bo'lib ketsa so'raydi (ishchi
+  /// sahifasidagi tekshiruv bilan bir xil).
+  Future<bool> _fitsChain(
+    BuildContext context,
+    WidgetRef ref,
+    WorkEntry e,
+    int quantity,
+  ) async {
+    final extra = quantity - e.quantity;
+    if (extra <= 0) return true;
+    final dept = (ref.read(departmentsProvider).value ?? const <Department>[])
+        .where((d) => d.id == e.departmentId)
+        .firstOrNull;
+    if (dept == null) return true;
+    final StockChain chain;
+    try {
+      chain = await ref.read(stockChainProvider.future);
+    } on Object {
+      return true;
+    }
+    final a = chain.available(dept, e.modelId);
+    if (a == null || extra <= a.left || !context.mounted) return true;
+    return confirmDialog(
+      context,
+      context.l10n.chainOver(
+        context.tr(a.from.displayName),
+        max(0, a.left),
+        quantity,
+      ),
+      confirmLabel: context.l10n.writeAnyway,
+    );
+  }
+
   Future<void> _editQuantity(
     BuildContext context,
     WidgetRef ref,
@@ -48,6 +84,8 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
       initial: e.quantity,
     );
     if (quantity == null || quantity <= 0 || !context.mounted) return;
+    if (!await _fitsChain(context, ref, e, quantity)) return;
+    if (!context.mounted) return;
     try {
       await ref
           .read(workRepositoryProvider)

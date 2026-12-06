@@ -70,7 +70,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> setBaseUrl(String url) async {
     var u = url.trim();
     if (u.isEmpty) u = defaultBaseUrl;
-    if (!u.startsWith('http')) u = 'http://$u';
+    if (!u.startsWith('http')) u = 'https://$u';
     u = u.replaceAll(RegExp(r'/+$'), '');
     state = state.copyWith(baseUrl: u);
     await ref.read(sharedPrefsProvider).setString(_kBase, u);

@@ -24,11 +24,16 @@ class AuthRepository {
     );
   });
 
-  Future<AuthUser> me() => apiCall(
-    () async => AuthUser.fromJson(
-      (await _dio.get('/auth/men')).data as Map<String, dynamic>,
-    ),
-  );
+  Future<AuthUser> me() => apiCall(() async {
+    final j = (await _dio.get('/auth/men')).data as Map<String, dynamic>;
+    if (!Role.isSupported(j['rol']?.toString() ?? '')) {
+      throw const ApiException(
+        status: 403,
+        detail: 'Бу рол учун иловада бўлим йўқ',
+      );
+    }
+    return AuthUser.fromJson(j);
+  });
 
   Future<AuthUser> updateProfile(Map<String, dynamic> data) => apiCall(
     () async => AuthUser.fromJson(

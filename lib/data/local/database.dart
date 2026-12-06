@@ -53,6 +53,14 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  /// Sxema o'zgarganda faqat QO'SHILADI (yangi jadval/ustun): Outbox (yuborilmagan
+  /// yozuvlar) hech qachon o'chirilmaydi. Keyingi versiya shu yerga qo'shiladi.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {},
+  );
+
   Stream<List<SyncRow>> watchTable(String table) =>
       (select(syncRows)..where((r) => r.entity.equals(table))).watch();
 

@@ -304,10 +304,12 @@ class _WorkerDay extends ConsumerWidget {
           : repo.updateEntry(
               item.entryId!,
               quantity: r.quantity,
-              typeId: r.typeId,
-              colorId: r.colorId,
+              // Qism va rang o'zgarmasa — yozuv almashtirilmaydi (oddiy PUT,
+              // internetsiz ham navbatga tushadi).
+              typeId: r.typeId == item.typeId ? null : r.typeId,
+              colorId: r.colorId == item.colorId ? null : r.colorId,
               note: r.note,
-              clearColor: r.colorId == null,
+              clearColor: r.colorId == null && item.colorId != null,
             ),
     );
   }

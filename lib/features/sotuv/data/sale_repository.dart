@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sync/offline_writer.dart';
+import '../../../data/local/database_provider.dart';
 
 import 'package:uuid/uuid.dart';
 
@@ -193,6 +196,22 @@ class ApiSaleRepository implements SaleRepository {
   @override
   Future<List<StockRow>> stock() => apiCall(() async {
     final rows = asRows((await _dio.get('/ombor/tayyor-mahsulot')).data);
+    // Navbatdagi (yuborilmagan) sotuvlar qoldiqdan ayriladi: bir mahsulot
+    // internetsiz ikki marta sotilib ketmasin.
+    final queued = <(int, int, int?, int?), int>{};
+    for (final op in await _ref.read(databaseProvider).pendingOutbox()) {
+      if (op.method != 'POST' || op.path != '/sotuvlar' || op.body == null) {
+        continue;
+      }
+      final b = jsonDecode(op.body!) as Map<String, dynamic>;
+      final k = (
+        asInt(b['model_id']) ?? 0,
+        asInt(b['tur_id']) ?? 0,
+        asInt(b['rang_id']),
+        asInt(b['razmer_id']),
+      );
+      queued[k] = (queued[k] ?? 0) + (asInt(b['soni']) ?? 0);
+    }
     return [
       for (final j in rows)
         StockRow(
@@ -200,7 +219,15 @@ class ApiSaleRepository implements SaleRepository {
           typeId: asInt(j['tur_id']) ?? 0,
           colorId: asInt(j['rang_id']),
           sizeId: asInt(j['razmer_id']),
-          quantity: asInt(j['qoldiq'] ?? j['soni']) ?? 0,
+          quantity:
+              (asInt(j['qoldiq'] ?? j['soni']) ?? 0) -
+              (queued[(
+                    asInt(j['model_id']) ?? 0,
+                    asInt(j['tur_id']) ?? 0,
+                    asInt(j['rang_id']),
+                    asInt(j['razmer_id']),
+                  )] ??
+                  0),
         ),
     ].where((s) => s.quantity > 0).toList();
   });
@@ -270,7 +297,9 @@ class ApiSaleRepository implements SaleRepository {
 
   @override
   Future<List<SaleRecord>> sales() => apiCall(() async {
-    final rows = asRows((await _dio.get('/sotuvlar')).data);
+    final rows = asRows(
+      (await _dio.get('/sotuvlar', queryParameters: {'limit': 1000})).data,
+    );
     return [
       for (final j in rows)
         SaleRecord(

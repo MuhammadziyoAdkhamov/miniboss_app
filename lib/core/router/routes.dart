@@ -31,8 +31,5 @@ abstract final class Routes {
   static const cutting = '/bichuv';
   static const sewing = '/tikuv';
   static const packaging = '/upakovka';
-  static const averlok = '/averlok';
-  static const cleaning = '/chistka';
-  static const ironing = '/dazmol';
   static const models = '/modellar';
 }

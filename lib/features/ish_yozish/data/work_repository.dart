@@ -727,6 +727,35 @@ class ApiWorkRepository implements WorkRepository {
     int? colorId,
     String? note,
     bool clearColor = false,
+  }) async {
+    // Faqat soni/izoh o'zgarsa — oddiy PUT: internet bo'lmasa navbatga tushadi.
+    if (typeId == null && colorId == null && !clearColor) {
+      final r = await _ref.read(offlineWriterProvider).send(
+        'PUT',
+        '/ish-yozuvlari/$id',
+        {'soni': ?quantity, 'izoh': ?note},
+      );
+      _refresh();
+      if (r is Queued) throw const QueuedWrite();
+      return;
+    }
+    return _replaceEntry(
+      id,
+      quantity: quantity,
+      typeId: typeId,
+      colorId: colorId,
+      note: note,
+      clearColor: clearColor,
+    );
+  }
+
+  Future<void> _replaceEntry(
+    int id, {
+    int? quantity,
+    int? typeId,
+    int? colorId,
+    String? note,
+    bool clearColor = false,
   }) => apiCall(() async {
     final old = _entry(
       (await _dio.get('/ish-yozuvlari/$id')).data as Map<String, dynamic>,
@@ -761,10 +790,13 @@ class ApiWorkRepository implements WorkRepository {
   });
 
   @override
-  Future<void> deleteEntry(int id) => apiCall(() async {
-    await _dio.delete('/ish-yozuvlari/$id');
+  Future<void> deleteEntry(int id) async {
+    final r = await _ref
+        .read(offlineWriterProvider)
+        .send('DELETE', '/ish-yozuvlari/$id', null);
     _refresh();
-  });
+    if (r is Queued) throw const QueuedWrite();
+  }
 }
 
 final workRepositoryProvider = Provider<WorkRepository>((ref) {

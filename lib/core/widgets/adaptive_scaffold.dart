@@ -137,10 +137,7 @@ class AppShell extends ConsumerWidget {
     final selectedPath =
         {
           Routes.cutting,
-          Routes.averlok,
           Routes.sewing,
-          Routes.cleaning,
-          Routes.ironing,
           Routes.packaging,
           Routes.todayEntries,
         }.contains(activePath)

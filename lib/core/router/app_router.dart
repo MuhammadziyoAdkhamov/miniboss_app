@@ -58,9 +58,6 @@ const _access = <String, Set<Role>>{
   Routes.cutting: _writers,
   Routes.sewing: _writers,
   Routes.packaging: _writers,
-  Routes.averlok: {Role.bos},
-  Routes.cleaning: {Role.bos},
-  Routes.ironing: {Role.bos},
   Routes.models: {Role.bos, Role.admin},
 };
 
@@ -165,18 +162,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.packaging,
         builder: (_, _) => const StageWorkScreen(kind: StageKind.packaging),
-      ),
-      GoRoute(
-        path: Routes.averlok,
-        builder: (_, _) => const WorkScreen(departmentId: 2),
-      ),
-      GoRoute(
-        path: Routes.cleaning,
-        builder: (_, _) => const WorkScreen(departmentId: 4),
-      ),
-      GoRoute(
-        path: Routes.ironing,
-        builder: (_, _) => const WorkScreen(departmentId: 5),
       ),
       GoRoute(path: Routes.photos, builder: (_, _) => const PhotosScreen()),
       GoRoute(path: Routes.models, builder: (_, _) => const ModelsScreen()),
