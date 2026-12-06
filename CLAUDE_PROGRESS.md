@@ -35,4 +35,5 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 - Mato sarfi tikuvchi ishbay hisobiga aralashtirilmaydi.
 
 ## Commitlar
-(har bo'lakdan keyin to'ldiriladi)
+- 1-5 bandlar alohida commitlar (git log). Yakun: flutter analyze toza, flutter test 198/198 o‘tdi (suratlar yangilandi).
+- Keyingi qadam: backend talablari (yuqorida), keyin past ustuvorlik ro‘yxati.

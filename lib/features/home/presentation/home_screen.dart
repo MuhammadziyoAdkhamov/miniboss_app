@@ -44,7 +44,9 @@ class HomeScreen extends ConsumerWidget {
         spacing: 22,
         onRefresh: () => _refresh(ref),
         children: [
-          const _RejectedBanner(),
+          if (ref.watch(syncProvider.select((s) => s.rejectedCount))
+              case final n when n > 0)
+            _RejectedBanner(n),
           ...switch (user.role) {
             Role.bos => [
               const _ChainGrid(),
@@ -85,13 +87,12 @@ class HomeScreen extends ConsumerWidget {
 }
 
 /// Server rad etgan (yuborilmagan) yozuvlar bor bo'lsa — qizil ogohlantirish.
-class _RejectedBanner extends ConsumerWidget {
-  const _RejectedBanner();
+class _RejectedBanner extends StatelessWidget {
+  const _RejectedBanner(this.n);
+  final int n;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final n = ref.watch(syncProvider.select((s) => s.rejectedCount));
-    if (n == 0) return const SizedBox.shrink();
+  Widget build(BuildContext context) {
     return Material(
       color: context.appPalette.danger,
       borderRadius: BorderRadius.circular(16),
