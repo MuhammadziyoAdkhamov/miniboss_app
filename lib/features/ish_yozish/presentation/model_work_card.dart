@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -370,6 +371,7 @@ typedef WorkItemResult = ({
   String note,
   bool delete,
   int? orderId,
+  CutDetails? cut,
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
@@ -426,6 +428,13 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
 
   final _focus = FocusNode();
 
+  /// Bichuv tafsiloti: qavat, bir qavatdagi dona, mato kg/metr/eni.
+  final _layers = TextEditingController();
+  final _perLayer = TextEditingController();
+  final _kg = TextEditingController();
+  final _meters = TextEditingController();
+  final _width = TextEditingController();
+
   /// Tanlangan zakaz (null — zakazsiz). Boshida eng yaqin muddatlisi.
   int? _order;
   bool _orderPicked = false;
@@ -434,7 +443,35 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
   void dispose() {
     _qty.dispose();
     _focus.dispose();
+    for (final c in [_layers, _perLayer, _kg, _meters, _width]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  static int? _pos(TextEditingController c) =>
+      switch (int.tryParse(c.text.trim())) {
+        final v? when v > 0 => v,
+        _ => null,
+      };
+
+  static Decimal? _posDec(TextEditingController c) => switch (Decimal.tryParse(
+    c.text.replaceAll(' ', '').replaceAll(',', '.'),
+  )) {
+    final v? when v > Decimal.zero => v,
+    _ => null,
+  };
+
+  CutDetails? get _cut {
+    if (!widget.cutting || widget.initial != null) return null;
+    final c = CutDetails(
+      layers: _pos(_layers),
+      perLayer: _pos(_perLayer),
+      kg: _posDec(_kg),
+      meters: _posDec(_meters),
+      width: _posDec(_width),
+    );
+    return c.isEmpty ? null : c;
   }
 
   int get _n => int.tryParse(_qty.text) ?? 0;
@@ -635,6 +672,19 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ),
                 onChanged: (_) => setState(() {}),
               ),
+              if (widget.cutting && widget.initial == null) ...[
+                const SizedBox(height: 12),
+                _CutFields(
+                  layers: _layers,
+                  perLayer: _perLayer,
+                  kg: _kg,
+                  meters: _meters,
+                  width: _width,
+                  actual: _n,
+                  estimate: _cut?.estimate,
+                  onChanged: () => setState(() {}),
+                ),
+              ],
               const SizedBox(height: 20),
               GoldButton(
                 label: l.save,
@@ -648,6 +698,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                         note: _note,
                         delete: false,
                         orderId: _order,
+                        cut: _cut,
                       )),
               ),
               if (widget.initial != null) ...[
@@ -664,6 +715,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     note: '',
                     delete: true,
                     orderId: null,
+                    cut: null,
                   )),
                   icon: const Icon(CupertinoIcons.delete),
                   label: Text(l.delete),
@@ -867,6 +919,103 @@ class WorkBreakdown extends ConsumerWidget {
           ModelWorkCard(work: w, catalog: c, showMoney: showMoney),
           const SizedBox(height: 10),
         ],
+      ],
+    );
+  }
+}
+
+/// Bichuv "Qo'shimcha": yig'iq turadi, ochilsa qavat, bir qavatdagi dona,
+/// mato kg/metr va buklangan eni. Taxmin va farq darhol ko'rinadi.
+class _CutFields extends StatelessWidget {
+  const _CutFields({
+    required this.layers,
+    required this.perLayer,
+    required this.kg,
+    required this.meters,
+    required this.width,
+    required this.actual,
+    required this.estimate,
+    required this.onChanged,
+  });
+  final TextEditingController layers;
+  final TextEditingController perLayer;
+  final TextEditingController kg;
+  final TextEditingController meters;
+  final TextEditingController width;
+  final int actual;
+  final int? estimate;
+  final VoidCallback onChanged;
+
+  Widget _field(
+    BuildContext context,
+    TextEditingController c,
+    String label, {
+    bool decimal = false,
+    String? suffix,
+  }) => SizedBox(
+    width: 150,
+    child: TextField(
+      controller: c,
+      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      inputFormatters: [
+        decimal
+            ? FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
+            : FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(8),
+      ],
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      decoration: InputDecoration(labelText: label, suffixText: suffix),
+      onChanged: (_) => onChanged(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final est = estimate;
+    final diff = est == null || actual <= 0 ? null : actual - est;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text(
+        l.cutDetails,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      ),
+      subtitle: est == null ? null : Text(l.cutEstimate(est)),
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _field(context, layers, l.layersCount),
+            _field(context, perLayer, l.perLayerCount),
+            _field(context, kg, l.fabricKg, decimal: true, suffix: l.kg),
+            _field(
+              context,
+              meters,
+              l.fabricMeters,
+              decimal: true,
+              suffix: l.meter,
+            ),
+            _field(context, width, l.foldedWidth, decimal: true, suffix: l.cm),
+          ],
+        ),
+        if (est != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              diff == null
+                  ? l.cutEstimate(est)
+                  : '${l.cutEstimate(est)} · ${l.cutDiff(diff > 0 ? '+$diff' : '$diff')}',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: diff != null && diff < 0
+                    ? context.appPalette.danger
+                    : context.appPalette.text,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
       ],
     );
   }

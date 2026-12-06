@@ -2111,6 +2111,60 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Хато ёзилганини босиб туриб бекор қилинг'**
   String get longPressCancel;
+
+  /// No description provided for @cutDetails.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қўшимча: қават, мато'**
+  String get cutDetails;
+
+  /// No description provided for @layersCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қават сони'**
+  String get layersCount;
+
+  /// No description provided for @perLayerCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 қаватда дона'**
+  String get perLayerCount;
+
+  /// No description provided for @fabricKg.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато кг'**
+  String get fabricKg;
+
+  /// No description provided for @fabricMeters.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато метр'**
+  String get fabricMeters;
+
+  /// No description provided for @foldedWidth.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Букланган эни'**
+  String get foldedWidth;
+
+  /// No description provided for @cm.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'см'**
+  String get cm;
+
+  /// No description provided for @cutEstimate.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тахмин: {n} дона'**
+  String cutEstimate(int n);
+
+  /// No description provided for @cutDiff.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'фарқ {d}'**
+  String cutDiff(String d);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

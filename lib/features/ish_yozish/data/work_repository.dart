@@ -703,6 +703,7 @@ class ApiWorkRepository implements WorkRepository {
     'soni': d.quantity,
     if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
     'buyurtma_id': ?d.orderId,
+    ...?d.cut?.toApi(),
     // Yozilgan kun: internetsiz yozilib keyin yuborilsa ham o'sha kunda qoladi.
     'sana': apiDate(tashkentToday()),
   };

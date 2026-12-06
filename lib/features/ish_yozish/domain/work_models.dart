@@ -123,6 +123,43 @@ class LayerCalc {
   }
 }
 
+/// Bichuv tafsiloti (hammasi ixtiyoriy, server > 0 ni qabul qiladi).
+/// Taxmin = bir qavatdagi dona × qavat soni; farq = haqiqiy son − taxmin.
+class CutDetails {
+  const CutDetails({
+    this.layers,
+    this.perLayer,
+    this.kg,
+    this.meters,
+    this.width,
+  });
+  final int? layers;
+  final int? perLayer;
+  final Decimal? kg;
+  final Decimal? meters;
+
+  /// Buklangan eni, sm.
+  final Decimal? width;
+
+  int? get estimate =>
+      layers != null && perLayer != null ? layers! * perLayer! : null;
+
+  bool get isEmpty =>
+      layers == null &&
+      perLayer == null &&
+      kg == null &&
+      meters == null &&
+      width == null;
+
+  Map<String, Object?> toApi() => {
+    'qavat_soni': ?layers,
+    'qavatdagi_dona': ?perLayer,
+    'mato_kg': ?kg?.toString(),
+    'mato_metr': ?meters?.toString(),
+    'mato_eni': ?width?.toString(),
+  };
+}
+
 class WorkDraft {
   const WorkDraft({
     required this.workerId,
@@ -134,6 +171,7 @@ class WorkDraft {
     required this.quantity,
     this.note,
     this.orderId,
+    this.cut,
   });
   final int workerId;
   final int departmentId;
@@ -144,6 +182,7 @@ class WorkDraft {
   final int quantity;
   final String? note;
   final int? orderId;
+  final CutDetails? cut;
 }
 
 class WorkerDay {

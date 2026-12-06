@@ -357,5 +357,16 @@
   "cancelReason": "Бекор қилиш сабаби",
   "cancelledMark": "бекор қилинган",
   "thisWeekShort": "Ҳафта",
-  "longPressCancel": "Хато ёзилганини босиб туриб бекор қилинг"
+  "longPressCancel": "Хато ёзилганини босиб туриб бекор қилинг",
+  "cutDetails": "Қўшимча: қават, мато",
+  "layersCount": "Қават сони",
+  "perLayerCount": "1 қаватда дона",
+  "fabricKg": "Мато кг",
+  "fabricMeters": "Мато метр",
+  "foldedWidth": "Букланган эни",
+  "cm": "см",
+  "cutEstimate": "Тахмин: {n} дона",
+  "@cutEstimate": {"placeholders": {"n": {"type": "int"}}},
+  "cutDiff": "фарқ {d}",
+  "@cutDiff": {"placeholders": {"d": {"type": "String"}}}
 }

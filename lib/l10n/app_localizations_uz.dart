@@ -1111,6 +1111,37 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get longPressCancel => 'Xato yozilganini bosib turib bekor qiling';
+
+  @override
+  String get cutDetails => 'Qoʻshimcha: qavat, mato';
+
+  @override
+  String get layersCount => 'Qavat soni';
+
+  @override
+  String get perLayerCount => '1 qavatda dona';
+
+  @override
+  String get fabricKg => 'Mato kg';
+
+  @override
+  String get fabricMeters => 'Mato metr';
+
+  @override
+  String get foldedWidth => 'Buklangan eni';
+
+  @override
+  String get cm => 'sm';
+
+  @override
+  String cutEstimate(int n) {
+    return 'Taxmin: $n dona';
+  }
+
+  @override
+  String cutDiff(String d) {
+    return 'farq $d';
+  }
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -2217,4 +2248,35 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get longPressCancel => 'Хато ёзилганини босиб туриб бекор қилинг';
+
+  @override
+  String get cutDetails => 'Қўшимча: қават, мато';
+
+  @override
+  String get layersCount => 'Қават сони';
+
+  @override
+  String get perLayerCount => '1 қаватда дона';
+
+  @override
+  String get fabricKg => 'Мато кг';
+
+  @override
+  String get fabricMeters => 'Мато метр';
+
+  @override
+  String get foldedWidth => 'Букланган эни';
+
+  @override
+  String get cm => 'см';
+
+  @override
+  String cutEstimate(int n) {
+    return 'Тахмин: $n дона';
+  }
+
+  @override
+  String cutDiff(String d) {
+    return 'фарқ $d';
+  }
 }

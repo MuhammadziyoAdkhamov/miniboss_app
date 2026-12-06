@@ -334,5 +334,14 @@
   "cancelReason": "Bekor qilish sababi",
   "cancelledMark": "bekor qilingan",
   "thisWeekShort": "Hafta",
-  "longPressCancel": "Xato yozilganini bosib turib bekor qiling"
+  "longPressCancel": "Xato yozilganini bosib turib bekor qiling",
+  "cutDetails": "Qoʻshimcha: qavat, mato",
+  "layersCount": "Qavat soni",
+  "perLayerCount": "1 qavatda dona",
+  "fabricKg": "Mato kg",
+  "fabricMeters": "Mato metr",
+  "foldedWidth": "Buklangan eni",
+  "cm": "sm",
+  "cutEstimate": "Taxmin: {n} dona",
+  "cutDiff": "farq {d}"
 }
