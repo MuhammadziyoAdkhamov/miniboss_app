@@ -17,16 +17,16 @@ Server: https://189.74.101.44 (bos, admin, 2 boshqaruvchi, sotuvchi bilan kirish
 - [ ] **S2. Ikkala boshqaruvchi 2-filialga biriktirilgan, 2- va 3-filialda bitta ham bo'lim yo'q** → ularning bosh sahifasi bo'sh. 2- va 3-filialga bo'limlar ochilsin (Бичув, Тикув, Чистка, Дазмол, Упаковка; Упаковка `yakuniy_bosqich=true`), yoki boshqaruvchi to'g'ri filialga o'tkazilsin (bos ilovada xodim formasidan qila oladi).
 - [ ] S3. Bo'lim tartibi: Бичув va Тикув ikkalasi `tartib=1`. To'g'risi: Бичув 1, Тикув 2, Аверлок 3, Чистка 4, Дазмол 5, Упаковка 6.
 - [ ] S4. "Qabul qildim" (bo'limdan bo'limga o'tkazish va qabul tasdig'i) uchun endpoint yo'q. Kerak bo'lsa — backend yangi jadval/endpoint qiladi, keyin ilova 1–2 kunda ulanadi.
-- [ ] S5. `omborchi` roli serverda bor ("Sinov omborchi"), `/xarajatlar` yo'q. Omborchi nima qilishi aniq yozilsin.
+- [ ] S5. `omborchi` roli serverda bor ("Sinov omborchi"), `/xarajatlar` yo'q. Ilovada omborchi endi mato ombori bilan ishlaydi (kirim, bichuvga, brak, qoldiqni tuzatish); xarajatlar uchun server endpointi kerak. Omborchining server huquqlari tasdiqlansin.
 - [ ] S6. Hamma test hisoblarining paroli bir xil — topshirishdan oldin har biriga yangi parol.
       Ilovada tayyor (1.0.4): Bos → Profil → "Пароллар" — hamma xodimga yangi parol, o'ziga — eski parol bilan.
 
 ## 2. ILOVA — qolgan ishlar (taxminan 3–4 soat, S1 va S2 tuzatilgach)
-- [ ] I1. **Doimiy imzo kaliti (keystore) va `applicationId`** (hozir `com.example.miniboss`, debug kalit bilan imzolanadi). Topshirishdan OLDIN qilinishi shart: keyin o'zgartirilsa, telefonlarda ilovani o'chirib qayta o'rnatish kerak bo'ladi (ma'lumot serverda qoladi). ~1 soat.
+- [x] I1. Doimiy imzo kaliti va `applicationId = uz.miniboss.app` sozlangan (`android/app/build.gradle.kts`). Kalit `android/app/miniboss-release.jks` + `android/key.properties` gitda YO'Q: ularni xavfsiz joyga zaxiralang (yo'qolsa ilovani yangilab bo'lmaydi). Imzolangan APK hali yig'ilmagan (so'ralganda `flutter build apk --release`).
 - [x] I2. Ilova ikonkasi — `assets/logo.png` dan (1.0.4).
-- [ ] I3. `omborchi` bilan kirilsa ilova uni tikuvchi deb ko'rsatadi (`Role.fromApi` → tikuvchi). Yo omborchi sahifasi qilinadi, yo kirishda "bu rol uchun ilova yo'q" deyiladi. ~30 daqiqa (S5 javobiga qarab).
+- [x] I3. Omborchi roli ilovada bor (bosh sahifa + Ombor). Boshqa noma'lum rol bilan kirilsa "bu rol uchun bo'lim yo'q" deyiladi.
 - [ ] I4. Asosiy ombor soni server qoldig'i ishlamasa `qadoqlangan − sotilgan` dan hisoblanadi; sotuvlar ro'yxati serverdan ko'pi bilan 200 ta keladi. S1 tuzatilsa muammo yo'q; aks holda sotuvlarni sahifalab olish. ~15 daqiqa.
-- [ ] I5. "Bugun kiritilgan ish" sahifasidan sonni o'zgartirganda zanjir ogohlantirishi yo'q (faqat ishchi sahifasida bor). ~15 daqiqa.
+- [x] I5. "Bugun kiritilgan ish" sahifasida ham zanjir ogohlantirishi bor.
 - [ ] I6. Git: oxirgi commit "version 1"; shundan beri hech narsa commit qilinmagan. Bir vaqtda faqat BITTA AI sessiya ishlasin (2026-12-06 da boshqa sessiya `lib/core/sync/` ni o'zgartirdi).
 
 ## 3. HAQIQIY TELEFONDA TEKSHIRUV (S1, S2, I1 dan keyin, ~1.5 soat)

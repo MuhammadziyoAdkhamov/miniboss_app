@@ -288,8 +288,15 @@ void main() {
           find.byType(CupertinoTabBar),
         );
         final l = AppL10n.of(tester.element(find.byType(CupertinoTabBar)));
-        expect(tabs.items.length, role == Role.sotuvchi ? 4 : 3);
-        expect(tabs.items.last.label, l.mySalary);
+        expect(tabs.items.length, switch (role) {
+          Role.sotuvchi => 4,
+          Role.omborchi => 2,
+          _ => 3,
+        });
+        expect(
+          tabs.items.last.label,
+          role == Role.omborchi ? l.warehouse : l.mySalary,
+        );
       }
       if (role == Role.boshqaruvchi) {
         expect(find.text('Бугун'), findsNothing);

@@ -49,6 +49,13 @@ const kDemoUsers = {
     phone: '+998900000003',
     firstName: 'Нилуфар',
   ),
+  Role.omborchi: AuthUser(
+    id: 1007,
+    fio: 'Жасур Омонов',
+    role: Role.omborchi,
+    phone: '+998900000007',
+    firstName: 'Жасур',
+  ),
   Role.tikuvchi: AuthUser(
     id: 31,
     fio: 'Малика Каримова',

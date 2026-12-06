@@ -47,3 +47,12 @@ Past ustuvorlik (keyin): `ReportsScreen` marshrutlanmagan (o'lik ekran); bo'lim 
 - [ ] `parseUtc` telefon vaqt zonasida (Toshkent vaqtiga o'tkazish) — keyinga.
 - Backend talablari: `BACKEND_TALABLARI.md`.
 - flutter analyze toza, flutter test 198/198.
+
+## Uchinchi tur (2026-12-06)
+- [x] `omborchi` roli: enum, bosh sahifa (mato qatori), Ombor sahifasi, tab; demo foydalanuvchi + test.
+- [x] `parseUtc` Toshkent devor soatiga o'tkazadi.
+- [x] Imzo kaliti/`applicationId` (boshqa sessiya sozlagan, tekshirilib commit qilindi). APK so'ralmagani uchun yig'ilmagan.
+- [x] TOPSHIRISH.md yangilandi (I1, I3, I5, S5).
+- flutter analyze toza, flutter test 199/199.
+- Tekshirilmagan: real telefon/server (parol bizda yo'q), imzolangan APK, omborchining server huquqlari.
+
