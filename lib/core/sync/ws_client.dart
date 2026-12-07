@@ -27,13 +27,21 @@ class WsClient {
   }
 
   void _connect() {
-    final channel = WebSocketChannel.connect(Uri.parse(url));
+    if (_stopped) return;
+    _pingTimer?.cancel();
+    final WebSocketChannel channel;
+    try {
+      channel = WebSocketChannel.connect(Uri.parse(url));
+    } on Object {
+      _scheduleReconnect();
+      return;
+    }
     _channel = channel;
     unawaited(
-      channel.ready.then<void>(
-        (_) {},
-        onError: (Object _) => _onClosed(channel),
-      ),
+      channel.ready.then<void>((_) {
+        // Ulandi: keyingi uzilishda kutish yana 1 soniyadan boshlanadi.
+        if (_channel == channel) _reconnectAttempt = 0;
+      }, onError: (Object _) => _onClosed(channel)),
     );
     _pingTimer = Timer.periodic(
       const Duration(seconds: 30),
@@ -63,8 +71,16 @@ class WsClient {
     _failedChannel = channel;
     _pingTimer?.cancel();
     if (channel.closeCode == 4001) {
+      // Sessiya tugagan: qayta ulanishni onExpired (yangi token bilan) qiladi.
       onExpired();
+      return;
     }
+    _scheduleReconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (_stopped) return;
+    _reconnectTimer?.cancel();
     final delay = Duration(
       seconds: [1, 2, 4, 8, 16, 30][_reconnectAttempt.clamp(0, 5)],
     );

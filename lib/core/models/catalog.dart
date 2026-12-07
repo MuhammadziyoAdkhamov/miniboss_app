@@ -10,10 +10,14 @@ class CatalogItem {
     this.rate,
     this.photo,
     this.photoFull,
+    this.branchId,
   });
   final int id;
   final String name;
   final Color? color;
+
+  /// Model qaysi filialniki (serverda `filial_id`); null — hamma filialga umumiy.
+  final int? branchId;
 
   /// Model rasmi (bichuv markeri): serverda `/rasmlar/...` yo'li (kichik nusxa), demo'da fayl.
   final String? photo;

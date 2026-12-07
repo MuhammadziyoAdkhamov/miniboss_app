@@ -199,10 +199,11 @@ class ApiSaleRepository implements SaleRepository {
     // Navbatdagi (yuborilmagan) sotuvlar qoldiqdan ayriladi: bir mahsulot
     // internetsiz ikki marta sotilib ketmasin.
     final queued = <(int, int, int?, int?), int>{};
-    for (final op in await _ref.read(databaseProvider).pendingOutbox()) {
-      if (op.method != 'POST' || op.path != '/sotuvlar' || op.body == null) {
-        continue;
-      }
+    for (final op
+        in await _ref
+            .read(databaseProvider)
+            .pendingOpsFor('POST', '/sotuvlar')) {
+      if (op.body == null) continue;
       final b = jsonDecode(op.body!) as Map<String, dynamic>;
       final k = (
         asInt(b['model_id']) ?? 0,

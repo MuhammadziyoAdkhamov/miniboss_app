@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/storage/settings.dart';
 import '../../../core/storage/token_storage.dart';
@@ -42,6 +41,10 @@ const kMaxPinFails = 5;
 class AuthController extends Notifier<AuthState> {
   static const _kUser = 'cached_user';
 
+  /// Oxirgi kirgan foydalanuvchi: chiqishdan keyin ham saqlanadi — boshqa
+  /// odam kirsa telefondagi eski ma'lumot (navbat ham) tozalanadi.
+  static const _kLastUserId = 'last_user_id';
+
   TokenStorage get _tokens => ref.read(tokenStorageProvider);
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
@@ -58,23 +61,25 @@ class AuthController extends Notifier<AuthState> {
   };
 
   Future<void> _init() async {
-    if (await _tokens.refresh() == null) {
-      state = const AuthLoggedOut();
-      return;
-    }
-    final cached = _readCached();
-    if (cached == null) {
-      try {
+    // Har qanday xatoda (saqlagich, tarmoq, noto'g'ri javob) kirish sahifasiga
+    // o'tamiz: ilova splash'da qotib qolmasin.
+    try {
+      if (await _tokens.refresh() == null) {
+        state = const AuthLoggedOut();
+        return;
+      }
+      final cached = _readCached();
+      if (cached == null) {
         final u = await _repo.me();
         _cache(u);
         state = AuthLoggedIn(u, locked: await _tokens.pin() != null);
-      } on ApiException {
-        state = const AuthLoggedOut();
+        return;
       }
-      return;
+      state = AuthLoggedIn(cached, locked: await _tokens.pin() != null);
+      refreshProfile();
+    } catch (_) {
+      if (state is AuthLoading) state = const AuthLoggedOut();
     }
-    state = AuthLoggedIn(cached, locked: await _tokens.pin() != null);
-    refreshProfile();
   }
 
   void enterDemo(AuthUser user) => state = AuthLoggedIn(user, demo: true);
@@ -105,7 +110,7 @@ class AuthController extends Notifier<AuthState> {
           needsPinSetup: s.needsPinSetup,
         );
       }
-    } on ApiException catch (_) {}
+    } catch (_) {}
   }
 
   Future<void> login(String phone, String password) async {
@@ -114,20 +119,22 @@ class AuthController extends Notifier<AuthState> {
     final AuthUser u;
     try {
       u = await _repo.me();
-    } on ApiException {
+    } catch (_) {
       await _tokens.clearTokens();
       rethrow;
     }
-    final prev = _readCached();
-    if (prev != null && prev.id != u.id) {
+    final prefs = ref.read(sharedPrefsProvider);
+    final prevId = prefs.getInt(_kLastUserId) ?? _readCached()?.id;
+    if (prevId != null && prevId != u.id) {
       await ref.read(databaseProvider).wipe();
       await _tokens.clearPin();
     }
+    await prefs.setInt(_kLastUserId, u.id);
     _cache(u);
     state = AuthLoggedIn(u, needsPinSetup: await _tokens.pin() == null);
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool keepOutbox = false}) async {
     if (state case AuthLoggedIn(demo: true)) {
       state = const AuthLoggedOut();
       return;
@@ -135,7 +142,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       await _repo.logout().timeout(const Duration(seconds: 3));
     } catch (_) {}
-    await _clear();
+    await _clear(keepOutbox: keepOutbox);
   }
 
   Future<void> _expire() async {
@@ -143,12 +150,25 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthLoggedOut();
   }
 
-  Future<void> _clear() async {
+  /// [keepOutbox]: yuborilmagan yozuvlar saqlanadi (masalan, PIN 5 marta
+  /// xato kiritilganda) — shu odam qayta kirsa ular yuboriladi, boshqa odam
+  /// kirsa `login` hammasini tozalaydi.
+  Future<void> _clear({bool keepOutbox = false}) async {
     try {
       await _tokens.clearTokens();
       await _tokens.clearPin();
-      await ref.read(sharedPrefsProvider).remove(_kUser);
-      await ref.read(databaseProvider).wipe();
+      final prefs = ref.read(sharedPrefsProvider);
+      await prefs.remove(_kUser);
+      final db = ref.read(databaseProvider);
+      if (keepOutbox) {
+        await db.transaction(() async {
+          await db.delete(db.syncRows).go();
+          await db.delete(db.meta).go();
+        });
+      } else {
+        await db.wipe();
+        await prefs.remove(_kLastUserId);
+      }
     } finally {
       state = const AuthLoggedOut();
     }
@@ -186,7 +206,12 @@ class AuthController extends Notifier<AuthState> {
   Future<int?> unlock(String pin) async {
     final p = await _tokens.pin();
     final s = state;
-    if (p == null || s is! AuthLoggedIn) return null;
+    if (s is! AuthLoggedIn) return null;
+    if (p == null) {
+      // PIN o'chib ketgan (saqlagich tozalangan): qulfda qotib qolmaymiz.
+      state = AuthLoggedIn(s.user, demo: s.demo);
+      return null;
+    }
     if (_hash(pin, p.salt) == p.hash) {
       await _tokens.setPinFails(0);
       state = AuthLoggedIn(s.user);
@@ -194,7 +219,7 @@ class AuthController extends Notifier<AuthState> {
     }
     final fails = await _tokens.pinFails() + 1;
     if (fails >= kMaxPinFails) {
-      await logout();
+      await logout(keepOutbox: true);
       return 0;
     }
     await _tokens.setPinFails(fails);

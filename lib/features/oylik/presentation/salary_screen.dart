@@ -24,6 +24,32 @@ class SalaryScreen extends ConsumerStatefulWidget {
 
 class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   int? _periodId;
+  bool _closing = false;
+
+  /// Davrni yopish/qayta ochish: avval tasdiq, xato bo'lsa ko'rsatiladi.
+  Future<void> _toggleClosed(SalaryPeriod period) async {
+    final l = context.l10n;
+    final ok = await confirmDialog(
+      context,
+      period.closed ? l.reopenPeriodAsk : l.closePeriodAsk,
+      confirmLabel: period.closed ? l.reopenPeriod : l.closePeriod,
+    );
+    if (!ok || !mounted) return;
+    // Yopilgandan keyin ham shu davr ko'rinib tursin (birinchi ochiqqa sakramasin).
+    setState(() {
+      _closing = true;
+      _periodId = period.id;
+    });
+    try {
+      await ref
+          .read(salaryRepositoryProvider)
+          .setClosed(period.id, !period.closed);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    } finally {
+      if (mounted) setState(() => _closing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,14 +104,17 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
-                      onPressed: () => ref
-                          .read(salaryRepositoryProvider)
-                          .setClosed(period.id, !period.closed),
-                      icon: Icon(
-                        period.closed
-                            ? CupertinoIcons.lock_open
-                            : CupertinoIcons.lock,
-                      ),
+                      onPressed: _closing ? null : () => _toggleClosed(period),
+                      icon: _closing
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              period.closed
+                                  ? CupertinoIcons.lock_open
+                                  : CupertinoIcons.lock,
+                            ),
                       label: Text(
                         period.closed ? l.reopenPeriod : l.closePeriod,
                       ),
@@ -294,12 +323,19 @@ class _RowSheet extends ConsumerWidget {
               style: TextStyle(fontSize: 17, color: context.appPalette.muted),
             ),
           ),
-          Text(
-            somText(context, value),
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: color,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                somText(context, value),
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
             ),
           ),
         ],
@@ -416,17 +452,25 @@ class _RowSheet extends ConsumerWidget {
               onPressed: row.balance <= Decimal.zero
                   ? null
                   : () async {
-                      final v = await askNumber(
+                      final initial = row.balance.toString();
+                      final raw = await askText(
                         context,
                         title: l.payAmount,
-                        initial: row.balance.toBigInt().toInt(),
+                        initial: initial,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                       );
-                      if (v != null && v > 0 && context.mounted) {
-                        await _run(
-                          context,
-                          () => repo.pay(periodId, rowId, Decimal.fromInt(v)),
-                        );
+                      if (raw == null || !context.mounted) return;
+                      // O'zgartirilmagan bo'lsa — aniq qoldiq (kasri bilan).
+                      final v = raw.trim() == initial
+                          ? row.balance
+                          : parseMoney(raw);
+                      if (v == null || v <= Decimal.zero) {
+                        context.toast(l.invalidAmount);
+                        return;
                       }
+                      await _run(context, () => repo.pay(periodId, rowId, v));
                     },
             ),
           ],

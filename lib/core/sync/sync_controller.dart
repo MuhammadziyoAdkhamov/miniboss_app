@@ -45,13 +45,21 @@ class SyncController extends Notifier<SyncState> {
   /// turib internet qaytsa telefon ulanish o'zgarishini bildirmaydi.
   Timer? _retry;
 
+  /// Qaysi foydalanuvchi uchun ishga tushgan: qulflash/ochish, profil
+  /// yangilanishi kabi holat o'zgarishlarida qayta ishga tushirmaymiz.
+  int? _startedFor;
+
   @override
   SyncState build() {
     ref.listen(authProvider, (prev, next) {
-      if (next is AuthLoggedIn && !next.demo) {
-        start();
+      final id = next is AuthLoggedIn && !next.demo ? next.user.id : null;
+      if (id == _startedFor) return;
+      if (id == null) {
+        stop();
       } else {
         stop();
+        _startedFor = id;
+        start();
       }
     });
     ref.listen(connectivityProvider, (_, next) {
@@ -137,6 +145,7 @@ class SyncController extends Notifier<SyncState> {
   }
 
   void stop() {
+    _startedFor = null;
     _retry?.cancel();
     _retry = null;
     _ws?.stop();

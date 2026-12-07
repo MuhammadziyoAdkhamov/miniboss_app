@@ -12,6 +12,9 @@ enum Role {
   /// Ishbay narx va summa ko'rinadi.
   bool get seesMoney => this == bos || this == admin;
 
+  /// Yangi zakaz yaratadi, holatini o'zgartiradi va o'chiradi.
+  bool get managesOrders => this == bos || this == admin;
+
   /// Ilovada sahifasi bor rolmi (serverda bo'lib, ilovada yo'q rol bilan kirilmaydi).
   static bool isSupported(String s) => Role.values.any((r) => r.name == s);
 
@@ -60,7 +63,7 @@ class AuthUser {
     id: j['id'] as int,
     fio: j['fio'] as String,
     role: Role.parse(j['rol'] as String),
-    phone: j['telefon'] as String,
+    phone: j['telefon']?.toString() ?? '',
     departmentId: j['bolim_id'] as int?,
     photoUrl: j['rasm_url'] as String?,
     photoSmallUrl: j['rasm_kichik_url'] as String?,

@@ -28,7 +28,11 @@ class Order {
     required this.status,
     this.note,
     this.lines = const [],
+    this.branchId,
   });
+
+  /// Zakaz qaysi filialga (serverda `filial_id`).
+  final int? branchId;
   final int id;
   final int modelId;
   final String? customerName;

@@ -23,25 +23,29 @@ class MyWorkScreen extends ConsumerWidget {
     final state = ref.watch(authProvider);
     if (state is! AuthLoggedIn) return const SizedBox.shrink();
     final work = ref.watch(myWorkProvider(state.user.id));
-    final catalog = ref.watch(catalogProvider).value;
+    final catalogValue = ref.watch(catalogProvider);
 
     return AppShell(
       title: l.myWork,
       activePath: Routes.myWork,
+      // Katalog (model nomlari, rang) kelmaguncha "ma'lumot yo'q" emas —
+      // yuklanish yoki xato (qayta urinish bilan) ko'rinadi.
       child: AsyncValueView(
-        value: work,
-        onRetry: () => ref.invalidate(myWorkProvider(state.user.id)),
-        builder: (list) {
-          final byDay = <DateTime, List<WorkEntry>>{};
-          for (final e in list) {
-            byDay.putIfAbsent(e.date, () => []).add(e);
-          }
-          final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
-          return PageList(
-            onRefresh: () => ref.invalidate(myWorkProvider(state.user.id)),
-            children: [
-              if (days.isEmpty || catalog == null) const EmptyState(),
-              if (catalog != null)
+        value: catalogValue,
+        onRetry: () => ref.invalidate(catalogProvider),
+        builder: (catalog) => AsyncValueView(
+          value: work,
+          onRetry: () => ref.invalidate(myWorkProvider(state.user.id)),
+          builder: (list) {
+            final byDay = <DateTime, List<WorkEntry>>{};
+            for (final e in list) {
+              byDay.putIfAbsent(e.date, () => []).add(e);
+            }
+            final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
+            return PageList(
+              onRefresh: () => ref.invalidate(myWorkProvider(state.user.id)),
+              children: [
+                if (days.isEmpty) const EmptyState(),
                 for (final d in days) ...[
                   Row(
                     children: [
@@ -90,9 +94,10 @@ class MyWorkScreen extends ConsumerWidget {
                   ))
                     ModelWorkCard(work: w, catalog: catalog),
                 ],
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

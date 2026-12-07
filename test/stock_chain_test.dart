@@ -67,19 +67,20 @@ void main() {
     );
     expect(balanceOf(c, ChainStep.cutting), 2400);
     expect(balanceOf(c, ChainStep.sewing), 22 + 290);
-    expect(balanceOf(c, ChainStep.cleaning), 0);
+    expect(balanceOf(c, ChainStep.cleaning), 70);
     expect(balanceOf(c, ChainStep.ironing), 0);
     expect(c.steps.firstWhere((s) => s.step == ChainStep.sewing).today, 10);
     expect(c.packed, 120);
     expect(c.packedToday, 0);
-    // Chistka 70 berdi, upakovka 120 yozdi — 50 ta ortiqcha.
-    expect(c.packedOver, 50);
-    expect([for (final s in c.steps) s.over], [0, 0, 0, 0]);
+    // Dazmol hech narsa yozmagan, upakovka 120 yozgan — qat'iy zanjirda
+    // ortiqcha (xato) sanaladi.
+    expect(c.packedOver, 120);
 
-    expect(c.available(tikuv, 80), isNull);
+    // Bichuv shu modelni yozmagan: tikuvga 0 ta kelgan.
+    expect(c.available(tikuv, 80), (from: bichuv, left: -360));
     expect(c.available(chistka, 80), (from: tikuv, left: 290));
     expect(c.available(dazmol, 80), (from: chistka, left: 70));
-    expect(c.available(upakovka, 80), (from: chistka, left: -50));
+    expect(c.available(upakovka, 80), (from: dazmol, left: -120));
     expect(c.available(averlok, 80), isNull);
     expect(c.available(bichuv, 77), isNull);
   });
@@ -146,6 +147,95 @@ void main() {
     expect(balanceOf(c, ChainStep.cutting), 100);
     expect(balanceOf(c, ChainStep.sewing), 80);
     expect(c.available(tikuv, 1), (from: bichuv, left: 100));
-    expect(c.available(tikuv2, 1), isNull);
+    // Ikkinchi filialda bichuv hali yozmagan: 0 ta kelgan.
+    expect(c.available(tikuv2, 1), (from: bichuv2, left: -80));
+  });
+
+  test('qoldiq qism va rang boyicha hisoblanadi', () {
+    WorkEntry w(Department d, int qty, int type, {int? color}) => WorkEntry(
+      id: ++_id,
+      date: yesterday,
+      workerId: 1,
+      departmentId: d.id,
+      modelId: 1,
+      typeId: type,
+      colorId: color,
+      quantity: qty,
+    );
+    final c = StockChain.from(servers, [
+      w(bichuv, 100, 1, color: 7), // kofta, oq
+      w(bichuv, 60, 1, color: 8), // kofta, pushti
+      w(bichuv, 50, 2), // ishton, rangsiz
+      w(tikuv, 40, 1, color: 7),
+    ], today);
+
+    var a = c.availableFor(tikuv, 1, typeId: 1, colorId: 7)!;
+    expect(
+      (a.came, a.done, a.left, a.byPart, a.byColor),
+      (100, 40, 60, true, true),
+    );
+
+    a = c.availableFor(tikuv, 1, typeId: 1, colorId: 8)!;
+    expect((a.left, a.byColor), (60, true));
+
+    // Bichuv ishtonni rangsiz yozgan: rang tanlansa ham qism bo'yicha.
+    a = c.availableFor(tikuv, 1, typeId: 2, colorId: 7)!;
+    expect((a.left, a.byPart, a.byColor), (50, true, false));
+
+    // Qism berilmasa — butun model: 100 + 60 + 50 − 40.
+    a = c.availableFor(tikuv, 1)!;
+    expect((a.left, a.byPart), (170, false));
+
+    // Bichuv — birinchi bosqich, tekshirilmaydi.
+    expect(c.availableFor(bichuv, 1, typeId: 1), isNull);
+  });
+
+  test(
+    'oraliq bosqich yozmagan boʼlsa 0 ta keladi, kichik ombor ixtiyoriy',
+    () {
+      const kichik = Department(130, 'Кичик омбор', branchId: 1);
+      // Kichik omborda yozuv yo'q: tikuvdan to'g'ri chistkaga o'tadi.
+      var c = StockChain.from(
+        [...servers, kichik],
+        [e(tikuv, 1, 300, yesterday)],
+        today,
+      );
+      expect(c.available(chistka, 1), (from: tikuv, left: 300));
+      // Chistka yozmagan: dazmolga 0 ta kelgan (o'tkazish avtomatik).
+      expect(c.available(dazmol, 1), (from: chistka, left: 0));
+      // Kichik omborda yozuv bo'lsa, chistka undan oladi.
+      c = StockChain.from(
+        [...servers, kichik],
+        [e(tikuv, 1, 300, yesterday), e(kichik, 1, 120, today)],
+        today,
+      );
+      expect(c.available(chistka, 1), (from: kichik, left: 120));
+      expect(c.available(kichik, 1), (from: tikuv, left: 180));
+    },
+  );
+
+  test('boʼlimi yoʼq bosqichlar missing roʼyxatida', () {
+    final c = StockChain.from([bichuv, tikuv], [], today);
+    expect(c.missing, [
+      ChainStep.cleaning,
+      ChainStep.ironing,
+      ChainStep.packaging,
+    ]);
+    expect(StockChain.from(servers, [], today).missing, isEmpty);
+  });
+
+  test('keyingi bosqich qabul qilgan qism eng eskidan boshlab otadi', () {
+    final old = e(tikuv, 1, 100, yesterday);
+    final fresh = e(tikuv, 1, 50, today);
+    final c = StockChain.from(servers, [
+      old,
+      fresh,
+      e(chistka, 1, 120, today),
+    ], today);
+    expect(c.passedOf(old.id), 100);
+    expect(c.passedOf(fresh.id), 20);
+    // Oxirgi bosqich yozuvlari hech qayerga otmaydi.
+    final pack = e(upakovka, 1, 10, today);
+    expect(StockChain.from(servers, [pack], today).passedOf(pack.id), 0);
   });
 }

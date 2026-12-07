@@ -37,9 +37,9 @@ class _ExcelButtonState extends ConsumerState<ExcelButton> {
               options: Options(responseType: ResponseType.bytes),
             ),
       );
-      await saveAndOpenFile(widget.fileName, r.data ?? const []);
+      final opened = await saveAndOpenFile(widget.fileName, r.data ?? const []);
       if (!mounted) return;
-      context.toast(l.excelDone);
+      context.toast(opened ? l.excelDone : l.fileOpenFailed);
     } catch (e) {
       if (mounted) context.toastError(e);
     } finally {

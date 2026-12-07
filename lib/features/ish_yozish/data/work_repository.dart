@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
 import 'package:uuid/uuid.dart';
 
+import '../../../core/data/catalog_repository.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
@@ -23,6 +25,9 @@ import '../domain/work_models.dart';
 
 abstract class WorkRepository {
   Future<List<Department>> departments();
+
+  /// Yangi bo'lim: serverda foydalanuvchining o'z filialiga qo'shiladi.
+  Future<void> createDepartment(String name, {bool isFinal = false});
   Future<List<Worker>> workers(int departmentId);
   Future<List<Worker>> allWorkers();
   Future<DepartmentDay> departmentDay(int departmentId);
@@ -145,6 +150,14 @@ class DemoWorkRepository implements WorkRepository {
   Future<List<Department>> departments() async => _d.store.departments;
 
   @override
+  Future<void> createDepartment(String name, {bool isFinal = false}) async {
+    _d.store.departments.add(
+      Department(_d.store.nextId(), name.trim(), isFinal: isFinal),
+    );
+    _d.notify();
+  }
+
+  @override
   Future<List<Worker>> workers(int departmentId) async => _d.store.workers
       .where((w) => w.departmentId == departmentId && w.active && _visible(w))
       .toList();
@@ -155,7 +168,12 @@ class DemoWorkRepository implements WorkRepository {
 
   @override
   Future<DepartmentDay> departmentDay(int departmentId) async {
-    final dep = _d.store.departments.firstWhere((e) => e.id == departmentId);
+    final dep = _d.store.departments
+        .where((e) => e.id == departmentId)
+        .firstOrNull;
+    if (dep == null) {
+      throw const ApiException(status: 404, detail: 'Бўлим топилмади');
+    }
     final today = _d.store.entries.where(
       (e) =>
           e.departmentId == departmentId &&
@@ -287,6 +305,7 @@ class DemoWorkRepository implements WorkRepository {
       note: d.note,
       orderId: d.orderId,
       writerId: _user?.id,
+      cut: d.cut,
     );
     _syncStock(null, entry);
     _d.store.entries.add(entry);
@@ -314,6 +333,7 @@ class DemoWorkRepository implements WorkRepository {
       orderId: e.orderId,
       writerId: e.writerId,
       marker: marker,
+      cut: e.cut,
     );
     _d.notify();
   }
@@ -440,27 +460,33 @@ class ApiWorkRepository implements WorkRepository {
     }
   }
 
-  Future<List<WorkEntry>> _pending(
-    AppDatabase db, [
+  List<WorkEntry> _pending(
+    List<OutboxData> outbox, [
     Set<String> serverUuids = const {},
-  ]) async => pendingWorkEntries(
-    await db.select(db.outbox).get(),
+  ]) => pendingWorkEntries(
+    outbox,
     today: tashkentToday(),
     serverUuids: serverUuids,
     writerId: _user?.id,
   );
 
-  /// Server qatorlari + [test]dan o'tgan navbatdagi (yuborilmagan) yozuvlar.
+  /// Server qatorlari (navbatdagi tahrir/o'chirish qo'llangan holda) +
+  /// [test]dan o'tgan navbatdagi (yuborilmagan) yozuvlar.
   Future<List<WorkEntry>> _merged(
     AppDatabase db,
     List<Map<String, dynamic>> rows,
     bool Function(WorkEntry e) test,
-  ) async => mergePendingEntries(
-    [for (final j in rows) _entry(j)],
-    (await _pending(db, {
-      for (final j in rows) ?j['uuid']?.toString(),
-    })).where(test),
-  );
+  ) async {
+    final outbox = await db.select(db.outbox).get();
+    return mergePendingEntries(
+      applyWorkEdits([
+        for (final j in rows) _entry(j),
+      ], pendingWorkEdits(outbox)),
+      _pending(outbox, {
+        for (final j in rows) ?j['uuid']?.toString(),
+      }).where(test),
+    );
+  }
 
   List<Worker> _remember(List<Worker> workers) {
     for (final w in workers) {
@@ -486,7 +512,30 @@ class ApiWorkRepository implements WorkRepository {
     orderId: asInt(j['buyurtma_id']),
     writerId: asInt(j['yozgan_id']),
     marker: j['marker_rasm']?.toString(),
+    cut: _cut(j),
+    price: j['narx'] == null ? null : dec(j['narx']),
+    amount: j['summa'] == null ? null : dec(j['summa']),
   );
+
+  /// Bichuv tafsiloti (POST'da yuborilgan maydonlar); bo'lmasa null.
+  static CutDetails? _cut(Map<String, dynamic> j) {
+    Decimal? d(Object? v) => switch (Decimal.tryParse(v?.toString() ?? '')) {
+      final x? when x > Decimal.zero => x,
+      _ => null,
+    };
+    int? n(Object? v) => switch (asInt(v)) {
+      final x? when x > 0 => x,
+      _ => null,
+    };
+    final c = CutDetails(
+      layers: n(j['qavat_soni']),
+      perLayer: n(j['qavatdagi_dona']),
+      kg: d(j['mato_kg']),
+      meters: d(j['mato_metr']),
+      width: d(j['mato_eni']),
+    );
+    return c.isEmpty ? null : c;
+  }
 
   static Worker _worker(Map<String, dynamic> j, {int? departmentId}) => Worker(
     id: asInt(j['id'] ?? j['ishchi_id']) ?? 0,
@@ -541,16 +590,36 @@ class ApiWorkRepository implements WorkRepository {
       for (final j in rows)
         Department(
           asInt(j['id']) ?? 0,
-          [
-            j['nomi']?.toString() ?? '',
-            if (branchNames[asInt(j['filial_id'])] case final f?
-                when f.trim().isNotEmpty)
-              f.trim(),
-          ].join(' · '),
+          j['nomi']?.toString() ?? '',
           isFinal: j['yakuniy_bosqich'] == true,
           branchId: asInt(j['filial_id']),
+          branchName: branchIds.length > 1
+              ? (branchNames[asInt(j['filial_id'])] ??
+                    '${asInt(j['filial_id'])}-filial')
+              : null,
         ),
     ];
+  }
+
+  @override
+  Future<void> createDepartment(String name, {bool isFinal = false}) async {
+    final list = await departments();
+    final order = asRows((await _dio.get('/bolimlar')).data)
+        .map((j) => asInt(j['tartib']) ?? 0)
+        .fold(list.length, (a, b) => b > a ? b : a);
+    await apiCall(
+      () => _dio.post(
+        '/bolimlar',
+        data: {
+          'nomi': name.trim(),
+          'tartib': order + 1,
+          if (isFinal) 'yakuniy_bosqich': true,
+          'filial_id': ?_user?.branch,
+        },
+      ),
+    );
+    _ref.invalidate(departmentsProvider);
+    _refresh();
   }
 
   @override
@@ -601,7 +670,25 @@ class ApiWorkRepository implements WorkRepository {
         workers: workers,
       );
     });
-    return departmentDayWithPending(day, await _pending(db), names: _names);
+    final outbox = await db.select(db.outbox).get();
+    final edits = pendingWorkEdits(outbox);
+    var adjusted = day;
+    if (edits.isNotEmpty) {
+      // Navbatdagi tahrir/o'chirish: eski sonini bo'lim yozuvlaridan bilamiz.
+      try {
+        final rows = await _read(
+          'dept:$departmentId:$today',
+          () => _rows({'sana': today, 'bolim_id': departmentId}),
+          orElse: const <Map<String, dynamic>>[],
+        );
+        adjusted = departmentDayWithEdits(day, [
+          for (final j in rows) _entry(j),
+        ], edits);
+      } on ApiException {
+        // Tuzatishsiz ham bo'lim hisobi ko'rinadi.
+      }
+    }
+    return departmentDayWithPending(adjusted, _pending(outbox), names: _names);
   }
 
   @override
@@ -670,7 +757,12 @@ class ApiWorkRepository implements WorkRepository {
   @override
   Future<TodayEntries> writtenOn(DateTime day) async {
     final rows = await _rows({'sana': apiDate(day)});
-    return TodayEntries(entries: [for (final j in rows) _entry(j)]);
+    final db = _db;
+    return TodayEntries(
+      entries: applyWorkEdits([
+        for (final j in rows) _entry(j),
+      ], pendingWorkEdits(await db.select(db.outbox).get())),
+    );
   }
 
   /// Boshqaruvchi — o'zi yozganlari; admin va boshliq — bugungi hamma yozuv.
@@ -713,13 +805,23 @@ class ApiWorkRepository implements WorkRepository {
     DateTime to,
   ) async {
     final db = _db;
+    // Tikuvchi va sotuvchiga GET /ish-yozuvlari yopiq (403): o'zinikini
+    // /men/ish-yozuvlari beradi.
+    final self =
+        _user != null &&
+        _user.id == workerId &&
+        (_user.role == Role.tikuvchi || _user.role == Role.sotuvchi);
+    final range = {'dan': apiDate(from), 'gacha': apiDate(to)};
     final rows = await _read(
       'entries:$workerId:${apiDate(from)}:${apiDate(to)}',
-      () => _rows({
-        'ishchi_id': workerId,
-        'dan': apiDate(from),
-        'gacha': apiDate(to),
-      }),
+      () async => self
+          ? asRows(
+              (await _dio.get(
+                '/men/ish-yozuvlari',
+                queryParameters: range,
+              )).data,
+            )
+          : await _rows({'ishchi_id': workerId, ...range}),
       orElse: const <Map<String, dynamic>>[],
     );
     return _merged(
@@ -839,7 +941,7 @@ class ApiWorkRepository implements WorkRepository {
     final newColor = clearColor ? null : colorId ?? old.colorId;
     final newType = typeId ?? old.typeId;
     if (newColor != old.colorId || newType != old.typeId) {
-      await _dio.post(
+      final created = await _dio.post(
         '/ish-yozuvlari',
         data: _body(
           WorkDraft(
@@ -852,10 +954,25 @@ class ApiWorkRepository implements WorkRepository {
             quantity: quantity ?? old.quantity,
             note: note ?? old.note,
             orderId: old.orderId,
+            cut: old.cut,
           ),
         ),
       );
-      await _dio.delete('/ish-yozuvlari/$id');
+      try {
+        await _dio.delete('/ish-yozuvlari/$id');
+      } on Object {
+        // Eskisi o'chmadi: yangisini qaytarib o'chiramiz — ikki nusxa qolmasin.
+        final newId = created.data is Map ? asInt(created.data['id']) : null;
+        if (newId != null) {
+          try {
+            await _dio.delete('/ish-yozuvlari/$newId');
+          } on Object {
+            // Qaytarib bo'lmadi: ro'yxat yangilanadi, foydalanuvchi ko'radi.
+          }
+        }
+        _refresh();
+        rethrow;
+      }
     } else {
       await _dio.put(
         '/ish-yozuvlari/$id',
@@ -867,9 +984,12 @@ class ApiWorkRepository implements WorkRepository {
 
   @override
   Future<void> deleteEntry(int id) async {
-    final r = await _ref
-        .read(offlineWriterProvider)
-        .send('DELETE', '/ish-yozuvlari/$id', null);
+    final path = '/ish-yozuvlari/$id';
+    // Shu yozuvni o'chirish allaqachon navbatda — ikkinchisi qo'yilmaydi.
+    if ((await _db.pendingOpsFor('DELETE', path)).isNotEmpty) {
+      throw const QueuedWrite();
+    }
+    final r = await _ref.read(offlineWriterProvider).send('DELETE', path, null);
     _refresh();
     if (r is Queued) throw const QueuedWrite();
   }
@@ -902,13 +1022,28 @@ final allDepartmentDaysProvider = FutureProvider<List<DepartmentDay>>(
   (ref) => ref.watch(workRepositoryProvider).allDepartmentDays(),
 );
 
+/// Hamma kunlarning yozuvlari (zanjir va tahlil shu bitta ro'yxatdan).
+final allEntriesProvider = FutureProvider<List<WorkEntry>>(
+  (ref) => ref.watch(workRepositoryProvider).allEntries(),
+);
+
 /// Bo'limlar zanjiri: har bosqichda turgan mol va qadoqlangani.
 final stockChainProvider = FutureProvider<StockChain>((ref) async {
   final (departments, entries) = await (
     ref.watch(departmentsProvider.future),
-    ref.watch(workRepositoryProvider).allEntries(),
+    ref.watch(allEntriesProvider.future),
   ).wait;
-  return StockChain.from(departments, entries, tashkentToday());
+  // Eski yozuvlarda qism nomi izohda: qism bo'yicha qoldiq to'g'ri chiqsin.
+  final types = {
+    for (final t in ref.watch(catalogProvider).value?.types ?? const [])
+      t.name.trim().toLowerCase(): t.id,
+  };
+  return StockChain.from(
+    departments,
+    entries,
+    tashkentToday(),
+    typeOf: (e) => types[e.note?.trim().toLowerCase()] ?? e.typeId,
+  );
 });
 final writtenTodayProvider = FutureProvider<TodayEntries>(
   (ref) => ref.watch(workRepositoryProvider).writtenToday(),
@@ -936,6 +1071,7 @@ void refreshWorkLists(Ref ref) {
   ref.invalidate(departmentDayProvider);
   ref.invalidate(departmentEntriesProvider);
   ref.invalidate(allDepartmentDaysProvider);
+  ref.invalidate(allEntriesProvider);
   ref.invalidate(stockChainProvider);
   ref.invalidate(writtenTodayProvider);
   ref.invalidate(workerEntriesProvider);
@@ -948,14 +1084,106 @@ void refreshWorkLists(Ref ref) {
   ref.invalidate(orderProvider);
 }
 
-/// Navbatda turgan (serverga hali yetmagan) ish yozuvi amali.
+/// Navbatda turgan (serverga hali yetmagan) ish yozuvi amali: yangi yozuv
+/// (POST) yoki mavjudini tahrirlash/o'chirish (PUT/DELETE /ish-yozuvlari/{id}).
 bool isPendingWorkOp(OutboxData op) =>
     op.status == 'kutmoqda' &&
-    op.method == 'POST' &&
-    op.path == '/ish-yozuvlari';
+    (_isPendingAdd(op) || _editedEntryId(op) != null);
+
+bool _isPendingAdd(OutboxData op) =>
+    op.method == 'POST' && op.path == '/ish-yozuvlari';
+
+final _entryPath = RegExp(r'^/ish-yozuvlari/(\d+)$');
+
+/// PUT/DELETE /ish-yozuvlari/{id} bo'lsa — yozuv id'si.
+int? _editedEntryId(OutboxData op) =>
+    op.method == 'PUT' || op.method == 'DELETE'
+    ? int.tryParse(_entryPath.firstMatch(op.path)?.group(1) ?? '')
+    : null;
+
+/// Navbatdagi tahrir: yangi son/izoh (null — o'zgarmagan) yoki o'chirilgan.
+typedef WorkEdit = ({int? quantity, String? note, bool deleted});
+
+/// Kutayotgan PUT/DELETE amallari, yozuv id'si bo'yicha (navbat tartibida
+/// qo'llangan: keyingi PUT oldingisini bosadi, DELETE — oxirgi so'z).
+Map<int, WorkEdit> pendingWorkEdits(Iterable<OutboxData> outbox) {
+  final edits = <int, WorkEdit>{};
+  final ops = outbox.where((op) => op.status == 'kutmoqda').toList()
+    ..sort((a, b) => a.seq.compareTo(b.seq));
+  for (final op in ops) {
+    final id = _editedEntryId(op);
+    if (id == null) continue;
+    final prev = edits[id];
+    if (op.method == 'DELETE') {
+      edits[id] = (quantity: prev?.quantity, note: prev?.note, deleted: true);
+      continue;
+    }
+    final body = op.body == null ? null : jsonDecode(op.body!);
+    if (body is! Map) continue;
+    edits[id] = (
+      quantity: asInt(body['soni']) ?? prev?.quantity,
+      note: body.containsKey('izoh') && body['izoh'] != null
+          ? body['izoh'].toString()
+          : prev?.note,
+      deleted: prev?.deleted ?? false,
+    );
+  }
+  return edits;
+}
+
+/// Server yozuvlariga navbatdagi tahrirlar: o'chirilgani olinmaydi, son va
+/// izoh yangisi bilan.
+List<WorkEntry> applyWorkEdits(
+  Iterable<WorkEntry> entries,
+  Map<int, WorkEdit> edits,
+) => [
+  for (final e in entries)
+    if (edits[e.id] == null)
+      e
+    else if (!edits[e.id]!.deleted)
+      e.copyWith(quantity: edits[e.id]!.quantity, note: edits[e.id]!.note),
+];
+
+/// Bo'limning bugungi hisobiga navbatdagi tahrir/o'chirish: [entries] —
+/// shu bo'limning server yozuvlari (eski sonini bilish uchun).
+DepartmentDay departmentDayWithEdits(
+  DepartmentDay day,
+  Iterable<WorkEntry> entries,
+  Map<int, WorkEdit> edits,
+) {
+  final delta = <int, int>{};
+  for (final e in entries) {
+    final x = edits[e.id];
+    if (x == null || e.departmentId != day.department.id) continue;
+    final now = x.deleted ? 0 : (x.quantity ?? e.quantity);
+    if (now == e.quantity) continue;
+    delta.update(
+      e.workerId,
+      (d) => d + now - e.quantity,
+      ifAbsent: () => now - e.quantity,
+    );
+  }
+  if (delta.isEmpty) return day;
+  return DepartmentDay(
+    department: day.department,
+    total: delta.values.fold(day.total, (a, d) => a + d),
+    workers: [
+      for (final w in day.workers)
+        if (delta[w.worker.id] == null)
+          w
+        else if (w.quantity + delta[w.worker.id]! > 0)
+          WorkerDay(
+            worker: w.worker,
+            quantity: w.quantity + delta[w.worker.id]!,
+            last: w.last,
+          ),
+    ]..sort((a, b) => b.quantity.compareTo(a.quantity)),
+    stale: day.stale,
+  );
+}
 
 /// Navbatdagi ish yozuvlari ([WorkEntry.pending], id — manfiy `-seq`, sana —
-/// bugun: server sanani yuborilgan kuni qo'yadi). Rad etilganlar va uuid'i
+/// yozilgan kun (`sana`), u bo'lmasa bugun). Rad etilganlar va uuid'i
 /// server qatorlarida bor (allaqachon yetib borgan) yozuvlar olinmaydi.
 List<WorkEntry> pendingWorkEntries(
   Iterable<OutboxData> outbox, {
@@ -964,12 +1192,12 @@ List<WorkEntry> pendingWorkEntries(
   int? writerId,
 }) => [
   for (final op in outbox)
-    if (isPendingWorkOp(op) && op.body != null)
+    if (op.status == 'kutmoqda' && _isPendingAdd(op) && op.body != null)
       if (jsonDecode(op.body!) case final Map<String, dynamic> j
           when !serverUuids.contains(j['uuid']))
         WorkEntry(
           id: -op.seq,
-          date: today,
+          date: DateTime.tryParse(j['sana']?.toString() ?? '') ?? today,
           workerId: asInt(j['ishchi_id']) ?? 0,
           departmentId: asInt(j['bolim_id']) ?? 0,
           modelId: asInt(j['model_id']) ?? 0,

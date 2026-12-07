@@ -3,14 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
-import '../../../core/network/dio_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/sync_controller.dart';
 import '../../../core/storage/settings.dart';
 import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/logout.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/user.dart';
@@ -44,53 +43,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String? _t(TextEditingController c) =>
       c.text.trim().isEmpty ? null : c.text.trim();
 
-  /// Server rejimida avval `PUT /auth/men`; muvaffaqiyatli bo'lsa, telefondagi profil yangilanadi.
+  bool _saving = false;
+
+  /// Server rejimida avval `PUT /auth/men`: javobdagi profil telefonga yoziladi.
+  /// Bo'sh maydon yuborilmaydi (serverda `null` maydonni tozalaydi).
   Future<void> _save() async {
+    if (_saving) return;
     final first = _t(_first);
     final last = _t(_last);
-    final fio = [first, last].whereType<String>().join(' ');
-    if (ref.read(apiModeProvider)) {
-      try {
-        await apiCall(
-          () => ref
-              .read(dioProvider)
-              .put(
-                '/auth/men',
-                data: {
-                  'ism': first,
-                  'familiya': last,
-                  if (fio.length >= 3) 'fio': fio,
-                },
-              ),
+    // Ko'rinadigan ism faqat ikkala qism to'ldirilganda yangilanadi.
+    final fio = first != null && last != null ? '$first $last' : null;
+    final AuthUser updated;
+    setState(() => _saving = true);
+    try {
+      if (ref.read(apiModeProvider)) {
+        updated = await ref.read(authRepositoryProvider).updateProfile({
+          'ism': ?first,
+          'familiya': ?last,
+          if (fio != null && fio.length >= 3 && fio.length <= 100) 'fio': fio,
+        });
+      } else {
+        final s = ref.read(authProvider);
+        final u = s is AuthLoggedIn ? s.user : _user;
+        updated = AuthUser(
+          id: u.id,
+          fio: fio ?? u.fio,
+          role: u.role,
+          phone: u.phone,
+          departmentId: u.departmentId,
+          photoUrl: u.photoUrl,
+          photoSmallUrl: u.photoSmallUrl,
+          monthlySalary: u.monthlySalary,
+          firstName: first ?? u.firstName,
+          lastName: last ?? u.lastName,
+          birthDate: u.birthDate,
+          address: u.address,
+          extraPhone: u.extraPhone,
+          branch: u.branch,
         );
-      } catch (e) {
-        if (mounted) context.toastError(e);
-        return;
       }
-      if (!mounted) return;
+    } catch (e) {
+      if (mounted) context.toastError(e);
+      return;
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    ref
-        .read(authProvider.notifier)
-        .updateUser(
-          AuthUser(
-            id: _user.id,
-            fio: fio.isEmpty ? _user.fio : fio,
-            role: _user.role,
-            phone: _user.phone,
-            departmentId: _user.departmentId,
-            photoUrl: _user.photoUrl,
-            photoSmallUrl: _user.photoSmallUrl,
-            monthlySalary: _user.monthlySalary,
-            firstName: first,
-            lastName: last,
-            birthDate: _user.birthDate,
-            address: _user.address,
-            extraPhone: _user.extraPhone,
-            branch: _user.branch,
-          ),
-        );
+    if (!mounted) return;
+    ref.read(authProvider.notifier).updateUser(updated);
     context.toast(context.l10n.saved);
   }
+
+  void _changePassword() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const PasswordSheet(),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +106,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final state = ref.watch(authProvider);
     final sync = ref.watch(syncProvider);
     final user = state is AuthLoggedIn ? state.user : _user;
-    final canManageOutbox = user.role == Role.bos || user.role == Role.admin;
+    // Router bilan bir xil: tikuvchidan boshqa hamma rol navbatni ko'radi.
+    final canManageOutbox = user.role != Role.tikuvchi;
+    final api = ref.watch(apiModeProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -157,6 +167,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     GoldButton(
                       label: l.save,
                       icon: CupertinoIcons.checkmark,
+                      busy: _saving,
                       onPressed: _save,
                     ),
                   ],
@@ -181,7 +192,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onChanged: ref.read(settingsProvider.notifier).setTheme,
                 ),
               ),
-              if (user.role == Role.bos && ref.watch(apiModeProvider))
+              if (user.role == Role.bos && api)
                 SectionCard(
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -194,7 +205,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     onTap: () => context.push(Routes.permissions),
                   ),
                 ),
-              if (user.role == Role.bos && ref.watch(apiModeProvider))
+              // Bos o'z parolini "Parollar" sahifasida o'zgartiradi; qolganlar shu yerda.
+              if (user.role == Role.bos && api)
                 SectionCard(
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -205,6 +217,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     title: Text(l.passwords),
                     trailing: const Icon(CupertinoIcons.chevron_forward),
                     onTap: () => context.push(Routes.passwords),
+                  ),
+                )
+              else if (api)
+                SectionCard(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      CupertinoIcons.lock,
+                      color: context.appPalette.accent,
+                    ),
+                    title: Text(l.changePassword),
+                    trailing: const Icon(CupertinoIcons.chevron_forward),
+                    onTap: _changePassword,
                   ),
                 ),
               if (canManageOutbox)
@@ -245,20 +270,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               OutlinedButton.icon(
-                onPressed: () async {
-                  // Yuborilmagan yozuvlar chiqishda o'chadi — oldindan so'raymiz.
-                  final unsent = sync.pendingCount + sync.rejectedCount;
-                  if (unsent > 0 &&
-                      !await confirmDialog(
-                        context,
-                        l.logoutUnsent(unsent),
-                        confirmLabel: l.logout,
-                      )) {
-                    return;
-                  }
-                  await ref.read(authProvider.notifier).logout();
-                  if (context.mounted) context.go(Routes.login);
-                },
+                onPressed: () => confirmLogout(context, ref),
                 icon: const Icon(CupertinoIcons.square_arrow_right),
                 label: Text(l.logout),
               ),
@@ -290,6 +302,7 @@ class _PasswordSheetState extends ConsumerState<PasswordSheet> {
   }
 
   Future<void> _save() async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await ref

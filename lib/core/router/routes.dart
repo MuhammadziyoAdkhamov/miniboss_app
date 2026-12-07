@@ -9,6 +9,11 @@ abstract final class Routes {
   static const todayEntries = '/bugun-yozganlarim';
   static const departmentPattern = '/bolim/:id';
   static String department(int id) => '/bolim/$id';
+  static const stagePattern = '/bosqich/:id';
+  static String stage(int departmentId) => '/bosqich/$departmentId';
+  static const workerHistoryPattern = '/ishchi/:id/tarix';
+  static String workerHistory(int id, String fio) =>
+      '/ishchi/$id/tarix?fio=${Uri.encodeQueryComponent(fio)}';
   static const myWork = '/men/ish';
   static const sale = '/sotuv';
   static const sales = '/sotuvlar';
@@ -22,6 +27,7 @@ abstract final class Routes {
   static String order(int id) => '/buyurtmalar/$id';
   static const staff = '/xodimlar';
   static const reports = '/hisobotlar';
+  static const analytics = '/tahlil';
   static const finance = '/moliya';
   static const photos = '/rasmlar';
   static const permissions = '/ruxsatlar';

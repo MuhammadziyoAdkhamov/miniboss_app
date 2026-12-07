@@ -7,6 +7,8 @@ import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/demo/demo_deps.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/salary_models.dart';
 
 class MySalary {
@@ -198,6 +200,32 @@ class DemoSalaryRepository implements SalaryRepository {
   }
 }
 
+/// Hali ochilmagan 15 kunlik davrlar (1–15 va 16–oy oxiri): oxirgi mavjud
+/// davrdan keyingi kundan bugungacha, hech biri bo'lmasa — bugungi davr.
+/// Ilova bir necha kun ochilmay qolsa ham davrlar tushib qolmaydi.
+List<({DateTime start, DateTime end})> missingPeriods(
+  List<SalaryPeriod> existing,
+  DateTime today,
+) {
+  DateTime endOf(DateTime d) => d.day <= 15
+      ? DateTime(d.year, d.month, 15)
+      : DateTime(d.year, d.month + 1, 0);
+  var start = existing.isEmpty
+      ? DateTime(today.year, today.month, today.day <= 15 ? 1 : 16)
+      : existing
+            .map((p) => p.end)
+            .reduce((a, b) => a.isAfter(b) ? a : b)
+            .add(const Duration(days: 1));
+  start = DateTime(start.year, start.month, start.day);
+  final out = <({DateTime start, DateTime end})>[];
+  while (!start.isAfter(today) && out.length < 24) {
+    final end = endOf(start);
+    out.add((start: start, end: end));
+    start = DateTime(end.year, end.month, end.day + 1);
+  }
+  return out;
+}
+
 /// Server: /oylik/davrlar, /oylik/hisoblar, /oylik/tolovlar, /men/oylik.
 class ApiSalaryRepository implements SalaryRepository {
   ApiSalaryRepository(this._ref);
@@ -218,11 +246,18 @@ class ApiSalaryRepository implements SalaryRepository {
     closed: j['holat'] == 'yopiq',
   );
 
-  static SalaryRow _row(Map<String, dynamic> j) => SalaryRow(
+  /// [fixedByDefault] — `hisob_turi` kelmasa (masalan /men/oylik —
+  /// MeningOyligim'da bu maydon yo'q) belgilangan oylik shu bilan aniqlanadi.
+  static SalaryRow _row(
+    Map<String, dynamic> j, {
+    bool fixedByDefault = false,
+  }) => SalaryRow(
     id: asInt(j['hisob_id'] ?? j['davr_id']) ?? 0,
     workerId: asInt(j['ishchi_id']) ?? 0,
     fio: j['fio']?.toString() ?? '',
-    fixed: j['hisob_turi'] == 'belgilangan',
+    fixed: j['hisob_turi'] == null
+        ? fixedByDefault
+        : j['hisob_turi'] == 'belgilangan',
     pieces: asInt(j['jami_soni']) ?? 0,
     earned: dec(j['hisoblangan']),
     bonus: dec(j['bonus']),
@@ -238,27 +273,17 @@ class ApiSalaryRepository implements SalaryRepository {
         _period(j),
     ]..sort((a, b) => b.start.compareTo(a.start));
     final list = await load();
-    final today = tashkentToday();
-    if (list.any((p) => !today.isBefore(p.start) && !today.isAfter(p.end))) {
-      return list;
-    }
-    final first = today.day <= 15;
+    final missing = missingPeriods(list, tashkentToday());
+    if (missing.isEmpty) return list;
     try {
-      await _dio.post(
-        '/oylik/davrlar',
-        data: {
-          'boshlanish': apiDate(
-            DateTime(today.year, today.month, first ? 1 : 16),
-          ),
-          'tugash': apiDate(
-            first
-                ? DateTime(today.year, today.month, 15)
-                : DateTime(today.year, today.month + 1, 0),
-          ),
-        },
-      );
+      for (final p in missing) {
+        await _dio.post(
+          '/oylik/davrlar',
+          data: {'boshlanish': apiDate(p.start), 'tugash': apiDate(p.end)},
+        );
+      }
     } on DioException {
-      return list;
+      // Boshqa rollarda server rad etadi: bor davrlar bilan ishlayveradi.
     }
     return load();
   });
@@ -276,12 +301,18 @@ class ApiSalaryRepository implements SalaryRepository {
   });
 
   @override
-  Future<List<MySalary>> mine(int workerId) => apiCall(
-    () async => [
+  Future<List<MySalary>> mine(int workerId) => apiCall(() async {
+    // Sotuvchi — belgilangan oylikda; tikuvchi — donabay.
+    final auth = _ref.read(authProvider);
+    final fixed = auth is AuthLoggedIn && auth.user.role == Role.sotuvchi;
+    return [
       for (final j in asRows((await _dio.get('/men/oylik')).data))
-        MySalary(period: _period(j), row: _row({...j, 'ishchi_id': workerId})),
-    ],
-  );
+        MySalary(
+          period: _period(j),
+          row: _row({...j, 'ishchi_id': workerId}, fixedByDefault: fixed),
+        ),
+    ];
+  });
 
   @override
   Future<void> setBonusPenalty(

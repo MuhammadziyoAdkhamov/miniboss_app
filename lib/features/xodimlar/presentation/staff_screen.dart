@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/branch_repository.dart';
@@ -29,18 +31,22 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final auth = ref.watch(authProvider);
-    // Boshqaruvchi faqat o'z ishchilarini ko'radi, tahrirlash bos/adminda.
+    // Boshqaruvchi faqat o'z filiali xodimlarini ko'radi va faqat ishchilarni
+    // qo'shadi/tahrirlaydi (boshqa boshqaruvchilarni emas).
     final manager = auth is AuthLoggedIn && auth.user.role == Role.boshqaruvchi;
     final source = manager ? branchStaffProvider : staffProvider;
     final staff = ref.watch(source);
     final depts = ref.watch(departmentsProvider).value ?? const <Department>[];
 
-    GroupRow row(StaffMember m, {required String subtitle}) => GroupRow(
-      title: context.tr(m.fio),
-      subtitle: subtitle,
-      onTap: manager ? null : () => showStaffForm(context, member: m),
-      onLongPress: manager ? null : () => showStaffForm(context, member: m),
-    );
+    GroupRow row(StaffMember m, {required String subtitle}) {
+      final editable = !manager || m.role == Role.tikuvchi;
+      return GroupRow(
+        title: context.tr(m.fio),
+        subtitle: subtitle,
+        onTap: editable ? () => showStaffForm(context, member: m) : null,
+        onLongPress: editable ? () => showStaffForm(context, member: m) : null,
+      );
+    }
 
     final branches = ref.watch(branchesProvider).value;
     String branchText(StaffMember m) => m.branch == null || m.branch == 0
@@ -50,13 +56,11 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     return AppShell(
       title: l.staff,
       activePath: Routes.staff,
-      fab: manager
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => showStaffForm(context),
-              icon: const Icon(CupertinoIcons.person_add),
-              label: Text(l.addStaff),
-            ),
+      fab: FloatingActionButton.extended(
+        onPressed: () => showStaffForm(context),
+        icon: const Icon(CupertinoIcons.person_add),
+        label: Text(l.addStaff),
+      ),
       child: AsyncValueView(
         value: staff,
         onRetry: () => ref.invalidate(source),
@@ -70,7 +74,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
               .toList();
           return PageList(
             onRefresh: () => ref.invalidate(source),
-            withFab: !manager,
+            withFab: true,
             spacing: 22,
             children: [
               if (all.isEmpty) const EmptyState(),
@@ -85,7 +89,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                 if (workers.where((m) => m.departmentId == d.id).toList()
                     case final list when list.isNotEmpty)
                   GroupSection(
-                    title: '${context.tr(d.displayName)} · ${list.length}',
+                    title: '${context.tr(d.fullName)} · ${list.length}',
                     children: [
                       for (final m in list)
                         row(
@@ -142,9 +146,18 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
   late Role _role = widget.member?.role ?? Role.tikuvchi;
   late int? _dept = widget.member?.departmentId;
   late final bool _active = widget.member?.active ?? true;
-  late int? _branch = widget.member?.branch;
+  late int? _branch = widget.member?.branch ?? _ownBranch;
 
   bool get _api => ref.read(apiModeProvider);
+
+  /// Filialga biriktirilgan bos bo'lmagan foydalanuvchi: xodim shu filialga
+  /// qo'shiladi, boshqa filialni tanlab bo'lmaydi.
+  int? get _ownBranch {
+    final a = ref.read(authProvider);
+    if (a is! AuthLoggedIn || a.user.role == Role.bos) return null;
+    final b = a.user.branch;
+    return b == null || b == 0 ? null : b;
+  }
 
   /// Serverda: bosdan boshqa hamma xodimga filial (yoki "hamma filial").
   /// Demo'da: ishchi va boshqaruvchiga 1- yoki 2-filial.
@@ -189,9 +202,13 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
   }
 
   Future<void> _save() async {
+    final salary = _normSalary(_salary.text);
+    if (salary.isNotEmpty && !_salaryOk(salary)) {
+      context.toast(context.l10n.invalidAmount);
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final salary = _salary.text.replaceAll(' ', '').trim();
       await ref
           .read(staffRepositoryProvider)
           .save(
@@ -276,12 +293,20 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     final branches = ref.watch(branchesProvider).value;
     final auth = ref.watch(authProvider);
     final isBoss = auth is AuthLoggedIn && auth.user.role == Role.bos;
+    // Server: admin va boshqaruvchi faqat tikuvchi qo'shadi; parol tiklash va
+    // majburan chiqarish — faqat bos.
+    final roles = isBoss
+        ? Role.values
+        : [Role.tikuvchi, if (_role != Role.tikuvchi) _role];
     final logsIn = _role != Role.tikuvchi;
+    final salaryText = _normSalary(_salary.text);
+    final salaryBad = salaryText.isNotEmpty && !_salaryOk(salaryText);
     final valid =
         _fio.text.trim().length >= 3 &&
         (!logsIn || _phone.text.trim().length >= 13) &&
         (!logsIn || !_isNew || _password.text.length >= 8) &&
-        (_role != Role.tikuvchi || _dept != null);
+        (_role != Role.tikuvchi || _dept != null) &&
+        !salaryBad;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -314,9 +339,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
             Text(l.role, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 10),
             ChoiceGroup<Role>(
-              choices: [
-                for (final r in Role.values) Choice(r, roleLabel(l, r)),
-              ],
+              choices: [for (final r in roles) Choice(r, roleLabel(l, r))],
               value: _role,
               onChanged: (v) => setState(() => _role = v),
             ),
@@ -330,13 +353,13 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
               ChoiceGroup<int>(
                 choices: [
                   for (final d in depts)
-                    Choice(d.id, context.tr(d.displayName)),
+                    Choice(d.id, context.tr(d.fullName)),
                 ],
                 value: _dept,
                 onChanged: (v) => setState(() => _dept = v),
               ),
             ],
-            if (_hasBranch) ...[
+            if (_hasBranch && _ownBranch == null) ...[
               const SizedBox(height: 16),
               Text(
                 l.branchLabel,
@@ -369,10 +392,17 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
             const SizedBox(height: 16),
             TextField(
               controller: _salary,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9 .,]')),
+              ],
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l.monthlySalary,
                 suffixText: l.som,
+                errorText: salaryBad ? l.invalidAmount : null,
               ),
             ),
             if (_isNew && logsIn) ...[
@@ -386,7 +416,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
             ],
             if (!_isNew) ...[
               const SizedBox(height: 8),
-              if (logsIn)
+              if (logsIn && isBoss)
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -427,6 +457,16 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     );
   }
 }
+
+/// "1 500 000,5" → "1500000.5": bo'shliqlar olinadi, vergul nuqtaga.
+String _normSalary(String raw) =>
+    raw.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.');
+
+/// Oylik: manfiy bo'lmagan son (server `belgilangan_oylik` minimum 0).
+bool _salaryOk(String s) => switch (Decimal.tryParse(s)) {
+  final d? => d >= Decimal.zero,
+  null => false,
+};
 
 /// Xodimga yangi parol (bos): so'raydi, kamida 8 belgi, serverga yuboradi.
 Future<void> resetStaffPassword(

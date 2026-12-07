@@ -1,14 +1,14 @@
 # mini BOSS web versiyasini serverga joylash (Tizimon uchun)
 
 Ilova telefon (APK) bilan bir xil. Ma'lumot o'sha API'dan keladi, alohida backend kerak emas.
-Maqsad: `https://189.74.101.44/app/` manzilida ochilishi.
+Maqsad: `https://189-74-101-44.sslip.io/app/` manzilida ochilishi.
 
 ## Fayl
 `release/miniboss-web-<versiya>.zip` (≈15 MB). Ichida `index.html`, `main.dart.js`, `sqlite3.wasm`, `drift_worker.js`, `assets/`, `canvaskit/` va boshqalar bor.
 Paket `--base-href /app/` bilan yig'ilgan, shuning uchun aynan `/app/` yo'lida turishi kerak.
 
 ## 1. Fayllarni qo'yish
-```bash
+```bashw
 sudo mkdir -p /var/www/miniboss/app
 sudo unzip -o miniboss-web-1.0.5.zip -d /var/www/miniboss/app
 sudo chown -R www-data:www-data /var/www/miniboss
@@ -33,12 +33,12 @@ Agar nginx emas, boshqa server (Caddy, FastAPI StaticFiles) bo'lsa ham shu ikki 
 
 ## 3. Tekshiruv
 ```bash
-curl -sI https://189.74.101.44/app/ | head -1                 # 200
-curl -sI https://189.74.101.44/app/sqlite3.wasm | grep -i content-type
+curl -sI https://189-74-101-44.sslip.io/app/ | head -1                 # 200
+curl -sI https://189-74-101-44.sslip.io/app/sqlite3.wasm | grep -i content-type
 #   application/wasm bo'lishi shart. Bo'lmasa /etc/nginx/mime.types ga
 #   "application/wasm wasm;" qatorini qo'shib, nginx'ni qayta yuklang.
 ```
-Brauzerda `https://189.74.101.44/app/` ochilganda kirish ekrani chiqishi kerak. Telefon raqami va parol APK'dagi bilan bir xil.
+Brauzerda `https://189-74-101-44.sslip.io/app/` ochilganda kirish ekrani chiqishi kerak. Telefon raqami va parol APK'dagi bilan bir xil.
 
 ## Muhim
 - **Bir manzil.** Sayt API bilan bir domenda bo'lgani uchun CORS kerak emas: ilova web'da so'rovlarni o'zi ochilgan serverga yuboradi. Sayt boshqa domenga qo'yilsa, API'da shu domen uchun CORS ochilishi kerak.

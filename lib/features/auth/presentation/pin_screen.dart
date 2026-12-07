@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/logout.dart';
 import '../../../core/widgets/ui.dart';
 import 'auth_controller.dart';
 
@@ -67,92 +68,107 @@ class _PinScreenState extends ConsumerState<PinScreen> {
     final l = context.l10n;
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  CupertinoIcons.lock,
-                  size: 44,
-                  color: context.appPalette.accent,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _title(context),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < _len; i++)
-                      Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < _pin.length
-                              ? context.appPalette.accent
-                              : Colors.transparent,
-                          border: Border.all(color: context.appPalette.accent),
+        // Yotiq ekran / past web oynada ham sig'adi: kerak bo'lsa aylantiriladi.
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: box.maxWidth,
+                minHeight: box.maxHeight > 24 ? box.maxHeight - 24 : 0,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        CupertinoIcons.lock,
+                        size: 44,
+                        color: context.appPalette.accent,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _title(context),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                  ],
-                ),
-                SizedBox(
-                  height: 36,
-                  child: Center(
-                    child: Text(
-                      _error ?? '',
-                      style: TextStyle(color: context.appPalette.danger),
-                    ),
-                  ),
-                ),
-                for (final row in const [
-                  ['1', '2', '3'],
-                  ['4', '5', '6'],
-                  ['7', '8', '9'],
-                ])
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final d in row) _Key(label: d, onTap: () => _tap(d)),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < _len; i++)
+                            Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                              width: 16,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i < _pin.length
+                                    ? context.appPalette.accent
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: context.appPalette.accent,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      SizedBox(
+                        height: 36,
+                        child: Center(
+                          child: Text(
+                            _error ?? '',
+                            style: TextStyle(color: context.appPalette.danger),
+                          ),
+                        ),
+                      ),
+                      for (final row in const [
+                        ['1', '2', '3'],
+                        ['4', '5', '6'],
+                        ['7', '8', '9'],
+                      ])
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final d in row)
+                              _Key(label: d, onTap: () => _tap(d)),
+                          ],
+                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 88),
+                          _Key(label: '0', onTap: () => _tap('0')),
+                          _Key(
+                            icon: CupertinoIcons.delete_left,
+                            onTap: () => setState(
+                              () => _pin = _pin.isEmpty
+                                  ? ''
+                                  : _pin.substring(0, _pin.length - 1),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (widget.mode == PinMode.unlock)
+                        TextButton(
+                          onPressed: () => confirmLogout(context, ref),
+                          child: Text(l.pinForgot),
+                        )
+                      else
+                        TextButton(
+                          onPressed: () =>
+                              ref.read(authProvider.notifier).skipPinSetup(),
+                          child: Text(l.pinSkip),
+                        ),
                     ],
                   ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SizedBox(width: 88),
-                    _Key(label: '0', onTap: () => _tap('0')),
-                    _Key(
-                      icon: CupertinoIcons.delete_left,
-                      onTap: () => setState(
-                        () => _pin = _pin.isEmpty
-                            ? ''
-                            : _pin.substring(0, _pin.length - 1),
-                      ),
-                    ),
-                  ],
                 ),
-                const SizedBox(height: 12),
-                if (widget.mode == PinMode.unlock)
-                  TextButton(
-                    onPressed: () => ref.read(authProvider.notifier).logout(),
-                    child: Text(l.pinForgot),
-                  )
-                else
-                  TextButton(
-                    onPressed: () =>
-                        ref.read(authProvider.notifier).skipPinSetup(),
-                    child: Text(l.pinSkip),
-                  ),
-              ],
+              ),
             ),
           ),
         ),

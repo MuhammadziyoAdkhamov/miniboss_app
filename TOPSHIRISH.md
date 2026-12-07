@@ -1,7 +1,7 @@
 # mini BOSS — topshirishga tayyorlash ro'yxati (2026-12-06)
 
 Holat: `flutter analyze` toza, 197 test o‘tadi, `release/miniboss-1.0.4.apk` yig‘ilgan.
-Server: https://189.74.101.44 (bos, admin, 2 boshqaruvchi, sotuvchi bilan kirish ishlaydi).
+Server: https://189-74-101-44.sslip.io (`GET /health` = 200; ilova login/ish oqimi yangi domenda hali tekshirilmagan).
 
 ## Bugun qilindi (1.0.3)
 - [x] Bo'limlar zanjiri qoldig'i: Bichilgan → Tikuv → (Kichik ombor) → Chistka → Dazmol → Asosiy ombor.

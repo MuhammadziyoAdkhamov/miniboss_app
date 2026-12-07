@@ -72,12 +72,23 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
 
   Iterable<int> _distinct(Iterable<int?> v) => v.whereType<int>().toSet();
 
-  List<Choice<int>> _choices(
-    Iterable<int> ids,
-    String Function(int) name, {
-    Color? Function(int)? dot,
-  }) => [
-    for (final id in ids) Choice(id, context.tr(name(id)), dot: dot?.call(id)),
+  /// Rangsiz / razmersiz qoldiq qatori uchun tanlov qiymati (id lar musbat).
+  static const _none = -1;
+
+  /// Rang/razmer tanlovlari: rangli qatorlar bilan birga rangsiz qator ham
+  /// bo'lsa, "Rangsiz" ([_none]) ham tanlanadigan bo'ladi.
+  Iterable<int> _options(Iterable<int?> v) => {for (final id in v) id ?? _none};
+
+  /// Tanlangan qiymat qatorga mos keladimi (null tanlov = rangsiz qator).
+  static bool _same(int? rowId, int? picked) =>
+      (rowId ?? _none) == (picked ?? _none);
+
+  /// Katalogda yo'q id (o'chirilgan rang va h.k.) — nom o'rniga #id.
+  String _named(String name, int id) =>
+      name.isEmpty ? '#$id' : context.tr(name);
+
+  List<Choice<int>> _choices(Iterable<int> ids, String Function(int) name) => [
+    for (final id in ids) Choice(id, _named(name(id), id)),
   ];
 
   StockRow? _row(List<StockRow> rows) {
@@ -86,12 +97,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         .toList();
     if (matches.isEmpty) return null;
     final needsColor = matches.any((r) => r.colorId != null);
-    final needsSize = matches.any((r) => r.sizeId != null);
+    // Razmer tanlangan rangdagi qatorlar bo'yicha: rangsiz qatorda razmer
+    // bo'lmasa, boshqa rangdagi razmerlar uni talab qilmaydi.
+    final needsSize = matches
+        .where((r) => _color == null || _same(r.colorId, _color))
+        .any((r) => r.sizeId != null);
     if ((needsColor && _color == null) || (needsSize && _size == null)) {
       return null;
     }
     for (final r in matches) {
-      if (r.colorId == _color && r.sizeId == _size) return r;
+      if (_same(r.colorId, _color) && _same(r.sizeId, _size)) return r;
     }
     return null;
   }
@@ -104,14 +119,20 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     if (_type == null && types.length == 1) _type = types.first;
     if (_type == null) return;
     final t = m.where((r) => r.typeId == _type);
-    final colors = _distinct(t.map((r) => r.colorId));
-    if (_color == null && colors.length == 1) _color = colors.first;
-    final sizes = _distinct(
+    // Faqat bitta variant bo'lsa tanlanadi; rangsiz/rangli aralash bo'lsa —
+    // foydalanuvchi o'zi tanlaydi. Yagona variant "rangsiz" bo'lsa null qoladi.
+    final colors = _options(t.map((r) => r.colorId));
+    if (_color == null && colors.length == 1 && colors.first != _none) {
+      _color = colors.first;
+    }
+    final sizes = _options(
       t
-          .where((r) => _color == null || r.colorId == _color)
+          .where((r) => _color == null || _same(r.colorId, _color))
           .map((r) => r.sizeId),
     );
-    if (_size == null && sizes.length == 1) _size = sizes.first;
+    if (_size == null && sizes.length == 1 && sizes.first != _none) {
+      _size = sizes.first;
+    }
   }
 
   Decimal? get _priceValue =>
@@ -206,7 +227,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       if (_model == null) l.model,
       if (_type == null) l.itemType,
       if (_color == null && matches.any((r) => r.colorId != null)) l.color,
-      if (_size == null && matches.any((r) => r.sizeId != null)) l.size,
+      if (_size == null &&
+          matches
+              .where((r) => _color == null || _same(r.colorId, _color))
+              .any((r) => r.sizeId != null))
+        l.size,
       if (_qty <= 0) l.quantityQuestion,
       if (_customer == null) l.pickCustomerFirst,
     ];
@@ -218,11 +243,12 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         onRetry: () => ref.invalidate(stockProvider),
         builder: (rows) => AsyncValueView(
           value: catalog,
+          onRetry: () => ref.invalidate(catalogProvider),
           builder: (c) {
             final typeRows = rows.where((r) => r.modelId == _model);
             final colorRows = typeRows.where((r) => r.typeId == _type);
             final sizeRows = colorRows.where(
-              (r) => _color == null || r.colorId == _color,
+              (r) => _color == null || _same(r.colorId, _color),
             );
             final left = row == null ? 0 : row.quantity - _qty;
             final enough = row != null && left >= 0;
@@ -242,11 +268,12 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     _autoPick(rows);
                   }),
                   onLongPress: canEdit
-                      ? (id) => openModelForm(
-                          context,
-                          ref,
-                          model: c.models.firstWhere((m) => m.id == id),
-                        )
+                      ? (id) {
+                          final m = c.models
+                              .where((m) => m.id == id)
+                              .firstOrNull;
+                          if (m != null) openModelForm(context, ref, model: m);
+                        }
                       : null,
                 ),
                 if (_model != null) ...[
@@ -268,11 +295,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     _distinct(colorRows.map((r) => r.colorId)).isNotEmpty) ...[
                   _label(l.color),
                   ChoiceGroup<int>(
-                    choices: _choices(
-                      _distinct(colorRows.map((r) => r.colorId)),
-                      c.color,
-                      dot: (id) => c.colors.firstWhere((e) => e.id == id).color,
-                    ),
+                    choices: [
+                      for (final id in _options(
+                        colorRows.map((r) => r.colorId),
+                      ))
+                        id == _none
+                            ? Choice(_none, l.noColorChoice)
+                            : Choice(
+                                id,
+                                _named(c.color(id), id),
+                                dot: c.colorValue(id),
+                              ),
+                    ],
                     value: _color,
                     onChanged: (v) => setState(() {
                       _color = v;
@@ -280,10 +314,12 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       _autoPick(rows);
                     }),
                     onLongPress: canEdit
-                        ? (id) => editColor(
-                            context,
-                            c.colors.firstWhere((e) => e.id == id),
-                          )
+                        ? (id) {
+                            final item = c.colors
+                                .where((e) => e.id == id)
+                                .firstOrNull;
+                            if (item != null) editColor(context, item);
+                          }
                         : null,
                   ),
                 ],
@@ -291,10 +327,12 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     _distinct(sizeRows.map((r) => r.sizeId)).isNotEmpty) ...[
                   _label(l.size),
                   ChoiceGroup<int>(
-                    choices: _choices(
-                      _distinct(sizeRows.map((r) => r.sizeId)),
-                      c.size,
-                    ),
+                    choices: [
+                      for (final id in _options(sizeRows.map((r) => r.sizeId)))
+                        id == _none
+                            ? Choice(_none, l.noSizeChoice)
+                            : Choice(id, _named(c.size(id), id)),
+                    ],
                     value: _size,
                     onChanged: (v) => setState(() => _size = v),
                   ),
@@ -390,6 +428,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         children: [
           AsyncValueView(
             value: ref.watch(customersProvider('')),
+            onRetry: () => ref.invalidate(customersProvider('')),
             builder: (list) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

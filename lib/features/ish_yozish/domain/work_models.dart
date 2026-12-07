@@ -1,13 +1,28 @@
 import 'package:decimal/decimal.dart';
 
 class Department {
-  const Department(this.id, this.name, {this.isFinal = false, this.branchId});
+  const Department(
+    this.id,
+    this.name, {
+    this.isFinal = false,
+    this.branchId,
+    this.branchName,
+  });
   final int id;
   final String name;
   final bool isFinal;
 
   /// Bo'lim qaysi filialniki (serverda `filial_id`; demo'da null).
   final int? branchId;
+
+  /// Filial nomi — faqat bir nechta filialni ko'radiganlarga (bos, asosiy
+  /// boshqaruvchi); o'z filialidagilar uchun null.
+  final String? branchName;
+
+  /// Aralash ro'yxatlar uchun: "Тикув · Филиал 2".
+  String get fullName => branchName == null || branchName!.trim().isEmpty
+      ? displayName
+      : '$displayName · ${branchName!.trim()}';
 
   String get displayName => name
       .replaceFirst(
@@ -57,10 +72,18 @@ class WorkEntry {
     this.writerId,
     this.pending = false,
     this.marker,
+    this.cut,
+    this.price,
+    this.amount,
   });
   final int id;
   final DateTime date;
   final int workerId;
+
+  /// 1 dona narxi va summa (server `narx`/`summa`): faqat bos va admin ko'radi,
+  /// narx qo'yilmagan bo'lsa 0.
+  final Decimal? price;
+  final Decimal? amount;
 
   /// Kim yozgan (boshqaruvchi id).
   final int? writerId;
@@ -76,6 +99,9 @@ class WorkEntry {
 
   /// Bichuv marker rasmi: server `marker_rasm` (`markerlar/NOM`), demo'da fayl.
   final String? marker;
+
+  /// Bichuv tafsiloti (qavat, mato) — yozuv almashtirilganda saqlanib qoladi.
+  final CutDetails? cut;
 
   /// Internet yo'qligida navbatga tushgan, serverga hali yetmagan yozuv:
   /// server id'si yo'q, shuning uchun tahrirlab/o'chirib bo'lmaydi.
@@ -103,6 +129,9 @@ class WorkEntry {
     writerId: writerId,
     pending: pending,
     marker: marker,
+    cut: cut,
+    price: price,
+    amount: amount,
   );
 }
 
@@ -239,13 +268,20 @@ class ColorQty {
 
 /// Bir model bo'yicha ish: tarkib yozuvlari, jami dona va summa.
 class ModelWork {
-  const ModelWork({required this.modelId, required this.items, this.rate});
+  const ModelWork({
+    required this.modelId,
+    required this.items,
+    this.rate,
+    this.earned,
+  });
   final int modelId;
   final List<ColorQty> items;
   final Decimal? rate;
+  final Decimal? earned;
 
   int get quantity => items.fold(0, (a, e) => a + e.quantity);
-  Decimal? get sum => rate == null ? null : rate! * Decimal.fromInt(quantity);
+  Decimal? get sum =>
+      earned ?? (rate == null ? null : rate! * Decimal.fromInt(quantity));
 }
 
 /// Yozuvlarni model bo'yicha guruhlaydi. [merge] bir xil tarkib/rangni jamlaydi.
@@ -300,7 +336,17 @@ List<ModelWork> groupByModel(
       ]);
     }
     models.add(
-      ModelWork(modelId: model.key, rate: rate(model.key), items: items),
+      ModelWork(
+        modelId: model.key,
+        rate: rate(model.key),
+        earned: model.value.every((entry) => entry.amount != null)
+            ? model.value.fold<Decimal>(
+                Decimal.zero,
+                (sum, entry) => sum + entry.amount!,
+              )
+            : null,
+        items: items,
+      ),
     );
   }
   return models;

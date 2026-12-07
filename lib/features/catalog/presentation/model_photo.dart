@@ -275,13 +275,11 @@ class NewModelPhotoPicker extends StatelessWidget {
       if (picked != null) onPicked(picked);
     }
 
-    if (path != null && !kIsWeb) {
+    if (path != null) {
+      // PickedPhoto web'da (blob URL) ham, telefonda (fayl) ham ko'rsatadi.
       return GestureDetector(
         onTap: pick,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.file(File(path!), height: 160, fit: BoxFit.cover),
-        ),
+        child: PickedPhoto(path!, height: 160),
       );
     }
     return Material(

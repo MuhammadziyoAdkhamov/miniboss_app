@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -16,6 +18,7 @@ import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/data/work_repository.dart';
+import '../../ish_yozish/domain/work_models.dart';
 import '../data/piece_rate_repository.dart';
 import 'model_photo.dart';
 
@@ -33,7 +36,7 @@ class ModelsScreen extends ConsumerWidget {
     final catalog = ref.watch(catalogProvider);
     final boss = _isBoss(ref);
     return AppShell(
-      title: l.model,
+      title: l.models,
       activePath: Routes.models,
       fab: FloatingActionButton.extended(
         onPressed: () => openModelForm(context, ref),
@@ -132,6 +135,40 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   bool _busy = false;
   String? _newPhoto;
 
+  /// Filial (0 — hamma filialga umumiy). Filialga biriktirilgan foydalanuvchi
+  /// uchun tanlanmaydi: server o'z filialini qo'yadi.
+  late int _branch = widget.model?.branchId ?? 0;
+
+  /// Yangi modelda narx — bir komplekt uchun jami ish haqi.
+  bool get _priceNew =>
+      widget.model == null && _isBoss(ref) && ref.read(apiModeProvider);
+
+  bool get _showPrice => widget.editRate || _priceNew;
+
+  Future<void> _applyPrice(int modelId, int price) async {
+    final allDepartments =
+        ref.read(departmentsProvider).value ?? const <Department>[];
+    final types = ref.read(catalogProvider).value?.types ?? const [];
+    await setModelSetPrice(
+      ref,
+      modelId: modelId,
+      amount: price,
+      typeIds: [for (final type in types) type.id],
+      departments: allDepartments,
+      selectedBranchId: _branch,
+      departmentsNeedBranch: context.l10n.departmentsNeedBranch,
+      noPriceTargets: context.l10n.noPriceTargets,
+    );
+  }
+
+  bool get _canPickBranch =>
+      ref.read(apiModeProvider) &&
+      switch (ref.read(authProvider)) {
+        AuthLoggedIn(:final user) =>
+          user.role == Role.bos || (user.branch ?? 0) == 0,
+        _ => false,
+      };
+
   @override
   void dispose() {
     _name.dispose();
@@ -142,6 +179,30 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
+      final setPrice = _priceNew
+          ? int.tryParse(_rate.text.replaceAll(' ', ''))
+          : null;
+      if (_priceNew && _rate.text.trim().isNotEmpty) {
+        if (setPrice == null || setPrice <= 0) {
+          throw ApiException(
+            status: 400,
+            detail: context.l10n.priceMustBePositive,
+          );
+        }
+        distributeSetPrice(
+          amount: setPrice,
+          typeIds: [
+            for (final type
+                in ref.read(catalogProvider).value?.types ?? const [])
+              type.id,
+          ],
+          departments:
+              ref.read(departmentsProvider).value ?? const <Department>[],
+          selectedBranchId: _branch,
+          departmentsNeedBranch: context.l10n.departmentsNeedBranch,
+          noPriceTargets: context.l10n.noPriceTargets,
+        );
+      }
       final rate = widget.editRate
           ? Decimal.tryParse(
               _rate.text.replaceAll(' ', '').replaceAll(',', '.'),
@@ -154,8 +215,20 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           _name.text.trim(),
           color: widget.model?.color,
           rate: rate,
+          branchId: _canPickBranch && _branch != 0 ? _branch : null,
         ),
       );
+      if (_priceNew && id != 0 && setPrice != null) {
+        try {
+          await _applyPrice(id, setPrice);
+        } catch (e) {
+          if (mounted) {
+            context.toastError(e);
+            Navigator.pop(context, false);
+          }
+          return;
+        }
+      }
       if (_newPhoto != null && id != 0) {
         try {
           await repo.setModelPhoto(id, _newPhoto!);
@@ -222,27 +295,75 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   onPicked: (p) => setState(() => _newPhoto = p),
                 ),
               const SizedBox(height: 14),
-              TextField(
-                controller: _name,
-                autofocus: m == null,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l.modelCodeOrName,
-                  hintText: l.modelCodeHint,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _name,
+                      autofocus: m == null,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: l.modelCodeOrName,
+                        hintText: l.modelCodeHint,
+                      ),
+                    ),
+                  ),
+                  if (_showPrice) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _rate,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: _priceNew ? l.setPrice : l.unitPrice,
+                          suffixText: l.som,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (widget.editRate) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _rate,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+              if (_priceNew)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    l.setPriceHint,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: context.appPalette.muted,
+                    ),
                   ),
-                  decoration: InputDecoration(
-                    labelText: l.unitPrice,
-                    suffixText: l.som,
-                  ),
+                ),
+              if (_canPickBranch) ...[
+                const SizedBox(height: 14),
+                Text(
+                  l.branchLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 10),
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
+                    for (final b
+                        in ref.watch(branchesProvider).value ??
+                            const <Branch>[])
+                      Choice(
+                        b.id,
+                        branchName(
+                          context,
+                          b.id,
+                          ref.watch(branchesProvider).value,
+                        ),
+                      ),
+                  ],
+                  value: _branch,
+                  onChanged: (v) => setState(() => _branch = v),
                 ),
               ],
               if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
@@ -297,8 +418,18 @@ class _PieceRatesSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final rates = ref.watch(pieceRatesProvider(model.id));
-    final depts = ref.watch(departmentsProvider).value ?? const [];
+    final allDepartments =
+        ref.watch(departmentsProvider).value ?? const <Department>[];
+    final depts = allDepartments
+        .where(
+          (d) =>
+              model.branchId == null ||
+              d.branchId == null ||
+              d.branchId == model.branchId,
+        )
+        .toList();
     final types = ref.watch(catalogProvider).value?.types ?? const [];
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
 
     Future<void> edit(int typeId, int deptId, Decimal? old) async {
       final v = await askNumber(
@@ -328,43 +459,102 @@ class _PieceRatesSheet extends ConsumerWidget {
       builder: (context, scroll) => AsyncValueView(
         value: rates,
         onRetry: () => ref.invalidate(pieceRatesProvider(model.id)),
-        builder: (list) => ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: [
-            Text(
-              '${l.pieceRates} · ${context.tr(model.name)}',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l.pieceRatesHint,
-              style: TextStyle(fontSize: 16, color: context.appPalette.muted),
-            ),
-            for (final d in depts) ...[
-              const SizedBox(height: 18),
-              GroupSection(
-                title: context.tr(d.displayName),
-                children: [
-                  for (final t in types)
-                    () {
-                      final r = list
-                          .where(
-                            (x) => x.departmentId == d.id && x.typeId == t.id,
-                          )
-                          .firstOrNull;
-                      return GroupRow(
-                        title: context.tr(t.name),
-                        value: r == null ? '—' : '${fmtNum(r.price)} ${l.som}',
-                        valueColor: r == null ? context.appPalette.muted : null,
-                        onTap: () => edit(t.id, d.id, r?.price),
-                      );
-                    }(),
-                ],
+        builder: (list) {
+          final totals = <int?, Decimal>{};
+          for (final department in depts) {
+            final branchId = model.branchId ?? department.branchId;
+            final total = list
+                .where((rate) => rate.departmentId == department.id)
+                .fold(Decimal.zero, (sum, rate) => sum + rate.price);
+            totals.update(
+              branchId,
+              (current) => current + total,
+              ifAbsent: () => total,
+            );
+          }
+          Future<void> editSetPrice() async {
+            final value = await askNumber(
+              context,
+              title: l.setPrice,
+              initial: totals.values.firstOrNull?.toBigInt().toInt() ?? 0,
+            );
+            if (value == null || !context.mounted) return;
+            try {
+              await setModelSetPrice(
+                ref,
+                modelId: model.id,
+                amount: value,
+                typeIds: [for (final type in types) type.id],
+                departments: allDepartments,
+                selectedBranchId: model.branchId ?? 0,
+                departmentsNeedBranch: l.departmentsNeedBranch,
+                noPriceTargets: l.noPriceTargets,
+              );
+              if (context.mounted) context.toast(l.saved);
+            } catch (e) {
+              if (context.mounted) context.toastError(e);
+            }
+          }
+
+          return ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            children: [
+              Text(
+                '${l.pieceRates} · ${context.tr(model.name)}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: editSetPrice,
+                icon: const Icon(CupertinoIcons.money_dollar_circle),
+                label: Text(l.setPriceAction),
+              ),
+              for (final entry in totals.entries)
+                GroupRow(
+                  title: entry.key == null
+                      ? l.allBranches
+                      : branchName(context, entry.key!, branches),
+                  subtitle: l.setPrice,
+                  value: somText(context, entry.value),
+                ),
+              const SizedBox(height: 4),
+              Text(
+                l.pieceRatesHint,
+                style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+              ),
+              for (final d in depts) ...[
+                const SizedBox(height: 18),
+                GroupSection(
+                  title: context.tr(d.fullName),
+                  children: [
+                    for (final t in types)
+                      () {
+                        final r = list
+                            .where(
+                              (x) => x.departmentId == d.id && x.typeId == t.id,
+                            )
+                            .firstOrNull;
+                        return GroupRow(
+                          title: context.tr(t.name),
+                          value: r == null
+                              ? '—'
+                              : '${fmtNum(r.price)} ${l.som}',
+                          valueColor: r == null
+                              ? context.appPalette.muted
+                              : null,
+                          onTap: () => edit(t.id, d.id, r?.price),
+                        );
+                      }(),
+                  ],
+                ),
+              ],
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }

@@ -10,6 +10,7 @@ class Expense {
     this.note,
     this.branchId,
     this.cancelled = false,
+    this.createdAt,
   });
   final int id;
   final String name;
@@ -18,6 +19,9 @@ class Expense {
   final String? note;
   final int? branchId;
   final bool cancelled;
+
+  /// Yozilgan vaqt (Toshkent devor soati), server bersa.
+  final DateTime? createdAt;
 }
 
 /// Server `davr_turi`: kunlik / haftalik / oylik / yillik.

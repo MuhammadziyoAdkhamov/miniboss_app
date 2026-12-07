@@ -111,6 +111,19 @@ class AppDatabase extends _$AppDatabase {
             ..limit(200))
           .get();
 
+  /// Bitta endpoint uchun barcha kutayotgan amallar (limitsiz) — masalan,
+  /// qoldiqdan navbatdagi sotuvlarni ayirish uchun.
+  Future<List<OutboxData>> pendingOpsFor(String method, String path) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.status.equals('kutmoqda') &
+                  o.method.equals(method) &
+                  o.path.equals(path),
+            )
+            ..orderBy([(o) => OrderingTerm.asc(o.seq)]))
+          .get();
+
   Future<void> removeOp(String opId) =>
       (delete(outbox)..where((o) => o.opId.equals(opId))).go();
 

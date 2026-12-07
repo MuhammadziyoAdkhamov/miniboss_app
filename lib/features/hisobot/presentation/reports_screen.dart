@@ -92,7 +92,7 @@ class _ProductionTab extends ConsumerWidget {
                 for (final d in days)
                   _row(
                     context,
-                    context.tr(d.department.displayName),
+                    context.tr(d.department.fullName),
                     l.pcs(d.total),
                   ),
               ],

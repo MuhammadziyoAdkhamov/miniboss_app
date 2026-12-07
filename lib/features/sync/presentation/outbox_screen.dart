@@ -9,15 +9,50 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/database_provider.dart';
+import '../../../l10n/app_localizations.dart';
 
-class OutboxScreen extends ConsumerWidget {
+/// Navbatdagi amalning tushunarli nomi: "Сотув · Қўшиш".
+String outboxTitle(AppL10n l, OutboxData op) {
+  final p = op.path;
+  final what = p.startsWith('/ish-yozuvlari')
+      ? l.workEntry
+      : p.startsWith('/sotuvlar')
+      ? l.sales
+      : p.startsWith('/xarajatlar')
+      ? l.purchases
+      : p.startsWith('/ombor/mato-kirim')
+      ? l.fabricReceived
+      : p.startsWith('/ombor/bichuvga')
+      ? l.toCutting
+      : p.startsWith('/ombor/brak')
+      ? l.defectWrite
+      : p;
+  final how = switch (op.method.toUpperCase()) {
+    'POST' => l.add,
+    'PUT' || 'PATCH' => l.edit,
+    'DELETE' => l.delete,
+    _ => op.method,
+  };
+  return '$what · $how';
+}
+
+class OutboxScreen extends ConsumerStatefulWidget {
   const OutboxScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OutboxScreen> createState() => _OutboxScreenState();
+}
+
+class _OutboxScreenState extends ConsumerState<OutboxScreen> {
+  // Har qayta chizishda yangi so'rov ochilmasin.
+  late final Stream<List<OutboxData>> rows = ref
+      .read(databaseProvider)
+      .watchOutbox();
+
+  @override
+  Widget build(BuildContext context) {
     final l = context.l10n;
     final sync = ref.watch(syncProvider);
-    final rows = ref.watch(databaseProvider).watchOutbox();
 
     return Scaffold(
       appBar: AppBar(
@@ -76,7 +111,7 @@ class OutboxScreen extends ConsumerWidget {
                                   ? context.appPalette.danger
                                   : context.appPalette.accent,
                             ),
-                            title: Text(op.path),
+                            title: Text(outboxTitle(l, op)),
                             subtitle: Text(
                               op.status == 'rad_etildi'
                                   ? (op.error?.isNotEmpty == true
@@ -93,7 +128,12 @@ class OutboxScreen extends ConsumerWidget {
                                       .read(syncProvider.notifier)
                                       .requestSync();
                                 } else if (value == 'delete') {
-                                  await db.removeOp(op.opId);
+                                  final ok = await confirmDialog(
+                                    context,
+                                    l.deleteQuestion,
+                                    confirmLabel: l.delete,
+                                  );
+                                  if (ok) await db.removeOp(op.opId);
                                 }
                               },
                               itemBuilder: (_) => [

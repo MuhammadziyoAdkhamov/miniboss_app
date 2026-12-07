@@ -1,11 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/models/catalog.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/api_mode.dart';
 import '../../catalog/presentation/model_photo.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -49,7 +52,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final state = ref.watch(authProvider);
-    final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
+    final canManage = state is AuthLoggedIn && state.user.role.managesOrders;
     final orders = ref.watch(ordersProvider);
     final catalog = ref.watch(catalogProvider).value;
     final today = tashkentToday();
@@ -57,7 +60,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     return AppShell(
       title: l.orders,
       activePath: Routes.orders,
-      fab: isBos
+      fab: canManage
           ? FloatingActionButton.extended(
               onPressed: () => showOrderForm(context),
               icon: const Icon(CupertinoIcons.add),
@@ -80,7 +83,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               .toList();
           return PageList(
             onRefresh: () => ref.invalidate(ordersProvider),
-            withFab: isBos,
+            withFab: canManage,
             children: [
               ChoiceGroup<OrderStatus?>(
                 choices: [
@@ -95,7 +98,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               for (final o in list)
                 GoldCard(
                   onTap: () => context.push(Routes.order(o.id)),
-                  onLongPress: isBos
+                  onLongPress: canManage
                       ? () async {
                           if (!await confirmDialog(
                                 context,
@@ -155,6 +158,17 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                             orderStatusLabel(l, o.status),
                             color: orderStatusColor(context, o.status),
                           ),
+                          if (o.branchId != null &&
+                              state is AuthLoggedIn &&
+                              (state.user.branch ?? 0) == 0)
+                            Pill(
+                              branchName(
+                                context,
+                                o.branchId!,
+                                ref.watch(branchesProvider).value,
+                              ),
+                              color: context.appPalette.muted,
+                            ),
                         ],
                       ),
                       if (o.customerName != null)
@@ -247,6 +261,23 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   String? _photo;
   DateTime? _deadline;
   bool _busy = false;
+
+  /// Zakaz filiali. Filialga biriktirilgan foydalanuvchida o'zinikiga qo'yiladi
+  /// (tanlanmaydi); bos va filialsiz adminda tanlanadi.
+  late int? _branch = _ownBranch;
+
+  int? get _ownBranch {
+    final a = ref.read(authProvider);
+    if (a is! AuthLoggedIn) return null;
+    final b = a.user.branch;
+    return b == null || b == 0 ? null : b;
+  }
+
+  bool get _pickBranch =>
+      ref.read(apiModeProvider) &&
+      _ownBranch == null &&
+      (ref.read(branchesProvider).value?.isNotEmpty ?? false);
+
   final _modelName = TextEditingController();
   final _plan = TextEditingController();
   final _customer = TextEditingController();
@@ -328,8 +359,14 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     _photoError = null;
     try {
       final modelId = await _resolveModel();
+      // Zakaz formasida tur tanlanmaydi: server har qatorga tur talab qiladi,
+      // shuning uchun katalogdagi birinchi tur olinadi. Katalog yuklanmaguncha
+      // Saqlash o'chiq (build), aks holda rang qatorlari jim tashlanardi.
       final typeId =
           ref.read(catalogProvider).value?.types.firstOrNull?.id ?? 0;
+      if (_rows.isNotEmpty && typeId == 0) {
+        throw const ApiException(status: 400);
+      }
       await ref
           .read(orderRepositoryProvider)
           .create(
@@ -347,6 +384,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                       ready: 0,
                     ),
             ],
+            branchId: _branch,
             customerName: _customer.text.trim().isEmpty
                 ? null
                 : _customer.text.trim(),
@@ -372,7 +410,8 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final plan = _planValue;
-    final colors = ref.watch(catalogProvider).value?.colors ?? const [];
+    final catalog = ref.watch(catalogProvider).value;
+    final colors = catalog?.colors ?? const [];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -404,6 +443,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
               TextField(
                 controller: _plan,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(labelText: l.planQty),
               )
@@ -426,6 +466,8 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                     Expanded(
                       flex: 3,
                       child: DropdownButtonFormField<int>(
+                        // Qator o'chirilganda qolganlari o'z rangini saqlasin.
+                        key: ObjectKey(r.qty),
                         initialValue: r.color,
                         isExpanded: true,
                         decoration: InputDecoration(labelText: l.color),
@@ -461,6 +503,9 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                       child: TextField(
                         controller: r.qty,
                         keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(labelText: l.planQty),
                       ),
@@ -488,6 +533,33 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 label: Text(l.addColor),
               ),
             ),
+            if (_pickBranch) ...[
+              const SizedBox(height: 12),
+              Text(
+                l.branchLabel,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ChoiceGroup<int>(
+                choices: [
+                  for (final b
+                      in ref.watch(branchesProvider).value ?? const <Branch>[])
+                    Choice(
+                      b.id,
+                      branchName(
+                        context,
+                        b.id,
+                        ref.watch(branchesProvider).value,
+                      ),
+                    ),
+                ],
+                value: _branch,
+                onChanged: (v) => setState(() => _branch = v),
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _customer,
@@ -542,7 +614,11 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
               icon: CupertinoIcons.checkmark,
               busy: _busy,
               onPressed:
-                  _modelName.text.trim().isNotEmpty && plan != null && plan > 0
+                  _modelName.text.trim().isNotEmpty &&
+                      plan != null &&
+                      plan > 0 &&
+                      (!_pickBranch || _branch != null) &&
+                      catalog != null
                   ? _save
                   : null,
             ),

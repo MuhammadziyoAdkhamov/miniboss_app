@@ -103,13 +103,19 @@ class ApiExpenseRepository implements ExpenseRepository {
   }
 
   @override
-  Future<List<Expense>> list(ExpensePeriod period) => apiCall(() async {
-    final res = await _dio.get(
+  Future<List<Expense>> list(ExpensePeriod period) =>
+      apiCall(() => fetch(_dio, period, tashkentToday()));
+
+  /// GET /xarajatlar: [day] kuni tushadigan davr (kunlik/haftalik/oylik/yillik).
+  /// Moliya hisobotida ham shu o'qish ishlatiladi.
+  static Future<List<Expense>> fetch(
+    Dio dio,
+    ExpensePeriod period,
+    DateTime day,
+  ) async {
+    final res = await dio.get(
       '/xarajatlar',
-      queryParameters: {
-        'davr_turi': period.api,
-        'sana': apiDate(tashkentToday()),
-      },
+      queryParameters: {'davr_turi': period.api, 'sana': apiDate(day)},
     );
     return [
       for (final j in _rows(res.data))
@@ -120,13 +126,18 @@ class ApiExpenseRepository implements ExpenseRepository {
           date: _date(j),
           note: j['izoh']?.toString(),
           branchId: asInt(j['filial_id']),
+          createdAt: switch ((j['yaratilgan_vaqt'] ?? j['yaratilgan'])
+              ?.toString()) {
+            final at? => DateTime.tryParse(at) == null ? null : parseUtc(at),
+            null => null,
+          },
           cancelled:
               j['bekor'] == true ||
               j['bekor_qilingan'] == true ||
               j['holat']?.toString() == 'bekor',
         ),
     ]..sort((a, b) => b.date.compareTo(a.date));
-  });
+  }
 
   @override
   Future<void> add({

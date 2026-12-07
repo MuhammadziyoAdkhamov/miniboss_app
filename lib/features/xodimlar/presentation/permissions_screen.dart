@@ -137,7 +137,7 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    context.tr(d.displayName),
+                    context.tr(d.fullName),
                     style: const TextStyle(fontSize: 18),
                   ),
                   value: picked.contains(d.id),

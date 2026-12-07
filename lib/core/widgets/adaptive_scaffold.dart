@@ -9,6 +9,7 @@ import '../../features/buyurtma/data/order_seen.dart';
 import '../router/routes.dart';
 import '../theme/app_colors.dart';
 import 'kit.dart';
+import 'logout.dart';
 import 'ui.dart';
 
 class AppDestination {
@@ -160,7 +161,6 @@ class AppShell extends ConsumerWidget {
         : activePath;
     final selected = all.indexWhere((e) => e.path == selectedPath);
     final index = selected < 0 ? 0 : selected;
-    void logout() => ref.read(authProvider.notifier).logout();
 
     final isRoot = all.any((e) => e.path == activePath);
     final canPop = Navigator.of(context).canPop();
@@ -252,7 +252,7 @@ class AppShell extends ConsumerWidget {
                           ),
                           IconButton(
                             tooltip: context.l10n.logout,
-                            onPressed: logout,
+                            onPressed: () => confirmLogout(context, ref),
                             icon: const Icon(CupertinoIcons.square_arrow_right),
                           ),
                         ],

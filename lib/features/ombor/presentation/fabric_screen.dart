@@ -65,7 +65,9 @@ class FabricScreen extends ConsumerWidget {
                           flex: 2,
                           child: SingleChildScrollView(
                             padding: EdgeInsets.all(16),
-                            child: _StockCard(),
+                            child: Column(
+                              children: [_TotalCard(), _StockCard()],
+                            ),
                           ),
                         ),
                       ],
@@ -75,7 +77,7 @@ class FabricScreen extends ConsumerWidget {
                         for (final t in tabs) _FabricForm(action: t.$1),
                         const SingleChildScrollView(
                           padding: EdgeInsets.all(16),
-                          child: _StockCard(),
+                          child: Column(children: [_TotalCard(), _StockCard()]),
                         ),
                       ],
                     ),
@@ -87,70 +89,127 @@ class FabricScreen extends ConsumerWidget {
   }
 }
 
+/// "Mato umumiy hisob": kg qoldiq rang bo'yicha (rang_id bo'lmasa — mato
+/// nomi bo'yicha) va jami kg.
+class _TotalCard extends ConsumerWidget {
+  const _TotalCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(catalogProvider).value;
+    final list = ref.watch(fabricsProvider).value;
+    if (list == null) return const SizedBox.shrink();
+    final groups = <String, Decimal>{};
+    var total = Decimal.zero;
+    for (final f in list.where((f) => f.unit == 'kg')) {
+      final key = f.colorId != null && catalog != null
+          ? catalog.color(f.colorId)
+          : context.tr(f.name);
+      groups[key] = (groups[key] ?? Decimal.zero) + f.stock;
+      total += f.stock;
+    }
+    final kg = context.l10n.kg;
+    return SectionCard(
+      title: 'Mato umumiy hisob',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final e in groups.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                '${e.key}: ${fmtNum(e.value)} $kg',
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            'Jami: ${fmtNum(total)} $kg',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: context.appPalette.text,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StockCard extends ConsumerWidget {
   const _StockCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => SectionCard(
-    title: context.l10n.fabricStock,
-    child: AsyncValueView(
-      value: ref.watch(fabricsProvider),
-      onRetry: () => ref.invalidate(fabricsProvider),
-      builder: (list) => Column(
-        children: [
-          for (final f in list)
-            InkWell(
-              onTap: () => _correct(context, ref, f),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.tr(f.name),
-                        style: const TextStyle(fontSize: 16),
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Inventarizatsiya (/ombor/tuzatish) — faqat bos.
+    final auth = ref.watch(authProvider);
+    final canCorrect = auth is AuthLoggedIn && auth.user.role == Role.bos;
+    return SectionCard(
+      title: context.l10n.fabricStock,
+      child: AsyncValueView(
+        value: ref.watch(fabricsProvider),
+        onRetry: () => ref.invalidate(fabricsProvider),
+        builder: (list) => Column(
+          children: [
+            for (final f in list)
+              InkWell(
+                onTap: canCorrect ? () => _correct(context, ref, f) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.tr(f.name),
+                          style: const TextStyle(fontSize: 16),
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: context.appPalette.text,
-                        fontSize: 16,
+                      Text(
+                        '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: context.appPalette.text,
+                          fontSize: 16,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+            if (canCorrect) ...[
+              const SizedBox(height: 4),
+              Text(
+                context.l10n.tapToCorrect,
+                style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+              ),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final name = await askText(
+                  context,
+                  title: context.l10n.addFabric,
+                );
+                if (name == null ||
+                    name.trim().length < 2 ||
+                    !context.mounted) {
+                  return;
+                }
+                try {
+                  await ref.read(fabricRepositoryProvider).addFabric(name);
+                } catch (e) {
+                  if (context.mounted) context.toastError(e);
+                }
+              },
+              icon: const Icon(CupertinoIcons.plus),
+              label: Text(context.l10n.addFabric),
             ),
-          const SizedBox(height: 4),
-          Text(
-            context.l10n.tapToCorrect,
-            style: TextStyle(fontSize: 14, color: context.appPalette.muted),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final name = await askText(
-                context,
-                title: context.l10n.addFabric,
-              );
-              if (name == null || name.trim().length < 2 || !context.mounted) {
-                return;
-              }
-              try {
-                await ref.read(fabricRepositoryProvider).addFabric(name);
-              } catch (e) {
-                if (context.mounted) context.toastError(e);
-              }
-            },
-            icon: const Icon(CupertinoIcons.plus),
-            label: Text(context.l10n.addFabric),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi: haqiqiy miqdor va sabab so'raladi.
@@ -161,12 +220,19 @@ Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
     title: '${context.tr(f.name)}: ${l.actualStock}',
     label: _unit(context, f.unit),
   );
-  final actual = raw == null
-      ? null
-      : Decimal.tryParse(raw.replaceAll(' ', '').replaceAll(',', '.'));
-  if (actual == null || actual < Decimal.zero || !context.mounted) return;
+  if (raw == null || !context.mounted) return;
+  final actual = parseMoney(raw);
+  if (actual == null || actual < Decimal.zero) {
+    context.toast(l.invalidAmount);
+    return;
+  }
   final reason = await askText(context, title: l.correctReason, label: l.note);
-  if (reason == null || reason.trim().isEmpty || !context.mounted) return;
+  if (reason == null || !context.mounted) return;
+  // Server: MatoTuzatish.izoh kamida 3 belgi.
+  if (reason.trim().length < 3) {
+    context.toast(l.reasonMin3);
+    return;
+  }
   try {
     await ref.read(fabricRepositoryProvider).correct(f.id, actual, reason);
     if (context.mounted) context.toast(l.saved);
@@ -203,14 +269,14 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     super.dispose();
   }
 
-  Decimal? _num(TextEditingController c) =>
-      Decimal.tryParse(c.text.replaceAll(' ', '').replaceAll(',', '.'));
+  Decimal? _num(TextEditingController c) => parseMoney(c.text);
 
-  void _clear() {
+  void _clear() => setState(() {
     _qty.clear();
     _price.clear();
     _note.clear();
-  }
+    _order = null;
+  });
 
   Future<void> _save() async {
     setState(() => _busy = true);
@@ -251,7 +317,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     // Narxni bozordan olib kelgan omborchi ham, bos ham yozadi.
     final canPrice =
         state is AuthLoggedIn &&
-        (state.user.role == Role.bos || state.user.role == Role.omborchi);
+        (state.user.role.writesWork || state.user.role == Role.omborchi);
     final showPrice = widget.action == FabricAction.receive && canPrice;
     final fabrics = ref.watch(fabricsProvider);
     final fabric = fabrics.value?.where((f) => f.id == _fabric).firstOrNull;

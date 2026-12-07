@@ -35,8 +35,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    final phone = _phone.text.trim();
-    if (!RegExp(r'^\+998\d{9}$').hasMatch(phone) || _pass.text.isEmpty) return;
+    if (_busy) return;
+    final phone = _phone.text.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (!RegExp(r'^\+998\d{9}$').hasMatch(phone)) {
+      context.toast(context.l10n.loginPhoneInvalid);
+      return;
+    }
+    if (_pass.text.isEmpty) {
+      context.toast(context.l10n.loginPasswordEmpty);
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref.read(authProvider.notifier).login(phone, _pass.text);

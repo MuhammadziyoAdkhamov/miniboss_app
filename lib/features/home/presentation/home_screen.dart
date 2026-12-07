@@ -28,6 +28,7 @@ import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../../ombor/data/fabric_repository.dart';
 import '../../ombor/domain/fabric_models.dart';
+import '../../oylik/domain/salary_models.dart';
 import '../../oylik/data/salary_repository.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../../sotuv/domain/sale_models.dart';
@@ -49,15 +50,13 @@ class HomeScreen extends ConsumerWidget {
         children: [
           if (ref.watch(syncProvider.select((s) => s.rejectedCount))
               case final n when n > 0)
-            _RejectedBanner(n),
+            _RejectedBanner(
+              n,
+              // Navbat sahifasi tikuvchiga yopiq (router _access).
+              canOpen: user.role != Role.tikuvchi,
+            ),
           ...switch (user.role) {
-            Role.bos => [
-              const _ChainGrid(),
-              const _BossToday(),
-              const _BranchSection(),
-              const _SalarySection(),
-              const _BossLinks(),
-            ],
+            Role.bos => [const _BossDashboard(), const _BossActions()],
             Role.admin => [
               if (user.branch != null) _BranchBadge(branch: user.branch!),
               const _ChainGrid(),
@@ -71,12 +70,9 @@ class HomeScreen extends ConsumerWidget {
             ],
             Role.sotuvchi => const [_SellerSection()],
             Role.omborchi => [
-              GroupSection(
-                children: [
-                  _expensesRow(context, ref),
-                  _fabricRow(context, ref),
-                ],
-              ),
+              const _TodayKirimCard(),
+              const _RecentKirim(),
+              GroupSection(children: [_fabricRow(context, ref)]),
               GoldButton(
                 label: context.l10n.addPurchase,
                 icon: CupertinoIcons.cart_badge_plus,
@@ -105,8 +101,9 @@ class HomeScreen extends ConsumerWidget {
 
 /// Server rad etgan (yuborilmagan) yozuvlar bor bo'lsa — qizil ogohlantirish.
 class _RejectedBanner extends StatelessWidget {
-  const _RejectedBanner(this.n);
+  const _RejectedBanner(this.n, {required this.canOpen});
   final int n;
+  final bool canOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +112,7 @@ class _RejectedBanner extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push(Routes.outbox),
+        onTap: canOpen ? () => context.push(Routes.outbox) : null,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -143,45 +140,27 @@ class _RejectedBanner extends StatelessWidget {
   }
 }
 
+/// Guruh ichidagi xato qatori: xabar va bosilsa qayta yuklash.
+GroupRow _errorRow(BuildContext context, Object error, VoidCallback retry) =>
+    GroupRow(
+      icon: CupertinoIcons.exclamationmark_circle,
+      iconColor: context.appPalette.danger,
+      title: context.errorText(error),
+      subtitle: context.l10n.retry,
+      onTap: retry,
+    );
+
 /// Asosiy bo'limlar: Tikuv, Bichuv, Upakovka (bo'lim id → marshrut).
 const _stageRoutes = {
   StageKind.cutting: Routes.cutting,
   StageKind.sewing: Routes.sewing,
   StageKind.packaging: Routes.packaging,
 };
-
-/// Asosiy uch bosqich (bo'lim ID'si filialga qarab har xil).
-List<(StageKind, DepartmentDay)> _stagesOf(List<DepartmentDay> days) {
-  final found = mainStages([for (final d in days) d.department]);
-  return [
-    for (final kind in StageKind.values)
-      if (found[kind] case final dep?)
-        (kind, days.firstWhere((d) => d.department.id == dep.id)),
-  ];
-}
-
-/// Filial → boshqaruvchi (yozuvni kim yozgani).
-
-(IconData, Color) _stageStyle(StageKind kind) => switch (kind) {
-  StageKind.cutting => (CupertinoIcons.scissors, AppColors.orange),
-  StageKind.sewing => (Icons.checkroom, AppColors.blue),
-  StageKind.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
-};
-
-int _otherTotal(List<DepartmentDay> days) {
-  final mainIds = {for (final s in _stagesOf(days)) s.$2.department.id};
-  return days
-      .where((d) => !mainIds.contains(d.department.id))
-      .fold<int>(0, (a, d) => a + d.total);
-}
-
-GroupRow _otherRow(BuildContext context, List<DepartmentDay> days) => GroupRow(
-  icon: Icons.precision_manufacturing_outlined,
-  iconColor: AppColors.indigo,
-  title: context.l10n.otherDepartments,
-  value: context.l10n.pcsShort(_otherTotal(days)),
-  onTap: () => context.push(Routes.work),
-);
+const _bossStages = [
+  (StageKind.cutting, ChainStep.cutting),
+  (StageKind.sewing, ChainStep.sewing),
+  (StageKind.packaging, ChainStep.packaging),
+];
 
 GroupRow _fabricRow(BuildContext context, WidgetRef ref) {
   final l = context.l10n;
@@ -211,6 +190,103 @@ GroupRow _expensesRow(BuildContext context, WidgetRef ref) {
     value: list == null ? null : somText(context, expenseTotal(list)),
     onTap: () => context.go(Routes.expenses),
   );
+}
+
+/// Omborchi: bugungi kirim (bozorlik) jami va soni — bitta katta karta.
+class _TodayKirimCard extends ConsumerWidget {
+  const _TodayKirimCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(expensesProvider(ExpensePeriod.day)).value;
+    final active = list?.where((e) => !e.cancelled).length ?? 0;
+    final p = context.appPalette;
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.go(Routes.expenses),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bugungi kirim',
+                style: TextStyle(fontSize: 15, color: p.muted),
+              ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  list == null ? '—' : somText(context, expenseTotal(list)),
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    color: p.text,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$active ta kirim',
+                style: TextStyle(fontSize: 15, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Omborchi: oxirgi 5 ta kirim (sana-vaqt, nomi, izoh/miqdor, narxi).
+class _RecentKirim extends ConsumerWidget {
+  const _RecentKirim();
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  static String _when(Expense e) {
+    final d = e.createdAt ?? e.date;
+    final day = '${_two(d.day)}.${_two(d.month)}';
+    final t = e.createdAt;
+    return t == null ? day : '$day ${_two(t.hour)}:${_two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(expensesProvider(ExpensePeriod.week));
+    final list = [...?async.value]
+      ..sort((a, b) => (b.createdAt ?? b.date).compareTo(a.createdAt ?? a.date));
+    return GroupSection(
+      title: 'Oxirgi kirimlar',
+      children: [
+        if (!async.hasValue)
+          async.hasError
+              ? _errorRow(
+                  context,
+                  async.error!,
+                  () => ref.invalidate(expensesProvider),
+                )
+              : GroupRow(title: context.l10n.loading)
+        else if (list.isEmpty)
+          const GroupRow(title: "Hali kirim yo'q"),
+        for (final e in list.take(5))
+          GroupRow(
+            title: e.name,
+            subtitle: [
+              _when(e),
+              if (e.note case final n? when n.isNotEmpty) n,
+              if (e.cancelled) context.l10n.cancelledMark,
+            ].join(' · '),
+            value: somText(context, e.amount),
+            valueColor: e.cancelled ? context.appPalette.muted : null,
+            onTap: () => context.go(Routes.expenses),
+          ),
+      ],
+    );
+  }
 }
 
 GroupRow _ordersRow(BuildContext context, WidgetRef ref) {
@@ -244,11 +320,14 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
       .toList();
 }
 
-/// Bosqich kartochkasi bosilganda ochiladigan ish yozish sahifasi.
-String _chainRoute(ChainStep step) => switch (step) {
+/// Bosqich kartochkasi bosilganda ochiladigan ish yozish sahifasi. Asosiy
+/// uchtasi (bichuv, tikuv, upakovka) o'z yo'li bilan, qolganlari (kichik
+/// ombor, chistka, dazmol) bo'lim id'si bo'yicha.
+String _chainRoute(ChainStep step, int departmentId) => switch (step) {
   ChainStep.cutting => Routes.cutting,
   ChainStep.sewing => Routes.sewing,
-  _ => Routes.packaging,
+  ChainStep.packaging => Routes.packaging,
+  _ => Routes.stage(departmentId),
 };
 
 (IconData, Color) _chainStyle(ChainStep step) => switch (step) {
@@ -259,6 +338,49 @@ String _chainRoute(ChainStep step) => switch (step) {
   ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
   ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
 };
+
+/// Zanjirda bo'limi yo'q bosqichni tasdiq bilan qo'shadi (nomi bosqichniki).
+Future<void> _addStep(
+  BuildContext context,
+  WidgetRef ref,
+  ChainStep step,
+) async {
+  final l = context.l10n;
+  final name = chainStepNames[step]!;
+  if (!await confirmDialog(context, l.addDepartmentNamed(context.tr(name)))) {
+    return;
+  }
+  try {
+    await ref
+        .read(workRepositoryProvider)
+        .createDepartment(name, isFinal: step == ChainStep.packaging);
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+  }
+}
+
+/// Bichuv, Tikuv, Chistka, Dazmol, Upakovka bo'limlarini tartib bilan yaratadi
+/// (kichik ombor ixtiyoriy: kartasidan alohida qo'shiladi).
+Future<void> _createChain(BuildContext context, WidgetRef ref) async {
+  if (!await confirmDialog(context, context.l10n.createChainAsk)) return;
+  final repo = ref.read(workRepositoryProvider);
+  try {
+    for (final step in const [
+      ChainStep.cutting,
+      ChainStep.sewing,
+      ChainStep.cleaning,
+      ChainStep.ironing,
+      ChainStep.packaging,
+    ]) {
+      await repo.createDepartment(
+        chainStepNames[step]!,
+        isFinal: step == ChainStep.packaging,
+      );
+    }
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+  }
+}
 
 /// Bo'limlar zanjiri: har bosqichda turgan mol (keyingi bosqich hali
 /// olmagani), pastida asosiy ombor. Bosilsa — shu bosqichga ish yozish.
@@ -272,26 +394,44 @@ class _ChainGrid extends ConsumerWidget {
       value: ref.watch(stockChainProvider),
       onRetry: () => ref.invalidate(stockChainProvider),
       builder: (chain) {
-        // Ortiqcha qatori bo'lsa, hamma kartochka bir xil balandroq.
-        final tileHeight = chain.steps.any((b) => b.over > 0) ? 180.0 : 150.0;
+        // Bosqichlar tartib bilan; bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
+        final byStep = {for (final s in chain.steps) s.step: s};
         final tiles = [
-          for (final s in chain.steps)
-            if (_chainStyle(s.step) case (final icon, final color))
+          for (final step in ChainStep.values)
+            if (byStep[step] case final s?)
               _ChainTile(
-                icon: icon,
-                color: color,
-                title: s.step == ChainStep.cutting
+                icon: _chainStyle(step).$1,
+                color: _chainStyle(step).$2,
+                title: step == ChainStep.cutting
                     ? l.cutStock
                     : context.tr(s.department.baseName),
                 value: l.pcsShort(s.balance),
                 today: s.today > 0 ? l.todayPlus(s.today) : null,
-                over: s.over > 0 ? l.overBy(s.over) : null,
-                height: tileHeight,
-                onTap: () => context.push(_chainRoute(s.step)),
+                onTap: () => context.push(_chainRoute(step, s.department.id)),
+              )
+            else if (step != ChainStep.packaging &&
+                (step == ChainStep.smallStore || chain.missing.contains(step)))
+              _ChainTile(
+                icon: _chainStyle(step).$1,
+                color: const Color(0xFF8E8E93),
+                title: step == ChainStep.cutting
+                    ? l.cutStock
+                    : context.tr(chainStepNames[step]!),
+                value: '+',
+                onTap: () => _addStep(context, ref, step),
               ),
         ];
         return Column(
           children: [
+            // Filialda hali bitta bo'lim yo'q: zanjirni bir bosishda yaratish.
+            if (chain.steps.isEmpty) ...[
+              GoldButton(
+                label: l.createChain,
+                icon: CupertinoIcons.add,
+                onPressed: () => _createChain(context, ref),
+              ),
+              const SizedBox(height: 10),
+            ],
             TileGrid(phoneColumns: tiles.length <= 4 ? 2 : 3, children: tiles),
             if (tiles.isNotEmpty) const SizedBox(height: 10),
             _MainStoreBar(chain: chain),
@@ -309,22 +449,18 @@ class _ChainTile extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onTap,
-    required this.height,
     this.today,
-    this.over,
   });
   final IconData icon;
   final Color color;
   final String title;
   final String value;
   final String? today;
-  final String? over;
-  final double height;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: height,
+    height: 150,
     child: Material(
       color: color,
       borderRadius: BorderRadius.circular(22),
@@ -345,10 +481,6 @@ class _ChainTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   _fit(value, 24, FontWeight.w800),
                   if (today != null) _fit(today!, 14, FontWeight.w500),
-                  if (over != null) ...[
-                    const SizedBox(height: 6),
-                    _OverPill(over!),
-                  ],
                 ],
               ),
             ),
@@ -367,30 +499,6 @@ Widget _fit(String text, double size, FontWeight weight) => FittedBox(
     style: TextStyle(fontSize: size, fontWeight: weight, color: Colors.white),
   ),
 );
-
-/// Qizil "N та ортиқча": bosqichga oldingisidan kelganidan ko'p yozilgan.
-class _OverPill extends StatelessWidget {
-  const _OverPill(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      text,
-      maxLines: 1,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.red,
-      ),
-    ),
-  );
-}
 
 /// Asosiy ombor: server qoldig'i; server bermasa — qadoqlangan minus sotilgan.
 class _MainStoreBar extends ConsumerWidget {
@@ -414,7 +522,9 @@ class _MainStoreBar extends ConsumerWidget {
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push(Routes.packaging),
+        onTap: chain.missing.contains(ChainStep.packaging)
+            ? () => _addStep(context, ref, ChainStep.packaging)
+            : () => context.push(Routes.packaging),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Row(
@@ -432,10 +542,6 @@ class _MainStoreBar extends ConsumerWidget {
                     _fit(l.mainStore, 20, FontWeight.w600),
                     if (chain.packedToday > 0)
                       _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w500),
-                    if (chain.packedOver > 0) ...[
-                      const SizedBox(height: 4),
-                      _OverPill(l.overBy(chain.packedOver)),
-                    ],
                   ],
                 ),
               ),
@@ -462,7 +568,9 @@ class _BranchBadge extends ConsumerWidget {
   );
 }
 
-/// Admin: hammaning yozuvlari, xodimlar, modellar. Boshqaruvchi: o'z yozuvlari.
+/// Admin va boshqaruvchi bir xil ishlaydi: yozuvlar, bo'limlar, xodimlar,
+/// modellar, mato ombori, bozorlik. Admin hamma filialni, boshqaruvchi o'z
+/// filialini ko'radi (server cheklaydi).
 class _ManagerList extends ConsumerWidget {
   const _ManagerList({required this.admin});
   final bool admin;
@@ -494,67 +602,54 @@ class _ManagerList extends ConsumerWidget {
           title: l.staff,
           onTap: () => context.push(Routes.staff),
         ),
-        if (admin) ...[
-          GroupRow(
-            icon: Icons.checkroom,
-            iconColor: AppColors.teal,
-            title: l.models,
-            onTap: () => context.go(Routes.models),
-          ),
-        ],
+        GroupRow(
+          icon: CupertinoIcons.chart_bar_alt_fill,
+          iconColor: AppColors.purple,
+          title: l.analytics,
+          onTap: () => context.push(Routes.analytics),
+        ),
+        GroupRow(
+          icon: Icons.checkroom,
+          iconColor: AppColors.teal,
+          title: l.models,
+          onTap: () => context.go(Routes.models),
+        ),
+        // Boshqaruvchida zakazlar pastki tabda turadi.
+        if (admin) _ordersRow(context, ref),
+        _fabricRow(context, ref),
+        _expensesRow(context, ref),
       ],
     );
   }
 }
 
-/// Boshliq: bugun nima bo'ldi — katta sonlar bilan.
-class _BossToday extends ConsumerWidget {
-  const _BossToday();
+typedef _BranchDepartmentTotal = ({Department department, int total});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final days = ref.watch(allDepartmentDaysProvider);
-    final sales = _salesToday(ref);
-    final sold = sales.fold<int>(0, (a, s) => a + s.quantity);
-    final revenue = sales.fold<Decimal>(
-      Decimal.zero,
-      (a, s) => a + (s.total ?? Decimal.zero),
-    );
-    return AsyncValueView(
-      value: days,
-      onRetry: () => ref.invalidate(allDepartmentDaysProvider),
-      builder: (list) => GroupSection(
-        title: l.today,
-        children: [
-          for (final (kind, d) in _stagesOf(list))
-            GroupRow(
-              icon: _stageStyle(kind).$1,
-              iconColor: _stageStyle(kind).$2,
-              title: context.tr(d.department.displayName),
-              value: l.pcsShort(d.total),
-              onTap: () => context.push(_stageRoutes[kind]!),
-            ),
-          _otherRow(context, list),
-          GroupRow(
-            icon: CupertinoIcons.bag_fill,
-            iconColor: AppColors.pink,
-            title: l.sold,
-            subtitle: revenue > Decimal.zero
-                ? l.revenue(fmtNum(revenue))
-                : null,
-            value: l.pcsShort(sold),
-            onTap: () => context.go(Routes.sales),
-          ),
-        ],
-      ),
-    );
+List<_BranchDepartmentTotal> _branchDepartmentTotals(
+  int branchId,
+  List<DepartmentDay> days, {
+  required bool api,
+}) {
+  final rows = <_BranchDepartmentTotal>[];
+  for (final day in days) {
+    final workers = day.workers
+        .where((w) => w.worker.branch == branchId)
+        .toList();
+    final workerTotal = workers.fold<int>(0, (sum, w) => sum + w.quantity);
+    if (api && day.department.branchId == branchId) {
+      rows.add((
+        department: day.department,
+        total: workers.isNotEmpty || day.total == 0 ? workerTotal : day.total,
+      ));
+    } else if (workerTotal > 0) {
+      rows.add((department: day.department, total: workerTotal));
+    }
   }
+  return rows;
 }
 
-/// Boshliq: har filial ishchilari bugun nechta qildi (kim yozganidan qat'i nazar).
-class _BranchSection extends ConsumerWidget {
-  const _BranchSection();
+class _BossDashboard extends ConsumerWidget {
+  const _BossDashboard();
 
   static const _colors = [
     AppColors.blue,
@@ -566,91 +661,340 @@ class _BranchSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final branches = ref.watch(branchesProvider).value;
-    if (branches == null || branches.length < 2) return const SizedBox.shrink();
+    final branches = ref.watch(branchesProvider);
+    final days = ref.watch(allDepartmentDaysProvider);
     final api = ref.watch(apiModeProvider);
-    // Bugungi son: serverda bo'lim filialiga, demo'da ishchi filialiga qarab.
-    int today(int branch) {
-      if (api) {
-        return (ref.watch(allDepartmentDaysProvider).value ?? const [])
-            .where((d) => d.department.branchId == branch)
-            .fold<int>(0, (a, d) => a + d.total);
-      }
-      final branchOf = {
-        for (final w in ref.watch(allWorkersProvider).value ?? const <Worker>[])
-          w.id: w.branch,
-      };
-      return (ref.watch(writtenTodayProvider).value?.entries ?? const [])
-          .where((e) => branchOf[e.workerId] == branch)
-          .fold<int>(0, (a, e) => a + e.quantity);
-    }
+    final periods = ref.watch(periodsProvider).value ?? const <SalaryPeriod>[];
+    final today = tashkentToday();
+    final currentPeriod = periods
+        .where((p) => !today.isBefore(p.start) && !today.isAfter(p.end))
+        .firstOrNull;
 
-    final staff = ref.watch(staffProvider).value ?? const [];
-    String? manager(int branch) {
-      final m = staff
-          .where(
-            (s) =>
-                s.role == Role.boshqaruvchi && s.active && s.branch == branch,
-          )
-          .map((s) => context.tr(s.fio));
-      return m.isEmpty ? null : m.join(', ');
-    }
-
-    return GroupSection(
-      title: l.byBranches,
-      children: [
-        for (var i = 0; i < branches.length; i++)
-          GroupRow(
-            icon: CupertinoIcons.building_2_fill,
-            iconColor: _colors[i % _colors.length],
-            title: branchName(context, branches[i].id, branches),
-            subtitle: manager(branches[i].id),
-            value: l.pcsShort(today(branches[i].id)),
-            onTap: () => context.push(Routes.todayEntries),
+    return AsyncValueView(
+      value: branches,
+      onRetry: () => ref.invalidate(branchesProvider),
+      builder: (list) {
+        if (list.isEmpty) return const SizedBox.shrink();
+        return AsyncValueView(
+          value: days,
+          onRetry: () => ref.invalidate(allDepartmentDaysProvider),
+          builder: (departmentDays) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text(
+                  l.byBranches,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: context.appPalette.text,
+                  ),
+                ),
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth >= 600
+                      ? (constraints.maxWidth - 12) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (var i = 0; i < list.length; i++)
+                        SizedBox(
+                          width: width,
+                          child: _BranchDashboardCard(
+                            branch: list[i],
+                            branches: list,
+                            color: _colors[i % _colors.length],
+                            rows: _branchDepartmentTotals(
+                              list[i].id,
+                              departmentDays,
+                              api: api,
+                            ),
+                            salaryPeriod: currentPeriod,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
-      ],
+        );
+      },
     );
   }
 }
 
-/// Joriy 15 kunlik davr: hisoblandi, to'landi, qoldiq.
-class _SalarySection extends ConsumerWidget {
-  const _SalarySection();
+class _BranchDashboardCard extends StatelessWidget {
+  const _BranchDashboardCard({
+    required this.branch,
+    required this.branches,
+    required this.color,
+    required this.rows,
+    required this.salaryPeriod,
+  });
+
+  final Branch branch;
+  final List<Branch> branches;
+  final Color color;
+  final List<_BranchDepartmentTotal> rows;
+  final SalaryPeriod? salaryPeriod;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final total = rows.fold<int>(0, (sum, row) => sum + row.total);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.appPalette.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            branchName(context, branch.id, branches),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: context.appPalette.text,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: 116,
+            height: 116,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.10),
+              border: Border.all(color: color, width: 4),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    l.pcsShort(total),
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: context.appPalette.text,
+                    ),
+                  ),
+                ),
+                Text(
+                  l.today,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.appPalette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    builder: (_) => _BranchReportSheet(
+                      branch: branch,
+                      branches: branches,
+                      rows: rows,
+                    ),
+                  ),
+                  icon: const Icon(CupertinoIcons.chart_bar),
+                  label: Text(l.reports, maxLines: 1),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final period = salaryPeriod;
+                    if (period == null) {
+                      context.go(Routes.salary);
+                      return;
+                    }
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (_) => _BranchSalarySheet(
+                        branch: branch,
+                        branches: branches,
+                        period: period,
+                      ),
+                    );
+                  },
+                  icon: const Icon(CupertinoIcons.creditcard),
+                  label: Text(l.salary, maxLines: 1),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BranchReportSheet extends StatelessWidget {
+  const _BranchReportSheet({
+    required this.branch,
+    required this.branches,
+    required this.rows,
+  });
+
+  final Branch branch;
+  final List<Branch> branches;
+  final List<_BranchDepartmentTotal> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final total = rows.fold<int>(0, (sum, row) => sum + row.total);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${branchName(context, branch.id, branches)} · ${l.reports}',
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            GroupSection(
+              title: l.today,
+              children: [
+                if (rows.isEmpty)
+                  const EmptyState()
+                else ...[
+                  for (final row in rows)
+                    GroupRow(
+                      title: context.tr(row.department.displayName),
+                      value: l.pcsShort(row.total),
+                    ),
+                  GroupRow(title: l.totalPieces, value: l.pcsShort(total)),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BranchSalarySheet extends ConsumerWidget {
+  const _BranchSalarySheet({
+    required this.branch,
+    required this.branches,
+    required this.period,
+  });
+
+  final Branch branch;
+  final List<Branch> branches;
+  final SalaryPeriod period;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final periods = ref.watch(periodsProvider).value;
-    if (periods == null || periods.isEmpty) return const SizedBox.shrink();
-    final today = tashkentToday();
-    final current = periods.firstWhere(
-      (p) => !today.isBefore(p.start) && !today.isAfter(p.end),
-      orElse: () => periods.last,
-    );
-    final report = ref.watch(salaryReportProvider(current.id)).value;
-    void open() => context.go(Routes.salary);
-    return GroupSection(
-      title: '${l.salary} · ${rangeLabel(context, current.start, current.end)}',
-      children: report == null
-          ? [GroupRow(title: l.loading)]
-          : [
-              GroupRow(
-                title: l.earned,
-                value: somText(context, report.totalPayable),
-                onTap: open,
-              ),
-              GroupRow(
-                title: l.paidLabel,
-                value: somText(context, report.totalPaid),
-                valueColor: context.appPalette.success,
-                onTap: open,
-              ),
-              GroupRow(
-                title: l.balanceLabel,
-                value: somText(context, report.totalPayable - report.totalPaid),
-                onTap: open,
-              ),
-            ],
+    final staff = ref.watch(staffProvider);
+    final report = ref.watch(salaryReportProvider(period.id));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: AsyncValueView(
+          value: staff,
+          onRetry: () => ref.invalidate(staffProvider),
+          builder: (members) => AsyncValueView(
+            value: report,
+            onRetry: () => ref.invalidate(salaryReportProvider(period.id)),
+            builder: (data) {
+              final ids = {
+                for (final member in members)
+                  if (member.branch == branch.id) member.id,
+              };
+              final rows = data.rows
+                  .where((row) => ids.contains(row.workerId))
+                  .toList();
+              final earned = rows.fold<Decimal>(
+                Decimal.zero,
+                (sum, row) => sum + row.total,
+              );
+              final paid = rows.fold<Decimal>(
+                Decimal.zero,
+                (sum, row) => sum + row.paid,
+              );
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${branchName(context, branch.id, branches)} · ${l.salary}',
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      rangeLabel(context, period.start, period.end),
+                      style: TextStyle(color: context.appPalette.muted),
+                    ),
+                    const SizedBox(height: 14),
+                    GroupSection(
+                      children: [
+                        GroupRow(
+                          title: l.earned,
+                          value: somText(context, earned),
+                        ),
+                        GroupRow(
+                          title: l.paidLabel,
+                          value: somText(context, paid),
+                        ),
+                        GroupRow(
+                          title: l.balanceLabel,
+                          value: somText(context, earned - paid),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (rows.isEmpty)
+                      const EmptyState()
+                    else
+                      GroupSection(
+                        children: [
+                          for (final row in rows)
+                            GroupRow(
+                              title: context.tr(row.fio),
+                              subtitle: l.pcs(row.pieces),
+                              value: somText(context, row.total),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
@@ -699,40 +1043,99 @@ class _BranchSalary extends ConsumerWidget {
   }
 }
 
-class _BossLinks extends ConsumerWidget {
-  const _BossLinks();
+class _BossActions extends ConsumerWidget {
+  const _BossActions();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    return GroupSection(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _fabricRow(context, ref),
-        _expensesRow(context, ref),
-        _ordersRow(context, ref),
-        GroupRow(
-          icon: CupertinoIcons.person_2_fill,
-          iconColor: AppColors.indigo,
-          title: l.staff,
-          onTap: () => context.go(Routes.staff),
+        GroupSection(
+          title: l.productionReport,
+          children: [
+            GroupRow(
+              icon: CupertinoIcons.add_circled_solid,
+              iconColor: AppColors.green,
+              title: l.workWriteTitle,
+              onTap: () => context.go(Routes.work),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.list_bullet,
+              iconColor: AppColors.blue,
+              title: l.todayWorkVolume,
+              onTap: () => context.push(Routes.todayEntries),
+            ),
+            for (final (kind, step) in _bossStages)
+              GroupRow(
+                icon: _chainStyle(step).$1,
+                iconColor: _chainStyle(step).$2,
+                title: context.tr(chainStepNames[step]!),
+                onTap: () => context.go(_stageRoutes[kind]!),
+              ),
+            GroupRow(
+              icon: CupertinoIcons.bag_fill,
+              iconColor: AppColors.pink,
+              title: l.salesReport,
+              onTap: () => context.go(Routes.sales),
+            ),
+          ],
         ),
-        GroupRow(
-          icon: Icons.checkroom,
-          iconColor: AppColors.teal,
-          title: l.models,
-          onTap: () => context.go(Routes.models),
+        GroupSection(
+          title: l.finance,
+          children: [
+            GroupRow(
+              icon: CupertinoIcons.creditcard_fill,
+              iconColor: AppColors.green,
+              title: l.salary,
+              onTap: () => context.go(Routes.salary),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.chart_bar_fill,
+              iconColor: AppColors.purple,
+              title: l.finance,
+              onTap: () => context.go(Routes.finance),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.doc_text,
+              iconColor: AppColors.blue,
+              title: l.reports,
+              onTap: () => context.go(Routes.reports),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.chart_bar_alt_fill,
+              iconColor: AppColors.orange,
+              title: l.analytics,
+              onTap: () => context.push(Routes.analytics),
+            ),
+          ],
         ),
-        GroupRow(
-          icon: CupertinoIcons.chart_bar_fill,
-          iconColor: AppColors.purple,
-          title: l.reports,
-          onTap: () => context.go(Routes.reports),
-        ),
-        GroupRow(
-          icon: CupertinoIcons.clock_fill,
-          iconColor: AppColors.gray,
-          title: l.auditLog,
-          onTap: () => context.go(Routes.audit),
+        GroupSection(
+          title: l.bossManagement,
+          children: [
+            _fabricRow(context, ref),
+            _expensesRow(context, ref),
+            _ordersRow(context, ref),
+            GroupRow(
+              icon: CupertinoIcons.person_2_fill,
+              iconColor: AppColors.indigo,
+              title: l.staff,
+              onTap: () => context.go(Routes.staff),
+            ),
+            GroupRow(
+              icon: Icons.checkroom,
+              iconColor: AppColors.teal,
+              title: l.models,
+              onTap: () => context.go(Routes.models),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.clock_fill,
+              iconColor: AppColors.gray,
+              title: l.auditLog,
+              onTap: () => context.go(Routes.audit),
+            ),
+          ],
         ),
       ],
     );
@@ -747,7 +1150,8 @@ class _SellerSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider).value;
-    final stock = ref.watch(stockProvider).value ?? const <StockRow>[];
+    final stockAsync = ref.watch(stockProvider);
+    final stock = stockAsync.value ?? const <StockRow>[];
     final grouped = <(int, int?), int>{};
     for (final s in stock) {
       grouped.update(
@@ -769,7 +1173,16 @@ class _SellerSection extends ConsumerWidget {
         GroupSection(
           title: l.readyStock,
           children: [
-            if (grouped.isEmpty) GroupRow(title: l.stockEmpty),
+            if (!stockAsync.hasValue)
+              stockAsync.hasError
+                  ? _errorRow(
+                      context,
+                      stockAsync.error!,
+                      () => ref.invalidate(stockProvider),
+                    )
+                  : GroupRow(title: l.loading)
+            else if (grouped.isEmpty)
+              GroupRow(title: l.stockEmpty),
             for (final MapEntry(key: (model, color), value: qty)
                 in grouped.entries)
               GroupRow(

@@ -19,6 +19,7 @@ abstract class OrderRepository {
     DateTime? deadline,
     String? note,
     List<OrderLine> lines,
+    int? branchId,
   });
   Future<void> setStatus(int id, OrderStatus status);
   Future<void> delete(int id);
@@ -46,6 +47,7 @@ class DemoOrderRepository implements OrderRepository {
     DateTime? deadline,
     String? note,
     List<OrderLine> lines = const [],
+    int? branchId,
   }) async {
     _d.store.orders.insert(
       0,
@@ -60,6 +62,7 @@ class DemoOrderRepository implements OrderRepository {
         status: OrderStatus.yangi,
         note: note,
         lines: lines,
+        branchId: branchId,
       ),
     );
     _d.notify();
@@ -68,6 +71,7 @@ class DemoOrderRepository implements OrderRepository {
   @override
   Future<void> setStatus(int id, OrderStatus status) async {
     final i = _d.store.orders.indexWhere((o) => o.id == id);
+    if (i < 0) throw const ApiException(status: 404);
     final o = _d.store.orders[i];
     _d.store.orders[i] = Order(
       id: o.id,
@@ -80,6 +84,7 @@ class DemoOrderRepository implements OrderRepository {
       status: status,
       note: o.note,
       lines: o.lines,
+      branchId: o.branchId,
     );
     _d.notify();
   }
@@ -125,6 +130,7 @@ class ApiOrderRepository implements OrderRepository {
       deadline: j['muddat'] == null ? null : parseDay(j['muddat'].toString()),
       status: status,
       note: j['izoh']?.toString(),
+      branchId: asInt(j['filial_id']),
       lines: [
         if (j['tarkib'] case final List rows)
           for (final r in rows.whereType<Map>())
@@ -184,6 +190,7 @@ class ApiOrderRepository implements OrderRepository {
     DateTime? deadline,
     String? note,
     List<OrderLine> lines = const [],
+    int? branchId,
   }) => apiCall(() async {
     await _dio.post(
       '/buyurtmalar',
@@ -191,6 +198,7 @@ class ApiOrderRepository implements OrderRepository {
         'model_id': modelId,
         'mijoz_id': ?await _customerId(customerName),
         'reja_soni': plan,
+        'filial_id': ?branchId,
         if (deadline != null) 'muddat': apiDate(deadline),
         if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
         if (lines.isNotEmpty)

@@ -321,6 +321,89 @@ class ProgressLine extends StatelessWidget {
   );
 }
 
+/// Dumaloq foiz halqasi: o'rtasida foiz yoki [label]. [percent] 0–100.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({
+    super.key,
+    required this.percent,
+    this.size = 64,
+    this.stroke = 8,
+    this.color,
+    this.label,
+  });
+  final double percent;
+  final double size;
+  final double stroke;
+  final Color? color;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final clamped = (percent / 100).clamp(0.0, 1.0);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(
+          value: clamped,
+          stroke: stroke,
+          track: p.surface2,
+          color: color ?? p.accent,
+        ),
+        child: Center(
+          child: Text(
+            label ?? '${percent.clamp(0, 100).round()}%',
+            style: TextStyle(
+              fontSize: size * 0.26,
+              fontWeight: FontWeight.w800,
+              color: p.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.value,
+    required this.stroke,
+    required this.track,
+    required this.color,
+  });
+  final double value;
+  final double stroke;
+  final Color track;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect =
+        Offset(stroke / 2, stroke / 2) &
+        Size(size.width - stroke, size.height - stroke);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, 6.2831853, false, base..color = track);
+    if (value > 0) {
+      canvas.drawArc(
+        rect,
+        -1.5707963,
+        6.2831853 * value,
+        false,
+        base..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color || old.track != track;
+}
+
 class MissingHint extends StatelessWidget {
   const MissingHint(this.fields, {super.key});
   final List<String> fields;
@@ -801,62 +884,74 @@ class GroupRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 66),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                IconBadge(icon: icon!, color: iconColor, size: 38),
-                const SizedBox(width: 16),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w500,
-                        color: context.appPalette.text,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          subtitle!,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: context.appPalette.muted,
-                          ),
+          // Qiymat qator kengligining ko'pi bilan 55% ini oladi: katta son va
+          // katta shriftda kichrayadi (toshib ketmaydi), nom ustuvor qoladi.
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                if (icon != null) ...[
+                  IconBadge(icon: icon!, color: iconColor, size: 38),
+                  const SizedBox(width: 16),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w500,
+                          color: context.appPalette.text,
                         ),
                       ),
-                  ],
-                ),
-              ),
-              if (value != null) ...[
-                const SizedBox(width: 10),
-                Text(
-                  value!,
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    color: valueColor,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            subtitle!,
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: context.appPalette.muted,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
+                if (value != null) ...[
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        value!,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          color: valueColor,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (onTap != null)
+                  Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 18,
+                      color: context.appPalette.chevron,
+                    ),
+                  )
+                else
+                  const SizedBox(width: 4),
               ],
-              if (onTap != null)
-                Padding(
-                  padding: EdgeInsets.only(left: 8),
-                  child: Icon(
-                    CupertinoIcons.chevron_forward,
-                    size: 18,
-                    color: context.appPalette.chevron,
-                  ),
-                )
-              else
-                const SizedBox(width: 4),
-            ],
+            ),
           ),
         ),
       ),

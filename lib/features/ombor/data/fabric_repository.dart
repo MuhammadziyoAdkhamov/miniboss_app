@@ -60,6 +60,7 @@ class DemoFabricRepository implements FabricRepository {
             name: e.name,
             unit: e.unit,
             stock: incoming ? e.stock + quantity : e.stock - quantity,
+            colorId: e.colorId,
           )
         else
           e,
@@ -72,7 +73,13 @@ class DemoFabricRepository implements FabricRepository {
     _d.store.fabrics = [
       for (final e in _d.store.fabrics)
         if (e.id == fabricId)
-          Fabric(id: e.id, name: e.name, unit: e.unit, stock: actual)
+          Fabric(
+            id: e.id,
+            name: e.name,
+            unit: e.unit,
+            stock: actual,
+            colorId: e.colorId,
+          )
         else
           e,
     ];
@@ -115,6 +122,7 @@ class ApiFabricRepository implements FabricRepository {
           name: j['nomi']?.toString() ?? '',
           unit: j['olchov']?.toString() ?? 'kg',
           stock: dec(j['qoldiq']),
+          colorId: asInt(j['rang_id']),
         ),
     ],
   );

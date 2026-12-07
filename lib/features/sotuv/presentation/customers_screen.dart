@@ -23,7 +23,7 @@ class CustomersScreen extends ConsumerWidget {
     if (name == null || name.length < 2) return;
     try {
       await ref.read(saleRepositoryProvider).addCustomer(name);
-      ref.invalidate(customersProvider);
+      if (context.mounted) ref.invalidate(customersProvider);
     } catch (e) {
       if (context.mounted) context.toastError(e);
     }
@@ -82,7 +82,7 @@ class CustomersScreen extends ConsumerWidget {
         await repo.deleteCustomer(c.id);
         if (context.mounted) context.toast(l.deleted);
       }
-      ref.invalidate(customersProvider);
+      if (context.mounted) ref.invalidate(customersProvider);
     } catch (e) {
       if (context.mounted) context.toastError(e);
     }

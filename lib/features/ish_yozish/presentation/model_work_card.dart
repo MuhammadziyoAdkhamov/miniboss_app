@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +20,7 @@ import '../../../core/utils/date_text.dart';
 import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
 import '../data/work_repository.dart';
+import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 
 /// Model kartasi: tarkiblar "+" bilan, pastida son va ish haqi hisobi.
@@ -31,7 +34,11 @@ class ModelWorkCard extends StatelessWidget {
     this.onTapItem,
     this.onEditModel,
     this.pendingIds = const {},
+    this.passed = const {},
   });
+
+  /// Yozuv id → keyingi bosqichga o'tgan dona (to'q yashil belgi uchun).
+  final Map<int, int> passed;
 
   final ModelWork work;
   final Catalog catalog;
@@ -46,16 +53,7 @@ class ModelWorkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final money = showMoney && work.rate != null;
-    final componentTotals = <String, int>{};
-    for (final item in work.items) {
-      final name = _partName(catalog, item);
-      componentTotals.update(
-        name.isEmpty ? l.workName : name,
-        (total) => total + item.quantity,
-        ifAbsent: () => item.quantity,
-      );
-    }
+    final money = showMoney && work.sum != null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -99,89 +97,56 @@ class ModelWorkCard extends StatelessWidget {
               ],
             ),
           ),
-          if (money)
+          if (money && work.rate != null && work.earned == null)
             Text(
               l.pieceRate(fmtNum(work.rate)),
               style: TextStyle(fontSize: 17, color: context.appPalette.muted),
             ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 4,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (var i = 0; i < work.items.length; i++) ...[
-                if (i > 0) const _Plus(),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 76,
-                      child: Text(
-                        context.tr(_partName(catalog, work.items[i])),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: context.appPalette.muted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    ColorQtyTile(
-                      item: work.items[i],
-                      catalog: catalog,
-                      pending: pendingIds.contains(work.items[i].entryId),
-                      onTap: onTapItem == null
-                          ? null
-                          : () => onTapItem!(work.items[i]),
-                    ),
-                  ],
-                ),
-              ],
-              if (onAdd != null) ...[
-                if (work.items.isNotEmpty) const SizedBox(width: 6),
-                _AddTile(onTap: onAdd!),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Divider(),
-          for (final entry in componentTotals.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      context.tr(entry.key),
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: context.appPalette.muted,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    l.pcsShort(entry.value),
+          for (var i = 0; i < work.items.length; i++) ...[
+            if (i > 0) const Divider(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.tr(_partName(catalog, work.items[i])),
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: context.appPalette.text,
                     ),
                   ),
-                ],
-              ),
+                ),
+                ColorQtyTile(
+                  item: work.items[i],
+                  catalog: catalog,
+                  pending: pendingIds.contains(work.items[i].entryId),
+                  passed: passed[work.items[i].entryId] ?? 0,
+                  onTap: onTapItem == null
+                      ? null
+                      : () => onTapItem!(work.items[i]),
+                ),
+              ],
             ),
-          const SizedBox(height: 8),
+          ],
+          if (onAdd != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _AddTile(onTap: onAdd!),
+            ),
+          ],
+          const SizedBox(height: 10),
+          const Divider(),
           Text(
-            money
+            money && work.rate != null && work.earned == null
                 ? l.workFormula(
                     fmtNum(work.rate),
                     work.quantity,
                     fmtNum(work.sum),
                   )
+                : money
+                ? '${l.workTotal(work.quantity)} · ${somText(context, work.sum!)}'
                 : l.workTotal(work.quantity),
             style: TextStyle(
               fontSize: 18,
@@ -217,19 +182,8 @@ int partTypeId(Catalog c, int typeId, String? note) {
       typeId;
 }
 
-class _Plus extends StatelessWidget {
-  const _Plus();
-
-  @override
-  Widget build(BuildContext context) => Text(
-    '+',
-    style: TextStyle(
-      fontSize: 18,
-      fontWeight: FontWeight.w700,
-      color: context.appPalette.muted,
-    ),
-  );
-}
+/// Keyingi bosqichga o'tkazilgan qism: to'q yashil.
+const _passedGreen = Color(0xFF1B6B3A);
 
 /// Rang katagi: tepada rang nomi, pastda katta son.
 class ColorQtyTile extends StatelessWidget {
@@ -239,24 +193,30 @@ class ColorQtyTile extends StatelessWidget {
     required this.catalog,
     this.onTap,
     this.pending = false,
+    this.passed = 0,
   });
   final ColorQty item;
   final Catalog catalog;
   final VoidCallback? onTap;
+
+  /// Keyingi bosqich qabul qilgan dona: hammasi o'tgan bo'lsa katak to'q yashil.
+  final int passed;
 
   /// Internetsiz yozilgan, serverga hali yetmagan yozuv.
   final bool pending;
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        catalog.colorValue(item.colorId) ?? context.appPalette.surface2;
-    final dark = color.computeLuminance() < 0.45;
+    final allPassed = passed > 0 && passed >= item.quantity;
+    final color = allPassed
+        ? _passedGreen
+        : catalog.colorValue(item.colorId) ?? context.appPalette.surface2;
+    final dark = allPassed || color.computeLuminance() < 0.45;
     final name = item.colorId == null
         ? '—'
         : context.tr(catalog.color(item.colorId));
     return Material(
-      color: context.appPalette.surface2,
+      color: allPassed ? _passedGreen : context.appPalette.surface2,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -288,13 +248,31 @@ class ColorQtyTile extends StatelessWidget {
                 child: FittedBox(
                   child: Text(
                     context.l10n.pcsShort(item.quantity),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
+                      color: allPassed ? Colors.white : null,
                     ),
                   ),
                 ),
               ),
+              if (passed > 0 && !allPassed)
+                Container(
+                  width: double.infinity,
+                  color: _passedGreen.withValues(alpha: 0.15),
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      context.l10n.passedPart(passed),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _passedGreen,
+                      ),
+                    ),
+                  ),
+                ),
               if (item.marker case final m?) _MarkerMark(m),
               if (pending) const _NotSentMark(),
             ],
@@ -384,13 +362,13 @@ class _AddTile extends StatelessWidget {
   );
 }
 
-/// Oynadan natija: qism (tur) id, rang, son va izoh ("" — izoh o'chadi,
-/// bichuvda qavat hisobi "20×25=500"). [delete] bo'lsa qolganlari ahamiyatsiz.
+/// Oynadan natija: qism (tur) id, rang, son va izoh (null — o'zgarmaydi,
+/// "" — izoh o'chadi). [delete] bo'lsa qolganlari ahamiyatsiz.
 typedef WorkItemResult = ({
   int typeId,
   int? colorId,
   int quantity,
-  String note,
+  String? note,
   bool delete,
   int? orderId,
   CutDetails? cut,
@@ -407,6 +385,7 @@ Future<WorkItemResult?> askWorkItem(
   required int modelId,
   ColorQty? initial,
   bool cutting = false,
+  Department? department,
 }) => showModalBottomSheet<WorkItemResult>(
   context: context,
   isScrollControlled: true,
@@ -416,6 +395,7 @@ Future<WorkItemResult?> askWorkItem(
     modelId: modelId,
     initial: initial,
     cutting: cutting,
+    department: department,
   ),
 );
 
@@ -425,11 +405,15 @@ class _ColorQtySheet extends ConsumerStatefulWidget {
     required this.modelId,
     required this.cutting,
     this.initial,
+    this.department,
   });
   final Catalog catalog;
   final int modelId;
   final ColorQty? initial;
   final bool cutting;
+
+  /// Ishchining bo'limi: oldingi bosqichdan kelgani va qoldiq shundan.
+  final Department? department;
 
   @override
   ConsumerState<_ColorQtySheet> createState() => _ColorQtySheetState();
@@ -555,8 +539,41 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
 
   int get _n => int.tryParse(_qty.text) ?? 0;
 
-  /// Eski yozuvdagi qavat izohi tahrirda saqlanib qoladi.
-  String get _note => _oldLayers?.note ?? '';
+  late final int? _initialType = widget.initial?.typeId == null
+      ? null
+      : partTypeId(
+          widget.catalog,
+          widget.initial!.typeId!,
+          widget.initial!.componentName,
+        );
+
+  /// Tahrirlanayotgan yozuvning o'zi [a] hisobida "yozilgan"ga kirganmi —
+  /// kirgan bo'lsa, uning soni qoldiqqa qaytariladi.
+  int _own(Availability a) {
+    final i = widget.initial;
+    if (i == null) return 0;
+    if (a.byPart && _initialType != _type) return 0;
+    if (a.byColor && i.colorId != _color) return 0;
+    return i.quantity;
+  }
+
+  /// Tahrirda izoh o'zgarmaydi (null). Faqat eski izoh qo'lda yozilgan qism
+  /// nomi bo'lib, qism boshqasiga almashsa — o'chadi (aks holda yangi qism
+  /// o'rniga eski nom ko'rinib qoladi).
+  String? get _note {
+    final initial = widget.initial;
+    if (initial == null) return '';
+    final old = initial.componentName?.trim() ?? '';
+    if (old.isEmpty || _oldLayers != null || initial.typeId == null) {
+      return null;
+    }
+    final initialType = partTypeId(
+      widget.catalog,
+      initial.typeId!,
+      initial.componentName,
+    );
+    return _type != initialType ? '' : null;
+  }
 
   Future<void> _addPart() async {
     final l = context.l10n;
@@ -580,6 +597,28 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     final l = context.l10n;
     final c = ref.watch(catalogProvider).value ?? widget.catalog;
     final type = _type;
+    // Oldingi bosqichdan kelgani: qism va rang tanlansa — shular bo'yicha.
+    final dept = widget.department;
+    final chain = dept == null ? null : ref.watch(stockChainProvider).value;
+    Availability? avail({int? typeId, int? colorId}) => chain?.availableFor(
+      dept!,
+      widget.modelId,
+      typeId: typeId,
+      colorId: colorId,
+    );
+    final a = avail(typeId: type, colorId: _color);
+    final limit = a == null ? null : math.max(0, a.left + _own(a));
+    final over = limit != null && _n > limit;
+    String? partLeft(int typeId) => switch (avail(typeId: typeId)) {
+      final x? when x.byPart => l.pcsShort(math.max(0, x.left)),
+      _ => null,
+    };
+    String? colorLeft(int colorId) => type == null
+        ? null
+        : switch (avail(typeId: type, colorId: colorId)) {
+            final x? when x.byColor => l.pcsShort(math.max(0, x.left)),
+            _ => null,
+          };
     // Yangi yozuvda shu modelning faol zakazlari (tahrirda zakaz o'zgarmaydi).
     final orders = widget.initial != null
         ? const <Order>[]
@@ -629,7 +668,8 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                         label: Text(
                           [
                             '№${o.id}',
-                            if (o.customerName != null) o.customerName!,
+                            if (o.customerName != null)
+                              context.tr(o.customerName!),
                             if (o.deadline != null) shortDate(o.deadline!),
                           ].join(' · '),
                           style: const TextStyle(fontSize: 16),
@@ -657,23 +697,30 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
               ],
               label(l.partLabel),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              Column(
                 children: [
                   for (final t in c.types)
-                    _ItemChip(
-                      item: t,
-                      selected: type == t.id,
+                    GroupRow(
+                      title: context.tr(t.name),
+                      icon: type == t.id
+                          ? CupertinoIcons.checkmark_circle_fill
+                          : CupertinoIcons.circle,
+                      iconColor: type == t.id
+                          ? context.appPalette.accent
+                          : context.appPalette.muted,
+                      value: partLeft(t.id),
                       onTap: () => setState(() => _type = t.id),
                       onLongPress: () => editType(context, t),
                     ),
-                  ActionChip(
-                    avatar: const Icon(CupertinoIcons.plus),
-                    label: Text(l.addPart),
-                    onPressed: _addPart,
-                  ),
                 ],
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _addPart,
+                  icon: const Icon(CupertinoIcons.add),
+                  label: Text(l.addPart),
+                ),
               ),
               if (type == null)
                 Padding(
@@ -698,6 +745,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     _ItemChip(
                       item: col,
                       dot: true,
+                      count: colorLeft(col.id),
                       selected: _color == col.id,
                       onTap: () {
                         setState(
@@ -748,9 +796,37 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.muted,
                   ),
+                  enabledBorder: over
+                      ? UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: context.appPalette.danger,
+                            width: 2,
+                          ),
+                        )
+                      : null,
+                  focusedBorder: over
+                      ? UnderlineInputBorder(
+                          borderSide: BorderSide(
+                            color: context.appPalette.danger,
+                            width: 2,
+                          ),
+                        )
+                      : null,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
+              if (a != null && limit != null)
+                _ChainInfo(
+                  from: context.tr(a.from.displayName),
+                  part: [
+                    if (a.byPart && type != null) context.tr(c.type(type)),
+                    if (a.byColor) context.tr(c.color(_color)),
+                  ].join(' · '),
+                  came: a.came,
+                  done: a.done - _own(a),
+                  left: limit,
+                  over: over,
+                ),
               if (widget.cutting && widget.initial == null) ...[
                 const SizedBox(height: 12),
                 _CutFields(
@@ -805,7 +881,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
               GoldButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
-                onPressed: type == null || _n <= 0
+                onPressed: type == null || _n <= 0 || over
                     ? null
                     : () => Navigator.pop<WorkItemResult>(context, (
                         typeId: type,
@@ -829,7 +905,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     typeId: type ?? 0,
                     colorId: _color,
                     quantity: 0,
-                    note: '',
+                    note: null,
                     delete: true,
                     orderId: null,
                     cut: null,
@@ -847,6 +923,65 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
   }
 }
 
+/// Son ostida: qayerdan nechta kelgan, nechtasi yozilgan va qancha qoldi.
+/// Ko'p yozilsa — qizil, saqlash tugmasi o'chadi.
+class _ChainInfo extends StatelessWidget {
+  const _ChainInfo({
+    required this.from,
+    required this.part,
+    required this.came,
+    required this.done,
+    required this.left,
+    required this.over,
+  });
+  final String from;
+  final String part;
+  final int came;
+  final int done;
+  final int left;
+  final bool over;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final color = over || left == 0 ? p.danger : AppColors.green;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              if (part.isNotEmpty) part,
+              l.chainCame(from, came, done),
+            ].join(' · '),
+            style: TextStyle(fontSize: 16, color: p.muted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            over
+                ? l.chainOnlyLeft(left)
+                : left == 0
+                ? l.chainNoneLeft(from)
+                : l.chainLeft(left),
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ItemChip extends StatelessWidget {
   const _ItemChip({
     required this.item,
@@ -854,12 +989,16 @@ class _ItemChip extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.dot = false,
+    this.count,
   });
   final CatalogItem item;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final bool dot;
+
+  /// Shu qism/rangdan qolgani ("120 ta") — oldingi bosqich yozgan bo'lsa.
+  final String? count;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -913,6 +1052,19 @@ class _ItemChip extends StatelessWidget {
                 ),
               ),
             ),
+            if (count != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                count!,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? context.appPalette.onAccent
+                      : AppColors.green,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -921,22 +1073,49 @@ class _ItemChip extends StatelessWidget {
 }
 
 /// Modelni tanlash: bosish — tanlash, bosib turish — tahrirlash.
-Future<int?> askModel(BuildContext context, {bool showMoney = false}) =>
-    showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _ModelPicker(showMoney: showMoney),
-    );
+Future<int?> askModel(
+  BuildContext context, {
+  bool showMoney = false,
+  Department? department,
+}) => showModalBottomSheet<int>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  builder: (_) => _ModelPicker(showMoney: showMoney, department: department),
+);
 
 class _ModelPicker extends ConsumerWidget {
-  const _ModelPicker({required this.showMoney});
+  const _ModelPicker({required this.showMoney, this.department});
   final bool showMoney;
+
+  /// Ishchining bo'limi: har model yonida oldingi bosqichdan qolgani chiqadi.
+  final Department? department;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final models = ref.watch(catalogProvider).value?.models ?? const [];
+    final all = ref.watch(catalogProvider).value?.models ?? const [];
+    final dept = department;
+    final chain = dept == null ? null : ref.watch(stockChainProvider).value;
+    // Qoldig'i bor modellar tepada; null — tekshirilmaydi (son ko'rsatilmaydi).
+    final left = <int, int?>{
+      for (final m in all)
+        m.id: chain == null
+            ? null
+            : switch (chain.availableFor(dept!, m.id)) {
+                final a? => math.max(0, a.left),
+                _ => null,
+              },
+    };
+    final models = [...all]
+      ..sort((a, b) {
+        int rank(int id) => switch (left[id]) {
+          final n? when n > 0 => 0,
+          null => 1,
+          _ => 2,
+        };
+        return rank(a.id).compareTo(rank(b.id));
+      });
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -978,7 +1157,18 @@ class _ModelPicker extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      if (showMoney && m.rate != null)
+                      if (left[m.id] case final n?)
+                        Text(
+                          l.pcsShort(n),
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: n > 0
+                                ? AppColors.green
+                                : context.appPalette.muted,
+                          ),
+                        )
+                      else if (showMoney && m.rate != null)
                         Text(
                           l.pieceRate(fmtNum(m.rate)),
                           style: TextStyle(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -37,6 +38,14 @@ class OfflineWriter {
     String path,
     Map<String, dynamic>? body,
   ) async {
+    final db = _ref.read(databaseProvider);
+    // Navbatda eski amallar bo'lsa, yangisi ham navbat oxiriga qo'yiladi:
+    // aks holda keyinroq yuborilgan eski PUT yangi tahrirni ustidan yozadi.
+    if ((await db.pendingOutbox()).isNotEmpty) {
+      await _enqueue(method, path, body);
+      unawaited(_ref.read(syncProvider.notifier).requestSync());
+      return const Queued();
+    }
     try {
       final r = await apiCall(
         () => _ref
@@ -47,21 +56,27 @@ class OfflineWriter {
               options: Options(method: method),
             ),
       );
-      _ref.read(syncProvider.notifier).requestSync();
+      unawaited(_ref.read(syncProvider.notifier).requestSync());
       return Sent(r.data);
     } on ApiException catch (e) {
       if (!e.isNetwork) rethrow;
-      await _ref
-          .read(databaseProvider)
-          .enqueue(
-            const Uuid().v4(),
-            method,
-            path,
-            body == null ? null : jsonEncode(body),
-          );
+      await _enqueue(method, path, body);
       return const Queued();
     }
   }
+
+  Future<void> _enqueue(
+    String method,
+    String path,
+    Map<String, dynamic>? body,
+  ) => _ref
+      .read(databaseProvider)
+      .enqueue(
+        const Uuid().v4(),
+        method,
+        path,
+        body == null ? null : jsonEncode(body),
+      );
 }
 
 final offlineWriterProvider = Provider((ref) => OfflineWriter(ref));

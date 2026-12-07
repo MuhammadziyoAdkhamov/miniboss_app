@@ -684,24 +684,6 @@ abstract class AppL10n {
   /// **'бугун +{n}'**
   String todayPlus(Object n);
 
-  /// No description provided for @overBy.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'{n} та ортиқча'**
-  String overBy(Object n);
-
-  /// No description provided for @chainOver.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'{from}дан бу моделдан фақат {left} та келган. Барибир {n} та ёзилсинми?'**
-  String chainOver(Object from, Object left, Object n);
-
-  /// No description provided for @writeAnyway.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'Барибир ёзиш'**
-  String get writeAnyway;
-
   /// No description provided for @ok.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1037,6 +1019,42 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Нархи (1 дона)'**
   String get unitPrice;
+
+  /// No description provided for @setPrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 комплект иш ҳақи'**
+  String get setPrice;
+
+  /// No description provided for @setPriceAction.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Комплект нархини белгилаш'**
+  String get setPriceAction;
+
+  /// No description provided for @priceMustBePositive.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Комплект иш ҳақи 0 дан катта бўлиши керак.'**
+  String get priceMustBePositive;
+
+  /// No description provided for @setPriceHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жами нарх филиалдаги барча қисм ва бўлимларга тенг тақсимланади. Кейин ҳар бирини алоҳида ўзгартириш мумкин.'**
+  String get setPriceHint;
+
+  /// No description provided for @departmentsNeedBranch.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин комплект нархини киритинг.'**
+  String get departmentsNeedBranch;
+
+  /// No description provided for @noPriceTargets.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нархни тақсимлаш учун бўлим ва маҳсулот қисмлари керак.'**
+  String get noPriceTargets;
 
   /// No description provided for @totalSum.
   ///
@@ -1938,6 +1956,12 @@ abstract class AppL10n {
   /// **'Молия'**
   String get finance;
 
+  /// No description provided for @bossManagement.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бошқарув'**
+  String get bossManagement;
+
   /// No description provided for @income.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -2025,7 +2049,7 @@ abstract class AppL10n {
   /// No description provided for @topWorkers.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Энг кўп ишлаганлар'**
+  /// **'Энг фаол ишчилар'**
   String get topWorkers;
 
   /// No description provided for @topCustomers.
@@ -2189,6 +2213,180 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ёзув сақланди, лекин расм юкланмади. Ёзувни очиб расмни қайта қўшинг'**
   String get markerFailed;
+
+  /// No description provided for @noColorChoice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Рангсиз'**
+  String get noColorChoice;
+
+  /// No description provided for @noSizeChoice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Размерсиз'**
+  String get noSizeChoice;
+
+  /// No description provided for @loginPhoneInvalid.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Телефон рақамини +998 ва 9 рақам билан киритинг'**
+  String get loginPhoneInvalid;
+
+  /// No description provided for @loginPasswordEmpty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Паролни киритинг'**
+  String get loginPasswordEmpty;
+
+  /// No description provided for @workEntry.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш ёзуви'**
+  String get workEntry;
+
+  /// No description provided for @closePeriodAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Давр ёпилсинми? Ёпилгандан кейин бонус ва жарима ўзгармайди.'**
+  String get closePeriodAsk;
+
+  /// No description provided for @reopenPeriodAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Давр қайта очилсинми?'**
+  String get reopenPeriodAsk;
+
+  /// No description provided for @reasonMin3.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сабабни камида 3 ҳарф билан ёзинг'**
+  String get reasonMin3;
+
+  /// No description provided for @fileOpenFailed.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Файл сақланди, лекин очиб бўлмади'**
+  String get fileOpenFailed;
+
+  /// No description provided for @invalidAmount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сумма нотўғри: фақат рақам, масалан 1 500 000'**
+  String get invalidAmount;
+
+  /// No description provided for @chainCame.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{from}дан {came} та келди, {done} та ёзилган'**
+  String chainCame(Object came, Object done, Object from);
+
+  /// No description provided for @chainLeft.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Яна {n} та ёзиш мумкин'**
+  String chainLeft(Object n);
+
+  /// No description provided for @chainOnlyLeft.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Фақат {n} та қолди'**
+  String chainOnlyLeft(Object n);
+
+  /// No description provided for @chainNoneLeft.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{from}дан ҳаммаси ёзилган, қолмади'**
+  String chainNoneLeft(Object from);
+
+  /// No description provided for @addDepartment.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бўлим қўшиш'**
+  String get addDepartment;
+
+  /// No description provided for @departmentName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бўлим номи'**
+  String get departmentName;
+
+  /// No description provided for @otherName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бошқа ном'**
+  String get otherName;
+
+  /// No description provided for @createChain.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичув → Упаковка занжирини яратиш'**
+  String get createChain;
+
+  /// No description provided for @createChainAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бу филиалда Бичув, Тикув, Чистка, Дазмол ва Упаковка бўлимлари яратилсинми?'**
+  String get createChainAsk;
+
+  /// No description provided for @addDepartmentNamed.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'«{name}» бўлими қўшилсинми?'**
+  String addDepartmentNamed(Object name);
+
+  /// No description provided for @passedPart.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та ўтди'**
+  String passedPart(Object n);
+
+  /// No description provided for @passedLegend.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тўқ яшил — кейинги босқичга ўтказилган'**
+  String get passedLegend;
+
+  /// No description provided for @history.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тарих'**
+  String get history;
+
+  /// No description provided for @pcsTotal.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жами'**
+  String get pcsTotal;
+
+  /// No description provided for @workDays.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш кунлари'**
+  String get workDays;
+
+  /// No description provided for @perDayAvg.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кунига ўртача'**
+  String get perDayAvg;
+
+  /// No description provided for @sumTotal.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сумма'**
+  String get sumTotal;
+
+  /// No description provided for @analytics.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таҳлил'**
+  String get analytics;
+
+  /// No description provided for @lastDays.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} кун'**
+  String lastDays(Object n);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

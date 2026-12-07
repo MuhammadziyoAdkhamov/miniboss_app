@@ -8,6 +8,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_text.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
@@ -16,8 +17,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../data/expense_repository.dart';
 import '../domain/expense_models.dart';
 
-Decimal? _money(String s) =>
-    Decimal.tryParse(s.replaceAll(' ', '').replaceAll(',', '.'));
+Decimal? _money(String s) => parseMoney(s);
 
 /// Bozorlik: omborchi bozordan nima olib kelgani va qancha to'lagani.
 /// Bos hammasini ko'radi va xato yozilganini sabab bilan bekor qiladi.

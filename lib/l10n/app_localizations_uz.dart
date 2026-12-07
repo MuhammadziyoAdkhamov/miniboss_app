@@ -337,19 +337,6 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
-  String overBy(Object n) {
-    return '$n ta ortiqcha';
-  }
-
-  @override
-  String chainOver(Object from, Object left, Object n) {
-    return '${from}dan bu modeldan faqat $left ta kelgan. Baribir $n ta yozilsinmi?';
-  }
-
-  @override
-  String get writeAnyway => 'Baribir yozish';
-
-  @override
   String get ok => 'Tayyor';
 
   @override
@@ -530,6 +517,28 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get unitPrice => 'Narxi (1 dona)';
+
+  @override
+  String get setPrice => '1 komplekt ish haqi';
+
+  @override
+  String get setPriceAction => 'Komplekt narxini belgilash';
+
+  @override
+  String get priceMustBePositive =>
+      'Komplekt ish haqi 0 dan katta bo‘lishi kerak.';
+
+  @override
+  String get setPriceHint =>
+      'Jami narx filialdagi barcha qismlar va bo‘limlarga teng taqsimlanadi. Keyin har birini alohida o‘zgartirish mumkin.';
+
+  @override
+  String get departmentsNeedBranch =>
+      'Avval har bir bo‘limni o‘z filialiga biriktiring, keyin komplekt narxini kiriting.';
+
+  @override
+  String get noPriceTargets =>
+      'Narxni taqsimlash uchun bo‘lim va mahsulot qismlari kerak.';
 
   @override
   String totalSum(Object sum) {
@@ -1024,6 +1033,9 @@ class AppL10nUz extends AppL10n {
   String get finance => 'Moliya';
 
   @override
+  String get bossManagement => 'Boshqaruv';
+
+  @override
   String get income => 'Tushum';
 
   @override
@@ -1066,7 +1078,7 @@ class AppL10nUz extends AppL10n {
   String get sales => 'Sotuv';
 
   @override
-  String get topWorkers => 'Eng koʻp ishlaganlar';
+  String get topWorkers => 'Eng faol ishchilar';
 
   @override
   String get topCustomers => 'Mijozlar';
@@ -1156,6 +1168,110 @@ class AppL10nUz extends AppL10n {
   @override
   String get markerFailed =>
       'Yozuv saqlandi, lekin rasm yuklanmadi. Yozuvni ochib rasmni qayta qoʻshing';
+
+  @override
+  String get noColorChoice => 'Rangsiz';
+
+  @override
+  String get noSizeChoice => 'Razmersiz';
+
+  @override
+  String get loginPhoneInvalid =>
+      'Telefon raqamini +998 va 9 raqam bilan kiriting';
+
+  @override
+  String get loginPasswordEmpty => 'Parolni kiriting';
+
+  @override
+  String get workEntry => 'Ish yozuvi';
+
+  @override
+  String get closePeriodAsk =>
+      'Davr yopilsinmi? Yopilgandan keyin bonus va jarima oʻzgarmaydi.';
+
+  @override
+  String get reopenPeriodAsk => 'Davr qayta ochilsinmi?';
+
+  @override
+  String get reasonMin3 => 'Sababni kamida 3 harf bilan yozing';
+
+  @override
+  String get fileOpenFailed => 'Fayl saqlandi, lekin ochib boʻlmadi';
+
+  @override
+  String get invalidAmount => 'Summa notoʻgʻri: faqat raqam, masalan 1 500 000';
+
+  @override
+  String chainCame(Object came, Object done, Object from) {
+    return '${from}dan $came ta keldi, $done ta yozilgan';
+  }
+
+  @override
+  String chainLeft(Object n) {
+    return 'Yana $n ta yozish mumkin';
+  }
+
+  @override
+  String chainOnlyLeft(Object n) {
+    return 'Faqat $n ta qoldi';
+  }
+
+  @override
+  String chainNoneLeft(Object from) {
+    return '${from}dan hammasi yozilgan, qolmadi';
+  }
+
+  @override
+  String get addDepartment => 'Boʻlim qoʻshish';
+
+  @override
+  String get departmentName => 'Boʻlim nomi';
+
+  @override
+  String get otherName => 'Boshqa nom';
+
+  @override
+  String get createChain => 'Bichuv → Upakovka zanjirini yaratish';
+
+  @override
+  String get createChainAsk =>
+      'Bu filialda Bichuv, Tikuv, Chistka, Dazmol va Upakovka boʻlimlari yaratilsinmi?';
+
+  @override
+  String addDepartmentNamed(Object name) {
+    return '«$name» boʻlimi qoʻshilsinmi?';
+  }
+
+  @override
+  String passedPart(Object n) {
+    return '$n ta oʻtdi';
+  }
+
+  @override
+  String get passedLegend => 'Toʻq yashil — keyingi bosqichga oʻtkazilgan';
+
+  @override
+  String get history => 'Tarix';
+
+  @override
+  String get pcsTotal => 'Jami';
+
+  @override
+  String get workDays => 'Ish kunlari';
+
+  @override
+  String get perDayAvg => 'Kuniga oʻrtacha';
+
+  @override
+  String get sumTotal => 'Summa';
+
+  @override
+  String get analytics => 'Tahlil';
+
+  @override
+  String lastDays(Object n) {
+    return '$n kun';
+  }
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -1489,19 +1605,6 @@ class AppL10nUzCyrl extends AppL10nUz {
   }
 
   @override
-  String overBy(Object n) {
-    return '$n та ортиқча';
-  }
-
-  @override
-  String chainOver(Object from, Object left, Object n) {
-    return '$fromдан бу моделдан фақат $left та келган. Барибир $n та ёзилсинми?';
-  }
-
-  @override
-  String get writeAnyway => 'Барибир ёзиш';
-
-  @override
   String get ok => 'Тайёр';
 
   @override
@@ -1682,6 +1785,28 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get unitPrice => 'Нархи (1 дона)';
+
+  @override
+  String get setPrice => '1 комплект иш ҳақи';
+
+  @override
+  String get setPriceAction => 'Комплект нархини белгилаш';
+
+  @override
+  String get priceMustBePositive =>
+      'Комплект иш ҳақи 0 дан катта бўлиши керак.';
+
+  @override
+  String get setPriceHint =>
+      'Жами нарх филиалдаги барча қисм ва бўлимларга тенг тақсимланади. Кейин ҳар бирини алоҳида ўзгартириш мумкин.';
+
+  @override
+  String get departmentsNeedBranch =>
+      'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин комплект нархини киритинг.';
+
+  @override
+  String get noPriceTargets =>
+      'Нархни тақсимлаш учун бўлим ва маҳсулот қисмлари керак.';
 
   @override
   String totalSum(Object sum) {
@@ -2175,6 +2300,9 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get finance => 'Молия';
 
   @override
+  String get bossManagement => 'Бошқарув';
+
+  @override
   String get income => 'Тушум';
 
   @override
@@ -2217,7 +2345,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get sales => 'Сотув';
 
   @override
-  String get topWorkers => 'Энг кўп ишлаганлар';
+  String get topWorkers => 'Энг фаол ишчилар';
 
   @override
   String get topCustomers => 'Мижозлар';
@@ -2307,4 +2435,108 @@ class AppL10nUzCyrl extends AppL10nUz {
   @override
   String get markerFailed =>
       'Ёзув сақланди, лекин расм юкланмади. Ёзувни очиб расмни қайта қўшинг';
+
+  @override
+  String get noColorChoice => 'Рангсиз';
+
+  @override
+  String get noSizeChoice => 'Размерсиз';
+
+  @override
+  String get loginPhoneInvalid =>
+      'Телефон рақамини +998 ва 9 рақам билан киритинг';
+
+  @override
+  String get loginPasswordEmpty => 'Паролни киритинг';
+
+  @override
+  String get workEntry => 'Иш ёзуви';
+
+  @override
+  String get closePeriodAsk =>
+      'Давр ёпилсинми? Ёпилгандан кейин бонус ва жарима ўзгармайди.';
+
+  @override
+  String get reopenPeriodAsk => 'Давр қайта очилсинми?';
+
+  @override
+  String get reasonMin3 => 'Сабабни камида 3 ҳарф билан ёзинг';
+
+  @override
+  String get fileOpenFailed => 'Файл сақланди, лекин очиб бўлмади';
+
+  @override
+  String get invalidAmount => 'Сумма нотўғри: фақат рақам, масалан 1 500 000';
+
+  @override
+  String chainCame(Object came, Object done, Object from) {
+    return '$fromдан $came та келди, $done та ёзилган';
+  }
+
+  @override
+  String chainLeft(Object n) {
+    return 'Яна $n та ёзиш мумкин';
+  }
+
+  @override
+  String chainOnlyLeft(Object n) {
+    return 'Фақат $n та қолди';
+  }
+
+  @override
+  String chainNoneLeft(Object from) {
+    return '$fromдан ҳаммаси ёзилган, қолмади';
+  }
+
+  @override
+  String get addDepartment => 'Бўлим қўшиш';
+
+  @override
+  String get departmentName => 'Бўлим номи';
+
+  @override
+  String get otherName => 'Бошқа ном';
+
+  @override
+  String get createChain => 'Бичув → Упаковка занжирини яратиш';
+
+  @override
+  String get createChainAsk =>
+      'Бу филиалда Бичув, Тикув, Чистка, Дазмол ва Упаковка бўлимлари яратилсинми?';
+
+  @override
+  String addDepartmentNamed(Object name) {
+    return '«$name» бўлими қўшилсинми?';
+  }
+
+  @override
+  String passedPart(Object n) {
+    return '$n та ўтди';
+  }
+
+  @override
+  String get passedLegend => 'Тўқ яшил — кейинги босқичга ўтказилган';
+
+  @override
+  String get history => 'Тарих';
+
+  @override
+  String get pcsTotal => 'Жами';
+
+  @override
+  String get workDays => 'Иш кунлари';
+
+  @override
+  String get perDayAvg => 'Кунига ўртача';
+
+  @override
+  String get sumTotal => 'Сумма';
+
+  @override
+  String get analytics => 'Таҳлил';
+
+  @override
+  String lastDays(Object n) {
+    return '$n кун';
+  }
 }

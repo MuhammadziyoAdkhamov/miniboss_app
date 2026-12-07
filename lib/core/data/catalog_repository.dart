@@ -148,6 +148,7 @@ class ApiCatalogRepository implements CatalogRepository {
           rate: j['narx'] == null ? null : dec(j['narx']),
           photo: (j['rasm_kichik_url'] ?? j['rasm_url'])?.toString(),
           photoFull: j['rasm_url']?.toString(),
+          branchId: asInt(j['filial_id']),
         ),
   ];
 
@@ -175,8 +176,14 @@ class ApiCatalogRepository implements CatalogRepository {
   Future<int> saveModel(CatalogItem item) async {
     final r = await apiCall(
       () => item.id == 0
-          ? _dio.post('/modellar', data: {'nomi': item.name})
-          : _dio.put('/modellar/${item.id}', data: {'nomi': item.name}),
+          ? _dio.post(
+              '/modellar',
+              data: {'nomi': item.name, 'filial_id': ?item.branchId},
+            )
+          : _dio.put(
+              '/modellar/${item.id}',
+              data: {'nomi': item.name, 'filial_id': ?item.branchId},
+            ),
     );
     _ref.invalidate(catalogProvider);
     return asInt((r.data as Map?)?['id']) ?? item.id;
@@ -221,26 +228,42 @@ class ApiCatalogRepository implements CatalogRepository {
       _write(() => _dio.delete('/mahsulot-turlari/$id'));
 
   @override
-  Future<void> setModelPhoto(int modelId, String filePath) => _write(
-    () async => _dio.put(
+  Future<void> setModelPhoto(int modelId, String filePath) => _write(() async {
+    // Baytlar XFile orqali: telefonda ham, web'da (blob) ham ishlaydi.
+    final file = XFile(filePath);
+    final type = _imageSubtype(file);
+    return _dio.put(
       '/modellar/$modelId/rasm',
       data: FormData.fromMap({
-        // Baytlar XFile orqali: telefonda ham, web'da (blob) ham ishlaydi.
         'fayl': MultipartFile.fromBytes(
-          await XFile(filePath).readAsBytes(),
-          filename: 'rasm.${filePath.split('.').last.toLowerCase()}',
-          contentType: DioMediaType('image', switch (filePath
-              .split('.')
-              .last
-              .toLowerCase()) {
-            'png' => 'png',
-            'webp' => 'webp',
-            _ => 'jpeg',
-          }),
+          await file.readAsBytes(),
+          filename: 'rasm.${type == 'jpeg' ? 'jpg' : type}',
+          contentType: DioMediaType('image', type),
         ),
       }),
-    ),
-  );
+    );
+  });
+}
+
+/// Rasm turi (jpeg/png/webp). Web'da yo'l blob URL bo'ladi — unda kengaytma
+/// fayl nomidan yoki MIME turidan olinadi; topilmasa jpeg.
+String _imageSubtype(XFile file) {
+  String? ext(String s) {
+    final i = s.lastIndexOf('.');
+    if (i < 0) return null;
+    final e = s.substring(i + 1).toLowerCase();
+    return RegExp(r'^[a-z0-9]{1,4}$').hasMatch(e) ? e : null;
+  }
+
+  final e =
+      ext(file.path) ??
+      ext(file.name) ??
+      file.mimeType?.split('/').last.toLowerCase();
+  return switch (e) {
+    'png' => 'png',
+    'webp' => 'webp',
+    _ => 'jpeg',
+  };
 }
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(

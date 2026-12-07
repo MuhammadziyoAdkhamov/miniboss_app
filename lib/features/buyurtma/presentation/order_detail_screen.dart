@@ -10,7 +10,6 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
-import '../../auth/domain/user.dart';
 import '../../catalog/presentation/model_photo.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -26,7 +25,7 @@ class OrderDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final state = ref.watch(authProvider);
-    final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
+    final canManage = state is AuthLoggedIn && state.user.role.managesOrders;
     final order = ref.watch(orderProvider(id));
     final catalog = ref.watch(catalogProvider).value;
     final chain = ref.watch(stockChainProvider).value;
@@ -175,7 +174,7 @@ class OrderDetailScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            if (isBos &&
+            if (canManage &&
                 (o.status == OrderStatus.yangi ||
                     o.status == OrderStatus.jarayonda))
               Row(
@@ -230,7 +229,14 @@ class OrderDetailScreen extends ConsumerWidget {
         Expanded(
           child: Text(k, style: TextStyle(color: context.appPalette.muted)),
         ),
-        Text(v, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            v,
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
       ],
     ),
   );

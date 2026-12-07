@@ -66,6 +66,12 @@ class FinanceScreen extends ConsumerWidget {
                 '/hisobotlar/sotuv/excel?dan=${apiDate(range.from)}&gacha=${apiDate(range.to)}',
             fileName: 'sotuv.xlsx',
           ),
+          // Mato hisoboti
+          ExcelButton(
+            path:
+                '/hisobotlar/mato/excel?dan=${apiDate(range.from)}&gacha=${apiDate(range.to)}',
+            fileName: 'mato.xlsx',
+          ),
         ],
       ),
     );
@@ -139,6 +145,7 @@ class _Money extends StatelessWidget {
               title: l.salaryPaid,
               value: somText(context, s.salaryPaid),
             ),
+            GroupRow(title: l.purchases, value: somText(context, s.purchases)),
             GroupRow(
               title: l.customersDebt,
               value: somText(context, s.debt),

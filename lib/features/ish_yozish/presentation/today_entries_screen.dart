@@ -39,8 +39,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
   /// Boshliq va admin boshqa kunni ko'rishi uchun (null — bugun).
   DateTime? _day;
 
-  /// Oldingi bosqichdan kelganidan ko'p bo'lib ketsa so'raydi (ishchi
-  /// sahifasidagi tekshiruv bilan bir xil).
+  /// Oldingi bosqichdan kelganidan ko'p bo'lsa yozdirmaydi.
   Future<bool> _fitsChain(
     BuildContext context,
     WidgetRef ref,
@@ -59,17 +58,15 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     } on Object {
       return true;
     }
-    final a = chain.available(dept, e.modelId);
-    if (a == null || extra <= a.left || !context.mounted) return true;
-    return confirmDialog(
-      context,
-      context.l10n.chainOver(
-        context.tr(a.from.displayName),
-        max(0, a.left),
-        quantity,
-      ),
-      confirmLabel: context.l10n.writeAnyway,
+    final a = chain.availableFor(
+      dept,
+      e.modelId,
+      typeId: e.typeId,
+      colorId: e.colorId,
     );
+    if (a == null || extra <= a.left || !context.mounted) return true;
+    context.toast(context.l10n.chainOnlyLeft(e.quantity + max(0, a.left)));
+    return false;
   }
 
   Future<void> _editQuantity(
@@ -154,7 +151,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
       children: [
         IconButton(
           iconSize: 30,
-          onPressed: () => go(shown.subtract(const Duration(days: 1))),
+          onPressed: () => go(DateTime(shown.year, shown.month, shown.day - 1)),
           icon: const Icon(CupertinoIcons.chevron_left),
         ),
         Expanded(
@@ -177,7 +174,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
         IconButton(
           iconSize: 30,
           onPressed: shown.isBefore(today)
-              ? () => go(shown.add(const Duration(days: 1)))
+              ? () => go(DateTime(shown.year, shown.month, shown.day + 1))
               : null,
           icon: const Icon(CupertinoIcons.chevron_right),
         ),

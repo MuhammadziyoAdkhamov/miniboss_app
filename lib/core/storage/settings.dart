@@ -42,19 +42,28 @@ class SettingsNotifier extends Notifier<AppSettings> {
   static const _kLocale = 'locale', _kBase = 'base_url', _kTheme = 'theme_mode';
 
   /// Telefonda — asosiy server. Web'da — sayt qaysi serverdan ochilgan bo'lsa
-  /// o'sha (masalan https://189.74.101.44/app → https://189.74.101.44):
+  /// o'sha (masalan https://189-74-101-44.sslip.io/app → uning origin'i):
   /// bir manzil bo'lgani uchun CORS sozlash kerak emas.
   static String get defaultBaseUrl =>
       kIsWeb && Uri.base.scheme.startsWith('http')
       ? Uri.base.origin
-      : 'https://189.74.101.44';
+      : 'https://189-74-101-44.sslip.io';
 
   @override
   AppSettings build() {
     final p = ref.watch(sharedPrefsProvider);
+    final savedBase = p.getString(_kBase);
+    final baseUrl = savedBase == 'https://189.74.101.44'
+        ? defaultBaseUrl
+        : savedBase ?? defaultBaseUrl;
+    if (savedBase != null && savedBase != baseUrl) {
+      Future<void>.microtask(() async {
+        await p.setString(_kBase, baseUrl);
+      });
+    }
     return AppSettings(
       locale: p.getString(_kLocale) == 'latn' ? kLatn : kCyrl,
-      baseUrl: p.getString(_kBase) ?? defaultBaseUrl,
+      baseUrl: baseUrl,
       theme: AppThemeMode.values.firstWhere(
         (mode) => mode.name == p.getString(_kTheme),
         orElse: () => AppThemeMode.light,

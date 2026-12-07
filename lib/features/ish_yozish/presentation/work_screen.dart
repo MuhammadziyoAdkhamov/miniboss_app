@@ -1,7 +1,7 @@
-import 'dart:math';
-
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show IconButton, OutlinedButton;
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -18,7 +18,6 @@ import '../../catalog/presentation/models_screen.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/work_repository.dart';
-import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
 
@@ -66,7 +65,20 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 : context.tr(departmentName))
           : context.tr(_worker!.fio),
       activePath: Routes.work,
-      onBack: _worker == null ? null : _clear,
+      actions: [
+        if (_worker != null)
+          IconButton(
+            tooltip: l.history,
+            onPressed: () =>
+                context.push(Routes.workerHistory(_worker!.id, _worker!.fio)),
+            icon: const Icon(CupertinoIcons.time, size: 26),
+          ),
+      ],
+      onBack: _worker != null
+          ? _clear
+          : (widget.departmentId == null && _dept != null
+                ? () => setState(() => _dept = null)
+                : null),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -101,8 +113,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final l = context.l10n;
     return AsyncValueView(
       value: ref.watch(workersProvider(dept)),
+      onRetry: () => ref.invalidate(workersProvider(dept)),
       builder: (workers) {
-        if (title != null && workers.isEmpty) return const SizedBox.shrink();
+        if (workers.isEmpty) {
+          return title != null ? const SizedBox.shrink() : const EmptyState();
+        }
         final day = ref.watch(departmentDayProvider(dept)).value;
         final done = {
           for (final w in day?.workers ?? const <WorkerDay>[])
@@ -123,20 +138,107 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     );
   }
 
+  /// Bo'lim nomini so'raydi: tayyor nomlar (hali yo'qlari) yoki o'z nomi.
+  Future<void> _addDepartment(
+    BuildContext context,
+    List<Department> all,
+  ) async {
+    final l = context.l10n;
+    final presets = [for (final names in missingPresets(all).values) ...names];
+    String? name;
+    if (presets.isNotEmpty) {
+      final picked = await showCupertinoModalPopup<String>(
+        context: context,
+        builder: (ctx) => CupertinoActionSheet(
+          actions: [
+            for (final p in presets)
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(ctx, p),
+                child: Text(ctx.tr(p)),
+              ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: Text(l.otherName),
+            ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l.cancel),
+          ),
+        ),
+      );
+      if (picked == null || !context.mounted) return;
+      name = picked.isEmpty ? null : picked;
+      if (picked.isEmpty) {
+        name = await askText(
+          context,
+          title: l.addDepartment,
+          label: l.departmentName,
+        );
+      }
+    } else {
+      name = await askText(
+        context,
+        title: l.addDepartment,
+        label: l.departmentName,
+      );
+    }
+    if (name == null || name.trim().length < 2 || !context.mounted) return;
+    try {
+      await ref.read(workRepositoryProvider).createDepartment(name);
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+    }
+  }
+
+  /// Bo'limlar oddiy ro'yxatda (filial bo'yicha bo'limlarga ajratilgan).
+  Widget _departmentList(BuildContext context, List<Department> list) {
+    final days = ref.watch(allDepartmentDaysProvider).value;
+    final totals = {
+      for (final d in days ?? const <DepartmentDay>[]) d.department.id: d.total,
+    };
+    final l = context.l10n;
+    final groups = <String?, List<Department>>{};
+    for (final d in list) {
+      groups.putIfAbsent(d.branchName, () => []).add(d);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final MapEntry(:key, :value) in groups.entries) ...[
+          GroupSection(
+            title: key == null ? null : context.tr(key),
+            children: [
+              for (final d in value)
+                GroupRow(
+                  title: context.tr(d.displayName),
+                  value: (totals[d.id] ?? 0) > 0
+                      ? l.pcsShort(totals[d.id]!)
+                      : null,
+                  onTap: () => setState(() => _dept = d.id),
+                ),
+            ],
+          ),
+          const SizedBox(height: 22),
+        ],
+        OutlinedButton.icon(
+          onPressed: () => _addDepartment(context, list),
+          icon: const Icon(CupertinoIcons.add),
+          label: Text(l.addDepartment),
+        ),
+      ],
+    );
+  }
+
   Widget _pickWorker(BuildContext context) {
     final depts = ref.watch(departmentsProvider);
     return PageList(
       children: [
-        if (widget.departmentId == null)
+        if (widget.departmentId == null && _dept == null)
           AsyncValueView(
             value: depts,
-            builder: (list) => ChoiceGroup<int>(
-              choices: [
-                for (final d in list) Choice(d.id, context.tr(d.displayName)),
-              ],
-              value: _dept,
-              onChanged: (v) => setState(() => _dept = v),
-            ),
+            onRetry: () => ref.invalidate(departmentsProvider),
+            builder: (list) => _departmentList(context, list),
           ),
         if (_dept != null) _deptWorkers(context, _dept!),
         for (final d in _extraDepartments(depts.value ?? const []))
@@ -182,37 +284,6 @@ class _WorkerDay extends ConsumerWidget {
         stageGroupOf(dept, mainStages(all)) == StageKind.cutting;
   }
 
-  /// Oldingi bosqichdan kelganidan ko'p yozilsa so'raydi ("100 ta bor, 120
-  /// yozilyapti"). [extra] — qo'shilayotgan son (tahrirda — farqi).
-  Future<bool> _fitsChain(
-    BuildContext context,
-    WidgetRef ref,
-    int modelId,
-    int extra,
-    int quantity,
-  ) async {
-    if (extra <= 0) return true;
-    final dept = _dept(_departments(ref));
-    if (dept == null) return true;
-    final StockChain chain;
-    try {
-      chain = await ref.read(stockChainProvider.future);
-    } on Object {
-      return true;
-    }
-    final a = chain.available(dept, modelId);
-    if (a == null || extra <= a.left || !context.mounted) return true;
-    return confirmDialog(
-      context,
-      context.l10n.chainOver(
-        context.tr(a.from.displayName),
-        max(0, a.left),
-        quantity,
-      ),
-      confirmLabel: context.l10n.writeAnyway,
-    );
-  }
-
   Future<void> _add(
     BuildContext context,
     WidgetRef ref,
@@ -224,12 +295,9 @@ class _WorkerDay extends ConsumerWidget {
       catalog: c,
       modelId: modelId,
       cutting: _isCutting(ref),
+      department: _dept(_departments(ref)),
     );
     if (r == null || !context.mounted) return;
-    if (!await _fitsChain(context, ref, modelId, r.quantity, r.quantity)) {
-      return;
-    }
-    if (!context.mounted) return;
     await _run(context, ref, (repo) async {
       final int? id;
       try {
@@ -253,6 +321,11 @@ class _WorkerDay extends ConsumerWidget {
           return;
         }
         rethrow;
+      }
+      if (r.markerPath != null && id == null) {
+        // Yozuv saqlandi, lekin server id'sini qaytarmadi: rasm biriktirilmadi.
+        if (context.mounted) context.toast(context.l10n.markerFailed);
+        return;
       }
       if (r.markerPath case final p? when id != null) {
         try {
@@ -292,6 +365,7 @@ class _WorkerDay extends ConsumerWidget {
       modelId: modelId,
       initial: item,
       cutting: _isCutting(ref),
+      department: _dept(_departments(ref)),
     );
     if (r == null || item.entryId == null || !context.mounted) return;
     if (r.delete &&
@@ -303,17 +377,11 @@ class _WorkerDay extends ConsumerWidget {
             !context.mounted)) {
       return;
     }
-    if (!r.delete &&
-        !await _fitsChain(
-          context,
-          ref,
-          modelId,
-          r.quantity - item.quantity,
-          r.quantity,
-        )) {
-      return;
-    }
-    if (!context.mounted) return;
+    // Oyna qismni shu qiymatdan boshlaydi (eski yozuvda izohdagi nom bo'yicha):
+    // qism tanlanmagan bo'lsa yozuv almashtirilmasin.
+    final initialType = item.typeId == null
+        ? null
+        : partTypeId(c, item.typeId!, item.componentName);
     await _run(
       context,
       ref,
@@ -324,7 +392,7 @@ class _WorkerDay extends ConsumerWidget {
               quantity: r.quantity,
               // Qism va rang o'zgarmasa — yozuv almashtirilmaydi (oddiy PUT,
               // internetsiz ham navbatga tushadi).
-              typeId: r.typeId == item.typeId ? null : r.typeId,
+              typeId: r.typeId == initialType ? null : r.typeId,
               colorId: r.colorId == item.colorId ? null : r.colorId,
               note: r.note,
               clearColor: r.colorId == null && item.colorId != null,
@@ -337,9 +405,11 @@ class _WorkerDay extends ConsumerWidget {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider);
     final entries = ref.watch(workerEntriesProvider(_range));
+    final chain = ref.watch(stockChainProvider).value;
 
     return AsyncValueView(
       value: catalog,
+      onRetry: () => ref.invalidate(catalogProvider),
       builder: (c) => AsyncValueView(
         value: entries,
         onRetry: () => ref.invalidate(workerEntriesProvider(_range)),
@@ -347,6 +417,12 @@ class _WorkerDay extends ConsumerWidget {
           final pendingIds = {
             for (final e in list)
               if (e.pending) e.id,
+          };
+          // Keyingi bosqichga o'tgan qismlar (to'q yashil).
+          final passed = {
+            if (chain != null)
+              for (final e in list)
+                if (chain.passedOf(e.id) > 0) e.id: chain.passedOf(e.id),
           };
           final works = groupByModel(list, c.rate);
           final qty = works.fold<int>(0, (a, w) => a + w.quantity);
@@ -386,6 +462,14 @@ class _WorkerDay extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (passed.isNotEmpty)
+                Text(
+                  l.passedLegend,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: context.appPalette.muted,
+                  ),
+                ),
               if (works.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -404,6 +488,7 @@ class _WorkerDay extends ConsumerWidget {
                   catalog: c,
                   showMoney: showMoney,
                   pendingIds: pendingIds,
+                  passed: passed,
                   onAdd: () => _add(context, ref, c, w.modelId),
                   onTapItem: (item) =>
                       _edit(context, ref, c, w.modelId, item, list),
@@ -418,7 +503,11 @@ class _WorkerDay extends ConsumerWidget {
                 label: works.isEmpty ? l.addWork : l.addModel,
                 icon: CupertinoIcons.add,
                 onPressed: () async {
-                  final m = await askModel(context, showMoney: showMoney);
+                  final m = await askModel(
+                    context,
+                    showMoney: showMoney,
+                    department: _dept(_departments(ref)),
+                  );
                   if (m != null && context.mounted) {
                     await _add(context, ref, c, m);
                   }
@@ -444,7 +533,11 @@ class StageWorkScreen extends ConsumerWidget {
     return depts.when(
       data: (list) => WorkScreen(departmentId: mainStages(list)[kind]?.id),
       error: (_, _) => const WorkScreen(),
-      loading: () => const Center(child: CupertinoActivityIndicator()),
+      loading: () => AppShell(
+        title: context.l10n.workWriteTitle,
+        activePath: Routes.work,
+        child: const Center(child: CupertinoActivityIndicator()),
+      ),
     );
   }
 }

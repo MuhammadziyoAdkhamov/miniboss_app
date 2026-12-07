@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/catalog_repository.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/date_text.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
+import '../../../core/widgets/kit.dart';
+import '../../../core/widgets/ui.dart';
+import '../../ish_yozish/data/work_repository.dart';
+import '../../ish_yozish/domain/stock_chain.dart';
+import '../../ish_yozish/domain/work_models.dart';
+
+Color _stepColor(ChainStep s) => switch (s) {
+  ChainStep.cutting => AppColors.orange,
+  ChainStep.sewing => AppColors.blue,
+  ChainStep.smallStore => const Color(0xFF5E7A9A),
+  ChainStep.cleaning => AppColors.purple,
+  ChainStep.ironing => AppColors.teal,
+  ChainStep.packaging => AppColors.green,
+};
+
+/// Tahlil (pulsiz): zanjir bo'ylab foizlar halqalarda, tanlangan bosqich
+/// bo'yicha kunlik ustunlar, eng faol ishchilar va modellar.
+class AnalyticsScreen extends ConsumerStatefulWidget {
+  const AnalyticsScreen({super.key});
+
+  @override
+  ConsumerState<AnalyticsScreen> createState() => _AnalyticsScreenState();
+}
+
+class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
+  int _days = 7;
+  ChainStep? _step;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final entries = ref.watch(allEntriesProvider);
+    final depts = ref.watch(departmentsProvider).value ?? const <Department>[];
+    final chain = ref.watch(stockChainProvider).value;
+    final catalog = ref.watch(catalogProvider).value;
+    final workers = ref.watch(allWorkersProvider).value ?? const <Worker>[];
+
+    final steps = [
+      for (final s in ChainStep.values)
+        if (depts.any((d) => chainStepOf(d) == s)) s,
+    ];
+    final sel =
+        _step ??
+        (steps.contains(ChainStep.sewing)
+            ? ChainStep.sewing
+            : steps.firstOrNull);
+    String stepName(ChainStep s) => context.tr(
+      depts.where((d) => chainStepOf(d) == s).firstOrNull?.baseName ?? '',
+    );
+
+    return AppShell(
+      title: l.analytics,
+      activePath: Routes.analytics,
+      child: AsyncValueView(
+        value: entries,
+        onRetry: () => ref.invalidate(allEntriesProvider),
+        builder: (all) {
+          final stepOf = {for (final d in depts) d.id: chainStepOf(d)};
+          final today = tashkentToday();
+          final from = today.subtract(Duration(days: _days - 1));
+          final mine = [
+            for (final e in all)
+              if (stepOf[e.departmentId] == sel &&
+                  !e.date.isBefore(from) &&
+                  !e.date.isAfter(today))
+                e,
+          ];
+          final byDay = <DateTime, int>{};
+          final byWorker = <int, int>{};
+          final byModel = <int, int>{};
+          for (final e in mine) {
+            byDay[e.date] = (byDay[e.date] ?? 0) + e.quantity;
+            byWorker[e.workerId] = (byWorker[e.workerId] ?? 0) + e.quantity;
+            byModel[e.modelId] = (byModel[e.modelId] ?? 0) + e.quantity;
+          }
+          final total = byDay.values.fold(0, (a, b) => a + b);
+          return PageList(
+            spacing: 22,
+            onRefresh: () => ref.invalidate(allEntriesProvider),
+            children: [
+              if (chain != null && steps.isNotEmpty)
+                _Rings(chain: chain, steps: steps, name: stepName),
+              if (steps.isNotEmpty)
+                ChoiceGroup<ChainStep>(
+                  choices: [for (final s in steps) Choice(s, stepName(s))],
+                  value: sel,
+                  onChanged: (v) => setState(() => _step = v),
+                ),
+              ChoiceGroup<int>(
+                choices: [
+                  Choice(7, l.lastDays(7)),
+                  Choice(14, l.lastDays(14)),
+                  Choice(30, l.lastDays(30)),
+                ],
+                value: _days,
+                onChanged: (v) => setState(() => _days = v),
+              ),
+              _Summary(
+                total: total,
+                days: byDay.length,
+                color: sel == null ? AppColors.blue : _stepColor(sel),
+              ),
+              _Bars(
+                from: from,
+                days: _days,
+                byDay: byDay,
+                color: sel == null ? AppColors.blue : _stepColor(sel),
+              ),
+              if (byWorker.isNotEmpty)
+                GroupSection(
+                  title: l.topWorkers,
+                  children: [
+                    for (final e in _top(byWorker))
+                      GroupRow(
+                        title: context.tr(
+                          workers
+                                  .where((w) => w.id == e.key)
+                                  .firstOrNull
+                                  ?.fio ??
+                              '#${e.key}',
+                        ),
+                        value: l.pcsShort(e.value),
+                      ),
+                  ],
+                ),
+              if (byModel.isNotEmpty && catalog != null)
+                GroupSection(
+                  title: l.models,
+                  children: [
+                    for (final e in _top(byModel))
+                      GroupRow(
+                        title: context.tr(catalog.model(e.key)),
+                        value: l.pcsShort(e.value),
+                      ),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<MapEntry<int, int>> _top(Map<int, int> m) =>
+      (m.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+          .take(5)
+          .toList();
+}
+
+/// Zanjir: har bosqich bichuvga nisbatan necha foiz (halqa).
+class _Rings extends StatelessWidget {
+  const _Rings({required this.chain, required this.steps, required this.name});
+  final StockChain chain;
+  final List<ChainStep> steps;
+  final String Function(ChainStep) name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final base = chain.totalOf(ChainStep.cutting);
+    return Wrap(
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        for (final s in steps)
+          SizedBox(
+            width: 96,
+            child: Column(
+              children: [
+                ProgressRing(
+                  size: 84,
+                  stroke: 10,
+                  color: _stepColor(s),
+                  percent: s == ChainStep.cutting
+                      ? 100
+                      : (base == 0 ? 0 : chain.totalOf(s) * 100 / base),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  name(s),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  l.pcsShort(chain.totalOf(s)),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.appPalette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.total,
+    required this.days,
+    required this.color,
+  });
+  final int total;
+  final int days;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    Widget card(String label, String value) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 15, color: p.muted)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        card(l.pcsTotal, l.pcsShort(total)),
+        const SizedBox(width: 10),
+        card(l.perDayAvg, l.pcsShort(days == 0 ? 0 : (total / days).round())),
+      ],
+    );
+  }
+}
+
+/// Kunlik ustunlar: har kun uchun bitta; bugun to'liq rangda, qolganlari
+/// biroz och. Bosilsa kun va soni ko'rinadi.
+class _Bars extends StatefulWidget {
+  const _Bars({
+    required this.from,
+    required this.days,
+    required this.byDay,
+    required this.color,
+  });
+  final DateTime from;
+  final int days;
+  final Map<DateTime, int> byDay;
+  final Color color;
+
+  @override
+  State<_Bars> createState() => _BarsState();
+}
+
+class _BarsState extends State<_Bars> {
+  int? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final days = [
+      for (var i = 0; i < widget.days; i++)
+        DateTime(widget.from.year, widget.from.month, widget.from.day + i),
+    ];
+    final max = widget.byDay.values.fold(0, (a, b) => a > b ? a : b);
+    final pick = _picked;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            pick == null
+                ? l.byDays
+                : '${dayHeading(context, days[pick])}: ${l.pcsShort(widget.byDay[days[pick]] ?? 0)}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 140,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < days.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _picked = i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Container(
+                              height: max == 0
+                                  ? 3
+                                  : 3 +
+                                        110 *
+                                            ((widget.byDay[days[i]] ?? 0) /
+                                                max),
+                              decoration: BoxDecoration(
+                                color: i == days.length - 1 || i == pick
+                                    ? widget.color
+                                    : widget.color.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            if (widget.days <= 14)
+                              Text(
+                                '${days[i].day}',
+                                style: TextStyle(fontSize: 12, color: p.muted),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

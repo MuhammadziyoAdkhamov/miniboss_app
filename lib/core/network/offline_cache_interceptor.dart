@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../data/local/database.dart';
 import '../utils/format.dart';
@@ -13,18 +14,30 @@ import '../utils/format.dart';
 /// Chiqishda (`AppDatabase.wipe`) hammasi o'chadi, boshqa xodim ko'rmaydi.
 /// Fayl (bytes) javoblari saqlanmaydi.
 class OfflineCacheInterceptor extends Interceptor {
-  OfflineCacheInterceptor(this._db);
+  OfflineCacheInterceptor(this._db, {this.userId});
 
   final AppDatabase Function() _db;
+
+  /// Joriy foydalanuvchi id'si: kalitga qo'shiladi, shunda bir xodimning
+  /// saqlangan javobi boshqasiga (offline paytda) ko'rsatilmaydi.
+  final Object? Function()? userId;
 
   /// `extra` dagi belgi: javob xotiradan olingan.
   static const fromCache = 'offline_cache';
 
   /// "Bugun" javoblari faqat o'sha kuni ishlatiladi: kechagi son bugungidek
   /// ko'rinib qolmasin.
-  static String _key(RequestOptions o) => o.path.contains('bugun')
-      ? 'http:${apiDate(tashkentToday())}:${o.uri}'
-      : 'http:${o.uri}';
+  String _key(RequestOptions o) {
+    final id = userId;
+    final u = id == null ? '' : 'u${id() ?? '-'}:';
+    return o.path.contains('bugun')
+        ? 'http:$u${apiDate(tashkentToday())}:${o.uri}'
+        : 'http:$u${o.uri}';
+  }
+
+  /// Testlar uchun: so'rovning xotiradagi kaliti.
+  @visibleForTesting
+  String keyFor(RequestOptions o) => _key(o);
 
   static bool _cacheable(RequestOptions o) =>
       o.method.toUpperCase() == 'GET' &&

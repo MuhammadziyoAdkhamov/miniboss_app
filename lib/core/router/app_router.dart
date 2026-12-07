@@ -9,6 +9,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/pin_screen.dart';
 import '../../features/buyurtma/presentation/order_detail_screen.dart';
 import '../../features/buyurtma/presentation/orders_screen.dart';
+import '../../features/hisobot/presentation/reports_screen.dart';
 import '../../features/moliya/presentation/finance_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/ish_yozish/presentation/department_screen.dart';
@@ -30,6 +31,8 @@ import '../../features/xodimlar/presentation/permissions_screen.dart';
 import '../../features/xodimlar/presentation/staff_screen.dart';
 import '../../features/catalog/presentation/models_screen.dart';
 import '../../features/catalog/presentation/photos_screen.dart';
+import '../../features/ish_yozish/presentation/worker_history_screen.dart';
+import '../../features/hisobot/presentation/analytics_screen.dart';
 import 'routes.dart';
 
 export 'routes.dart';
@@ -40,18 +43,21 @@ const _access = <String, Set<Role>>{
   Routes.work: _writers,
   Routes.todayEntries: _writers,
   '/bolim': _writers,
+  '/ishchi': _writers,
+  '/bosqich': _writers,
   Routes.myWork: {Role.tikuvchi},
   Routes.sale: {Role.sotuvchi},
   Routes.sales: {Role.bos, Role.sotuvchi},
   Routes.customers: {Role.sotuvchi},
-  Routes.fabric: {Role.bos, Role.omborchi},
-  Routes.expenses: {Role.bos, Role.omborchi},
+  Routes.fabric: {Role.bos, Role.admin, Role.boshqaruvchi, Role.omborchi},
+  Routes.expenses: {Role.bos, Role.admin, Role.boshqaruvchi, Role.omborchi},
   Routes.salary: {Role.bos},
   Routes.mySalary: {Role.sotuvchi, Role.tikuvchi},
-  Routes.orders: {Role.bos, Role.sotuvchi, Role.boshqaruvchi},
+  Routes.orders: {Role.bos, Role.admin, Role.sotuvchi, Role.boshqaruvchi},
   Routes.photos: {Role.bos, Role.admin, Role.boshqaruvchi},
   Routes.staff: {Role.bos, Role.admin, Role.boshqaruvchi},
   Routes.reports: {Role.bos},
+  Routes.analytics: _writers,
   Routes.finance: {Role.bos},
   Routes.permissions: {Role.bos},
   Routes.passwords: {Role.bos},
@@ -66,7 +72,7 @@ const _access = <String, Set<Role>>{
   Routes.cutting: _writers,
   Routes.sewing: _writers,
   Routes.packaging: _writers,
-  Routes.models: {Role.bos, Role.admin},
+  Routes.models: _writers,
 };
 
 bool _allowed(String loc, Role role) {
@@ -130,6 +136,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.departmentPattern,
         builder: (_, s) => DepartmentScreen(id: _id(s)),
       ),
+      GoRoute(
+        path: Routes.stagePattern,
+        builder: (_, s) => WorkScreen(departmentId: _id(s)),
+      ),
+      GoRoute(
+        path: Routes.workerHistoryPattern,
+        builder: (_, s) => WorkerHistoryScreen(
+          workerId: _id(s),
+          fio: s.uri.queryParameters['fio'],
+        ),
+      ),
       GoRoute(path: Routes.myWork, builder: (_, _) => const MyWorkScreen()),
       GoRoute(path: Routes.sale, builder: (_, _) => const SaleScreen()),
       GoRoute(path: Routes.sales, builder: (_, _) => const SalesScreen()),
@@ -147,7 +164,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => OrderDetailScreen(id: _id(s)),
       ),
       GoRoute(path: Routes.staff, builder: (_, _) => const StaffScreen()),
-      GoRoute(path: Routes.reports, builder: (_, _) => const FinanceScreen()),
+      GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen()),
+      GoRoute(
+        path: Routes.analytics,
+        builder: (_, _) => const AnalyticsScreen(),
+      ),
       GoRoute(
         path: Routes.permissions,
         builder: (_, _) => const PermissionsScreen(),

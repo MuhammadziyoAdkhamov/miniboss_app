@@ -31,12 +31,19 @@ class MySalaryScreen extends ConsumerWidget {
               style: TextStyle(fontSize: 17, color: context.appPalette.muted),
             ),
           ),
-          Text(
-            somText(context, value),
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: color,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                somText(context, value),
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
             ),
           ),
         ],

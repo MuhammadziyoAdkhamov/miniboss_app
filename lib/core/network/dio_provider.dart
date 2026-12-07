@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/database_provider.dart';
+import '../../features/auth/presentation/auth_controller.dart';
 import '../storage/settings.dart';
 import 'auth_interceptor.dart';
 import 'offline_cache_interceptor.dart';
@@ -35,7 +36,14 @@ final dioProvider = Provider<Dio>((ref) {
   );
   // Internet bo'lmasa oxirgi saqlangan ma'lumot ko'rsatiladi.
   dio.interceptors.add(
-    OfflineCacheInterceptor(() => ref.read(databaseProvider)),
+    OfflineCacheInterceptor(
+      () => ref.read(databaseProvider),
+      // So'rov paytida o'qiladi (qurilish paytida emas): aylanma bog'liqlik yo'q.
+      userId: () => switch (ref.read(authProvider)) {
+        AuthLoggedIn(:final user) => user.id,
+        _ => null,
+      },
+    ),
   );
   return dio;
 });
