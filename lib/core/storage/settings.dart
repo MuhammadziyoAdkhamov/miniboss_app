@@ -45,7 +45,10 @@ class SettingsNotifier extends Notifier<AppSettings> {
   /// o'sha (masalan https://189-74-101-44.sslip.io/app → uning origin'i):
   /// bir manzil bo'lgani uchun CORS sozlash kerak emas.
   static String get defaultBaseUrl =>
-      kIsWeb && Uri.base.scheme.startsWith('http')
+      kIsWeb &&
+          Uri.base.scheme.startsWith('http') &&
+          Uri.base.host != 'localhost' &&
+          Uri.base.host != '127.0.0.1'
       ? Uri.base.origin
       : 'https://189-74-101-44.sslip.io';
 
