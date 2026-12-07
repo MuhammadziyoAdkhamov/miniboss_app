@@ -24,7 +24,9 @@ abstract class FabricRepository {
 
   /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi (farqni server yozadi).
   Future<void> correct(int fabricId, Decimal actual, String note);
-  Future<void> addFabric(String name);
+
+  /// Yangi mato (nomi + ixtiyoriy rang); yaratilgan id qaytadi.
+  Future<int?> addFabric(String name, {int? colorId});
 }
 
 class DemoFabricRepository implements FabricRepository {
@@ -87,17 +89,20 @@ class DemoFabricRepository implements FabricRepository {
   }
 
   @override
-  Future<void> addFabric(String name) async {
+  Future<int?> addFabric(String name, {int? colorId}) async {
+    final id = _d.store.nextId();
     _d.store.fabrics = [
       ..._d.store.fabrics,
       Fabric(
-        id: _d.store.nextId(),
+        id: id,
+        colorId: colorId,
         name: name.trim(),
         unit: 'kg',
         stock: Decimal.zero,
       ),
     ];
     _d.notify();
+    return id;
   }
 }
 
@@ -171,9 +176,14 @@ class ApiFabricRepository implements FabricRepository {
       });
 
   @override
-  Future<void> addFabric(String name) => apiCall(() async {
-    await _dio.post('/matolar', data: {'nomi': name.trim(), 'olchov': 'kg'});
+  Future<int?> addFabric(String name, {int? colorId}) => apiCall(() async {
+    final r = await _dio.post(
+      '/matolar',
+      data: {'nomi': name.trim(), 'olchov': 'kg', 'rang_id': ?colorId},
+    );
     _ref.invalidate(fabricsProvider);
+    final data = r.data;
+    return data is Map ? (data['id'] as num?)?.toInt() : null;
   });
 }
 

@@ -6,7 +6,9 @@ import 'core/widgets/ui.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/settings.dart';
 import 'core/sync/sync_controller.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/domain/user.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'l10n/app_localizations.dart';
 
@@ -50,10 +52,18 @@ class _MiniBossAppState extends ConsumerState<MiniBossApp>
   Widget build(BuildContext context) {
     ref.watch(syncProvider);
     final settings = ref.watch(settingsProvider);
+    // Omborchi — daftardek to'q ekran (o'zi mavzu tanlamagan bo'lsa).
+    final auth = ref.watch(authProvider);
+    final theme =
+        auth is AuthLoggedIn &&
+            auth.user.role == Role.omborchi &&
+            !ref.read(sharedPrefsProvider).containsKey('theme_mode')
+        ? AppThemeMode.dark
+        : settings.theme;
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'MINI BOSS',
-      theme: buildTheme(settings.theme),
+      theme: buildTheme(theme),
       themeMode: ThemeMode.light,
       locale: settings.locale,
       supportedLocales: AppL10n.supportedLocales,

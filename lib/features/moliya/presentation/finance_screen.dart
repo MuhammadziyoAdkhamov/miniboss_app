@@ -1,20 +1,24 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/date_text.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/excel_button.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/finance_repository.dart';
+import '../../ish_yozish/data/work_repository.dart';
+import '../../ish_yozish/domain/work_models.dart';
 import '../data/production_repository.dart';
 
-/// Boshliq uchun asosiy tahlil ekrani: davr tanlanadi (bugun, kecha, hafta, oy,
-/// yil), hammasi shu davr bo'yicha ko'rinadi.
+/// Boshliqning yagona "Hisobotlar" ekrani: davr tanlanadi (bugun, kecha,
+/// 7 kun, oy, yil) va hammasi shu davr bo'yicha: foyda, tushum, chiqim, sotuv,
+/// ishlab chiqarish, Excel fayllar.
 class FinanceScreen extends ConsumerWidget {
   const FinanceScreen({super.key});
 
@@ -30,7 +34,7 @@ class FinanceScreen extends ConsumerWidget {
 
     return AppShell(
       title: l.reports,
-      activePath: Routes.reports,
+      activePath: Routes.finance,
       child: PageList(
         onRefresh: refresh,
         children: [
@@ -48,26 +52,32 @@ class FinanceScreen extends ConsumerWidget {
           AsyncValueView(
             value: ref.watch(financeProvider),
             onRetry: refresh,
-            builder: (s) => _Money(s: s, yearly: period == FinancePeriod.year),
+            builder: (s) => _Money(
+              s: s,
+              range: range,
+              yearly: period == FinancePeriod.year,
+            ),
           ),
           AsyncValueView(
             value: ref.watch(productionProvider),
             onRetry: refresh,
-            builder: (r) =>
-                _Production(r: r, yearly: period == FinancePeriod.year),
+            builder: (r) => _Production(r: r),
           ),
+          _Title(l.excelFiles),
           ExcelButton(
+            label: l.excelProduction,
             path:
                 '/hisobotlar/ishlab-chiqarish/excel?dan=${apiDate(range.from)}&gacha=${apiDate(range.to)}',
             fileName: 'ishlab_chiqarish.xlsx',
           ),
           ExcelButton(
+            label: l.excelSales,
             path:
                 '/hisobotlar/sotuv/excel?dan=${apiDate(range.from)}&gacha=${apiDate(range.to)}',
             fileName: 'sotuv.xlsx',
           ),
-          // Mato hisoboti
           ExcelButton(
+            label: l.excelFabric,
             path:
                 '/hisobotlar/mato/excel?dan=${apiDate(range.from)}&gacha=${apiDate(range.to)}',
             fileName: 'mato.xlsx',
@@ -79,8 +89,9 @@ class FinanceScreen extends ConsumerWidget {
 }
 
 class _Money extends StatelessWidget {
-  const _Money({required this.s, required this.yearly});
+  const _Money({required this.s, required this.range, required this.yearly});
   final FinanceSummary s;
+  final FinanceRange range;
   final bool yearly;
 
   @override
@@ -93,6 +104,7 @@ class _Money extends StatelessWidget {
       children: [
         _Hero(
           label: l.profit,
+          hint: l.profitHint,
           value: s.profit,
           color: loss ? p.danger : p.success,
         ),
@@ -108,14 +120,20 @@ class _Money extends StatelessWidget {
             ),
           ],
         ),
+        if (s.unpricedSales > 0) ...[
+          const SizedBox(height: 12),
+          _Warning(l.unpricedSalesWarn(s.unpricedSales)),
+        ],
         const SizedBox(height: 18),
         _Title(l.sales),
         SectionCard(
-          title: l.pcs(s.salesPieces),
+          title: l.soldPieces(s.salesPieces),
           child: _Bars(
-            buckets: _bucketize({
-              for (final d in s.salesDaily) d.date: d.pieces,
-            }, yearly),
+            buckets: _bucketize(
+              {for (final d in s.salesDaily) d.date: d.pieces},
+              range,
+              yearly,
+            ),
             color: p.accent,
           ),
         ),
@@ -147,12 +165,27 @@ class _Money extends StatelessWidget {
             ),
             GroupRow(title: l.purchases, value: somText(context, s.purchases)),
             GroupRow(
-              title: l.customersDebt,
-              value: somText(context, s.debt),
-              valueColor: s.debt > Decimal.zero ? p.danger : null,
+              title: l.expense,
+              value: somText(context, s.expense),
+              valueColor: p.danger,
             ),
           ],
         ),
+        // Qarz chiqim emas va davrga bog'liq emas — alohida.
+        if (s.debt > Decimal.zero) ...[
+          const SizedBox(height: 14),
+          GroupSection(
+            children: [
+              GroupRow(
+                icon: CupertinoIcons.person_crop_circle_badge_exclam,
+                iconColor: p.danger,
+                title: l.debtNow,
+                value: somText(context, s.debt),
+                valueColor: p.danger,
+              ),
+            ],
+          ),
+        ],
         if (s.entries.isNotEmpty) ...[
           const SizedBox(height: 18),
           _Title(l.ledger),
@@ -160,8 +193,14 @@ class _Money extends StatelessWidget {
             children: [
               for (final e in s.entries.take(40))
                 GroupRow(
-                  title: context.tr(e.title),
-                  subtitle: apiDate(e.date),
+                  title: switch (e.kind) {
+                    FinanceKind.sale => l.ledgerSale(e.pieces ?? 0),
+                    FinanceKind.salary => l.salaryPayment,
+                    FinanceKind.fabric =>
+                      '${l.fabricPurchase}: ${context.tr(e.title)}',
+                    FinanceKind.purchase => context.tr(e.title),
+                  },
+                  subtitle: dayHeading(context, e.date),
                   value: '${e.income ? '+' : '−'}${fmtNum(e.amount)} ${l.som}',
                   valueColor: e.income ? p.success : p.danger,
                 ),
@@ -173,72 +212,64 @@ class _Money extends StatelessWidget {
   }
 }
 
-class _Production extends StatelessWidget {
-  const _Production({required this.r, required this.yearly});
+class _Production extends ConsumerWidget {
+  const _Production({required this.r});
   final ProductionReport r;
-  final bool yearly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final p = context.appPalette;
-    final maxPieces = r.departments.fold<int>(
-      1,
-      (a, d) => d.pieces > a ? d.pieces : a,
-    );
+    // Raqamlar qo'shib yuborilmaydi: har filial alohida, bo'limlar zanjir
+    // tartibida (Bichuv → Tikuv → … → Upakovka).
+    final order = ref.watch(departmentsProvider).value ?? const <Department>[];
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    final byId = {for (final d in r.departments) d.id: d};
+    final known = {for (final d in order) d.id};
+    final groups = <int?, List<(String, int)>>{};
+    for (final d in order) {
+      final t = byId[d.id];
+      if (t == null || t.pieces == 0) continue;
+      (groups[d.branchId] ??= []).add((context.tr(d.baseName), t.pieces));
+    }
+    final other = [
+      for (final t in r.departments)
+        if (!known.contains(t.id) && t.pieces > 0)
+          (context.tr(t.name), t.pieces),
+    ];
+    final multi = groups.length > 1;
+    String title(int? id) => id == null || !multi
+        ? l.homeDepartments
+        : branchName(context, id, branches);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
         _Title(l.production),
-        SectionCard(
-          title: l.pcs(r.pieces),
-          child: Column(
-            children: [
-              _Bars(
-                buckets: _bucketize(r.daily, yearly),
-                color: AppColors.teal,
-              ),
-              if (r.departments.isNotEmpty) const SizedBox(height: 16),
-              for (final d in r.departments)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              context.tr(d.name),
-                              style: const TextStyle(fontSize: 17),
-                            ),
-                          ),
-                          Text(
-                            l.pcs(d.pieces),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: d.pieces / maxPieces,
-                          minHeight: 10,
-                          color: p.accent,
-                          backgroundColor: p.fill,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            l.stageHint,
+            style: TextStyle(fontSize: 15, color: p.muted),
           ),
         ),
+        if (groups.isEmpty && other.isEmpty)
+          SectionCard(title: l.homeDepartments, child: Text(l.noData)),
+        for (final MapEntry(:key, :value) in groups.entries)
+          GroupSection(
+            title: title(key),
+            children: [
+              for (final (name, pieces) in value)
+                GroupRow(title: name, value: l.pcs(pieces)),
+            ],
+          ),
+        if (other.isNotEmpty)
+          GroupSection(
+            children: [
+              for (final (name, pieces) in other)
+                GroupRow(title: name, value: l.pcs(pieces)),
+            ],
+          ),
         if (r.writers.isNotEmpty) ...[
           const SizedBox(height: 14),
           GroupSection(
@@ -274,6 +305,36 @@ class _Production extends StatelessWidget {
   }
 }
 
+/// Sariq ogohlantirish qatori (masalan, narxsiz sotuvlar).
+class _Warning extends StatelessWidget {
+  const _Warning(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.orange.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        const Icon(
+          CupertinoIcons.exclamationmark_triangle_fill,
+          color: AppColors.orange,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _Title extends StatelessWidget {
   const _Title(this.text);
   final String text;
@@ -289,8 +350,14 @@ class _Title extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.label, required this.value, required this.color});
+  const _Hero({
+    required this.label,
+    required this.value,
+    required this.color,
+    this.hint,
+  });
   final String label;
+  final String? hint;
   final Decimal value;
   final Color color;
 
@@ -324,6 +391,13 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ),
+        if (hint != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            hint!,
+            style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+          ),
+        ],
       ],
     ),
   );
@@ -353,7 +427,7 @@ class _Tile extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            fmtNum(value),
+            somText(context, value),
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w800,
@@ -372,11 +446,23 @@ class _Bucket {
   final int value;
 }
 
-/// Yilda oyma-oy, boshqa davrlarda kunma-kun.
-List<_Bucket> _bucketize(Map<DateTime, int> byDay, bool yearly) {
+/// Yilda oyma-oy, boshqa davrlarda kunma-kun (sotuvsiz kun ham — 0 ustun,
+/// aks holda ustunlar uzluksiz ko'rinib, chalg'itadi).
+List<_Bucket> _bucketize(
+  Map<DateTime, int> byDay,
+  FinanceRange range,
+  bool yearly,
+) {
   final keys = byDay.keys.toList()..sort();
   if (!yearly) {
-    return [for (final d in keys) _Bucket('${d.day}', byDay[d]!)];
+    return [
+      for (
+        var d = range.from;
+        !d.isAfter(range.to);
+        d = DateTime(d.year, d.month, d.day + 1)
+      )
+        _Bucket('${d.day}', byDay[d] ?? 0),
+    ];
   }
   final months = <int, int>{};
   for (final d in keys) {
@@ -411,7 +497,9 @@ class _Bars extends StatelessWidget {
                   children: [
                     Flexible(
                       child: FractionallySizedBox(
-                        heightFactor: (b.value / max).clamp(0.03, 1.0),
+                        heightFactor: b.value == 0
+                            ? 0.0
+                            : (b.value / max).clamp(0.03, 1.0),
                         child: Container(
                           decoration: BoxDecoration(
                             color: color,

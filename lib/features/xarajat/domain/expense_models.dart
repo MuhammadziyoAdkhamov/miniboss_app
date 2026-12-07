@@ -11,6 +11,7 @@ class Expense {
     this.branchId,
     this.cancelled = false,
     this.createdAt,
+    this.qty,
   });
   final int id;
   final String name;
@@ -22,6 +23,12 @@ class Expense {
 
   /// Yozilgan vaqt (Toshkent devor soati), server bersa.
   final DateTime? createdAt;
+
+  /// Miqdor matni ("1 karobka", "5 kg") — server `miqdor`/`olchov` bersa.
+  final String? qty;
+
+  /// Saralash/ko'rsatish uchun vaqt: yozilgan vaqt, bo'lmasa sana.
+  DateTime get stamp => createdAt ?? date;
 }
 
 /// Server `davr_turi`: kunlik / haftalik / oylik / yillik.

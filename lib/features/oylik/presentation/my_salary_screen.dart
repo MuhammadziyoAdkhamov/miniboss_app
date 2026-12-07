@@ -79,7 +79,7 @@ class MySalaryScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                     ],
-                    line(l.earned, m.row.earned),
+                    line(l.earnedForWork, m.row.earned),
                     line(
                       l.bonus,
                       m.row.bonus,

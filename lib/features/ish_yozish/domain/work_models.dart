@@ -365,9 +365,13 @@ Map<StageKind, Department> mainStages(List<Department> ordered) {
             RegExp(pattern, caseSensitive: false).hasMatch(d.name),
       )
       .firstOrNull;
+  // Avval nomi (Упаковка). Yakuniy bo'lim endi Kichik ombor — u upakovka
+  // emas, faqat nomi tanilmasa yakuniy (kichik ombordan tashqari) olinadi.
   final packaging =
-      ordered.where((d) => d.isFinal).firstOrNull ??
-      byName(stageNames[StageKind.packaging]!);
+      byName(stageNames[StageKind.packaging]!) ??
+      ordered
+          .where((d) => d.isFinal && !_smallStoreName.hasMatch(d.name))
+          .firstOrNull;
   final cutting =
       byName(stageNames[StageKind.cutting]!, except: packaging) ??
       ordered.where((d) => d != packaging).firstOrNull;
@@ -378,6 +382,11 @@ Map<StageKind, Department> mainStages(List<Department> ordered) {
     StageKind.packaging: ?packaging,
   };
 }
+
+final _smallStoreName = RegExp(
+  r'кичик\s*омбор|kichik\s*ombor',
+  caseSensitive: false,
+);
 
 final _sewingGroup = RegExp(
   r'тикув|tikuv|распад|raspad|чок|chok|аверлок|оверлок|averlo|overlo',

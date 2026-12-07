@@ -89,7 +89,8 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                 if (workers.where((m) => m.departmentId == d.id).toList()
                     case final list when list.isNotEmpty)
                   GroupSection(
-                    title: '${context.tr(d.fullName)} · ${list.length}',
+                    title:
+                        '${context.tr(d.fullName)} · ${context.l10n.workersCount(list.length)}',
                     children: [
                       for (final m in list)
                         row(
@@ -293,6 +294,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     final branches = ref.watch(branchesProvider).value;
     final auth = ref.watch(authProvider);
     final isBoss = auth is AuthLoggedIn && auth.user.role == Role.bos;
+    final seesMoney = auth is AuthLoggedIn && auth.user.role.seesMoney;
     // Server: admin va boshqaruvchi faqat tikuvchi qo'shadi; parol tiklash va
     // majburan chiqarish — faqat bos.
     final roles = isBoss
@@ -352,8 +354,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
               const SizedBox(height: 10),
               ChoiceGroup<int>(
                 choices: [
-                  for (final d in depts)
-                    Choice(d.id, context.tr(d.fullName)),
+                  for (final d in depts) Choice(d.id, context.tr(d.fullName)),
                 ],
                 value: _dept,
                 onChanged: (v) => setState(() => _dept = v),
@@ -390,21 +391,22 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
                 ),
             ],
             const SizedBox(height: 16),
-            TextField(
-              controller: _salary,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (seesMoney)
+              TextField(
+                controller: _salary,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9 .,]')),
+                ],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: l.monthlySalary,
+                  suffixText: l.som,
+                  errorText: salaryBad ? l.invalidAmount : null,
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9 .,]')),
-              ],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l.monthlySalary,
-                suffixText: l.som,
-                errorText: salaryBad ? l.invalidAmount : null,
-              ),
-            ),
             if (_isNew && logsIn) ...[
               const SizedBox(height: 12),
               TextField(

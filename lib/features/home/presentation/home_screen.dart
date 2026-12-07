@@ -26,6 +26,7 @@ import '../../buyurtma/domain/order_models.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
+import '../../ish_yozish/presentation/small_store_screen.dart';
 import '../../ombor/data/fabric_repository.dart';
 import '../../ombor/domain/fabric_models.dart';
 import '../../oylik/domain/salary_models.dart';
@@ -60,6 +61,9 @@ class HomeScreen extends ConsumerWidget {
             Role.admin => [
               if (user.branch != null) _BranchBadge(branch: user.branch!),
               const _ChainGrid(),
+              // Asosiy boshqaruvchi har filial (boshqaruvchi) ishini ko'radi.
+              // Oylik serverda adminga yopiq (403) — tugmasiz.
+              if (user.branch == null) const _BossDashboard(salary: false),
               const _ManagerList(admin: true),
             ],
             Role.boshqaruvchi => [
@@ -96,6 +100,9 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(writtenTodayProvider);
     ref.invalidate(fabricsProvider);
     ref.invalidate(expensesProvider);
+    ref.invalidate(branchesProvider);
+    ref.invalidate(staffProvider);
+    ref.invalidate(salaryReportProvider);
   }
 }
 
@@ -192,98 +199,207 @@ GroupRow _expensesRow(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// Omborchi: bugungi kirim (bozorlik) jami va soni — bitta katta karta.
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// Omborchi: tepada sana-vaqt (avto), Kirish / Chiqish kartalari.
 class _TodayKirimCard extends ConsumerWidget {
   const _TodayKirimCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(expensesProvider(ExpensePeriod.day)).value;
+    // Haftalik ro'yxat jadval bilan bir xil — bugungisi undan ajratiladi.
+    final today = tashkentToday();
+    final list = ref
+        .watch(expensesProvider(ExpensePeriod.week))
+        .value
+        ?.where((e) => e.date == today)
+        .toList();
     final active = list?.where((e) => !e.cancelled).length ?? 0;
     final p = context.appPalette;
-    return Material(
-      color: p.surface,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go(Routes.expenses),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Bugungi kirim',
-                style: TextStyle(fontSize: 15, color: p.muted),
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  list == null ? '—' : somText(context, expenseTotal(list)),
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    color: p.text,
+    final n = tashkentNow();
+    final l = context.l10n;
+    Widget card(
+      String title,
+      String value,
+      String sub,
+      IconData icon,
+      Color color,
+      VoidCallback? onTap,
+    ) => Expanded(
+      child: Material(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                      ),
+                    ),
+                    Icon(icon, color: color, size: 22),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: p.text,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$active ta kirim',
-                style: TextStyle(fontSize: 15, color: p.muted),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(sub, style: TextStyle(fontSize: 14, color: p.muted)),
+              ],
+            ),
           ),
         ),
       ),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${shortDate(n)} · ${_two(n.hour)}:${_two(n.minute)} (${l.whAuto})',
+          style: TextStyle(fontSize: 16, color: p.muted),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            card(
+              context.l10n.todayPurchasesTitle,
+              list == null ? '—' : somText(context, expenseTotal(list)),
+              context.l10n.purchasesCountToday(active),
+              CupertinoIcons.cart,
+              AppColors.blue,
+              () => context.go(Routes.expenses),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
-/// Omborchi: oxirgi 5 ta kirim (sana-vaqt, nomi, izoh/miqdor, narxi).
+/// Omborchi: daftardagidek jadval — Sana/Vaqt · Nomi · Izoh · Narxi.
 class _RecentKirim extends ConsumerWidget {
   const _RecentKirim();
 
-  static String _two(int n) => n.toString().padLeft(2, '0');
-
   static String _when(Expense e) {
-    final d = e.createdAt ?? e.date;
-    final day = '${_two(d.day)}.${_two(d.month)}';
+    final d = e.stamp;
+    final day = shortDate(d).substring(0, 5);
     final t = e.createdAt;
-    return t == null ? day : '$day ${_two(t.hour)}:${_two(t.minute)}';
+    return t == null ? day : '$day\n${_two(t.hour)}:${_two(t.minute)}';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(expensesProvider(ExpensePeriod.week));
-    final list = [...?async.value]
-      ..sort((a, b) => (b.createdAt ?? b.date).compareTo(a.createdAt ?? a.date));
-    return GroupSection(
-      title: 'Oxirgi kirimlar',
+    final p = context.appPalette;
+    final list = [...?async.value]..sort((a, b) => b.stamp.compareTo(a.stamp));
+    final head = TextStyle(fontSize: 13, color: p.muted);
+    final cell = TextStyle(fontSize: 16, color: p.text);
+    Widget pad(Widget c) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: c,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!async.hasValue)
-          async.hasError
-              ? _errorRow(
-                  context,
-                  async.error!,
-                  () => ref.invalidate(expensesProvider),
-                )
-              : GroupRow(title: context.l10n.loading)
-        else if (list.isEmpty)
-          const GroupRow(title: "Hali kirim yo'q"),
-        for (final e in list.take(5))
-          GroupRow(
-            title: e.name,
-            subtitle: [
-              _when(e),
-              if (e.note case final n? when n.isNotEmpty) n,
-              if (e.cancelled) context.l10n.cancelledMark,
-            ].join(' · '),
-            value: somText(context, e.amount),
-            valueColor: e.cancelled ? context.appPalette.muted : null,
-            onTap: () => context.go(Routes.expenses),
+        Text(
+          context.l10n.whInOut,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: p.text,
           ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: !async.hasValue
+              ? (async.hasError
+                    ? _errorRow(
+                        context,
+                        async.error!,
+                        () => ref.invalidate(
+                          expensesProvider(ExpensePeriod.week),
+                        ),
+                      )
+                    : GroupRow(title: context.l10n.loading))
+              : list.isEmpty
+              ? GroupRow(title: context.l10n.whNoRows)
+              : Table(
+                  columnWidths: const {
+                    0: IntrinsicColumnWidth(),
+                    1: FlexColumnWidth(3),
+                    2: FlexColumnWidth(2),
+                    3: IntrinsicColumnWidth(),
+                  },
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  border: TableBorder(
+                    horizontalInside: BorderSide(
+                      color: p.muted.withValues(alpha: .2),
+                    ),
+                  ),
+                  children: [
+                    TableRow(
+                      children: [
+                        pad(Text('Sana /\nVaqt', style: head)),
+                        pad(Text(context.l10n.whColName, style: head)),
+                        pad(Text(context.l10n.whColQty, style: head)),
+                        pad(Text(context.l10n.whColPrice, style: head)),
+                      ],
+                    ),
+                    for (final e in list.take(10))
+                      TableRow(
+                        children: [
+                          pad(Text(_when(e), style: cell)),
+                          pad(
+                            Text(
+                              e.name,
+                              style: cell.copyWith(
+                                decoration: e.cancelled
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          pad(Text(e.qty ?? e.note ?? '', style: head)),
+                          pad(
+                            Text(
+                              somText(context, e.amount),
+                              style: cell.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: e.cancelled ? p.muted : AppColors.blue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+        ),
       ],
     );
   }
@@ -305,7 +421,7 @@ GroupRow _ordersRow(BuildContext context, WidgetRef ref) {
     iconColor: AppColors.blue,
     title: l.orders,
     subtitle: overdue > 0 ? l.overdueOrders(overdue) : null,
-    value: active.isEmpty ? null : '${active.length}',
+    value: active.isEmpty ? null : l.activeCount(active.length),
     valueColor: overdue > 0
         ? context.appPalette.danger
         : context.appPalette.text,
@@ -321,8 +437,8 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
 }
 
 /// Bosqich kartochkasi bosilganda ochiladigan ish yozish sahifasi. Asosiy
-/// uchtasi (bichuv, tikuv, upakovka) o'z yo'li bilan, qolganlari (kichik
-/// ombor, chistka, dazmol) bo'lim id'si bo'yicha.
+/// uchtasi (bichuv, tikuv, upakovka) o'z yo'li bilan, qolganlari (chistka,
+/// dazmol) bo'lim id'si bo'yicha.
 String _chainRoute(ChainStep step, int departmentId) => switch (step) {
   ChainStep.cutting => Routes.cutting,
   ChainStep.sewing => Routes.sewing,
@@ -333,10 +449,10 @@ String _chainRoute(ChainStep step, int departmentId) => switch (step) {
 (IconData, Color) _chainStyle(ChainStep step) => switch (step) {
   ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
   ChainStep.sewing => (Icons.checkroom, AppColors.blue),
-  ChainStep.smallStore => (Icons.warehouse_rounded, const Color(0xFF5E7A9A)),
   ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
   ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
   ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
+  ChainStep.smallStore => (Icons.warehouse_rounded, const Color(0xFF1C1F4A)),
 };
 
 /// Zanjirda bo'limi yo'q bosqichni tasdiq bilan qo'shadi (nomi bosqichniki).
@@ -359,8 +475,8 @@ Future<void> _addStep(
   }
 }
 
-/// Bichuv, Tikuv, Chistka, Dazmol, Upakovka bo'limlarini tartib bilan yaratadi
-/// (kichik ombor ixtiyoriy: kartasidan alohida qo'shiladi).
+/// Bichuv, Tikuv, Kichik ombor, Chistka, Dazmol, Upakovka bo'limlarini tartib
+/// bilan yaratadi (Upakovka — yakuniy: sotuv qoldig'i shundan).
 Future<void> _createChain(BuildContext context, WidgetRef ref) async {
   if (!await confirmDialog(context, context.l10n.createChainAsk)) return;
   final repo = ref.read(workRepositoryProvider);
@@ -368,6 +484,7 @@ Future<void> _createChain(BuildContext context, WidgetRef ref) async {
     for (final step in const [
       ChainStep.cutting,
       ChainStep.sewing,
+      ChainStep.smallStore,
       ChainStep.cleaning,
       ChainStep.ironing,
       ChainStep.packaging,
@@ -394,9 +511,45 @@ class _ChainGrid extends ConsumerWidget {
       value: ref.watch(stockChainProvider),
       onRetry: () => ref.invalidate(stockChainProvider),
       builder: (chain) {
-        // Bosqichlar tartib bilan; bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
+        // Bichilgan → Tikuv → Chistka → Dazmol → Upakovka, pastda kichik
+        // ombor. Bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
         final byStep = {for (final s in chain.steps) s.step: s};
+        final auth = ref.watch(authProvider);
+        final branch = auth is AuthLoggedIn ? auth.user.branch : null;
+        final store = chain.smallStoreOf(branch);
+        final packing = chain.packagingDepartment;
+        // Katta raqam — hozirgi qoldiq: shu bosqich qilgan, keyingisi hali
+        // olmagan (bugungi ham, oylik ham emas). Izohda keyingi bosqich nomi.
+        String? nextOf(ChainStep step) {
+          for (var i = step.index + 1; i < ChainStep.values.length; i++) {
+            final n = ChainStep.values[i];
+            // Kichik ombor ixtiyoriy: Tikuvning keyingisi — Chistka.
+            if (n == ChainStep.smallStore) continue;
+            if (byStep[n] case final s?) {
+              return context.tr(s.department.baseName);
+            }
+            if (n == ChainStep.packaging && packing != null) {
+              return context.tr(packing.baseName);
+            }
+          }
+          return null;
+        }
+
+        // Zanjir boshi: asosiy ombordagi mato (kg), bichuvga hali berilmagan.
+        final fabrics = ref.watch(fabricsProvider).value;
+        final fabricKg = fabrics
+            ?.where((f) => f.unit == 'kg')
+            .fold<Decimal>(Decimal.zero, (a, f) => a + f.stock);
         final tiles = [
+          if (fabricKg != null)
+            _ChainTile(
+              icon: Icons.inventory_2_rounded,
+              color: const Color(0xFF8D6E63),
+              title: l.mainFabricStore,
+              value: '${fmtNum(fabricKg)} ${l.kg}',
+              caption: l.notGivenToCutting,
+              onTap: () => context.go(Routes.fabric),
+            ),
           for (final step in ChainStep.values)
             if (byStep[step] case final s?)
               _ChainTile(
@@ -406,11 +559,34 @@ class _ChainGrid extends ConsumerWidget {
                     ? l.cutStock
                     : context.tr(s.department.baseName),
                 value: l.pcsShort(s.balance),
+                caption: switch (nextOf(step)) {
+                  final n? => l.notPassedTo(n),
+                  _ => null,
+                },
                 today: s.today > 0 ? l.todayPlus(s.today) : null,
-                onTap: () => context.push(_chainRoute(step, s.department.id)),
+                // Kichik ombor: Tikuvdan chiqqan molni olib qo'yish sahifasi.
+                onTap: step == ChainStep.smallStore
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SmallStoreScreen(
+                            department: store ?? s.department,
+                          ),
+                        ),
+                      )
+                    : () => context.push(_chainRoute(step, s.department.id)),
               )
-            else if (step != ChainStep.packaging &&
-                (step == ChainStep.smallStore || chain.missing.contains(step)))
+            else if (step == ChainStep.packaging && packing != null)
+              // Upakovkada mol turmaydi (darhol sotuvga tayyor omborga
+              // o'tadi): katta raqam — bugun qadoqlangani.
+              _ChainTile(
+                icon: _chainStyle(step).$1,
+                color: _chainStyle(step).$2,
+                title: context.tr(packing.baseName),
+                value: l.pcsShort(chain.packedToday),
+                caption: l.packedTodayCaption,
+                onTap: () => context.push(Routes.packaging),
+              )
+            else if (chain.missing.contains(step))
               _ChainTile(
                 icon: _chainStyle(step).$1,
                 color: const Color(0xFF8E8E93),
@@ -449,12 +625,16 @@ class _ChainTile extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onTap,
+    this.caption,
     this.today,
   });
   final IconData icon;
   final Color color;
   final String title;
   final String value;
+
+  /// Katta raqam nima ekanini aytadi ("Chistkaga o'tmagan").
+  final String? caption;
   final String? today;
   final VoidCallback onTap;
 
@@ -480,7 +660,8 @@ class _ChainTile extends StatelessWidget {
                   _fit(title, 18, FontWeight.w600),
                   const SizedBox(height: 4),
                   _fit(value, 24, FontWeight.w800),
-                  if (today != null) _fit(today!, 14, FontWeight.w500),
+                  if (caption != null) _fit(caption!, 14, FontWeight.w500),
+                  if (today != null) _fit(today!, 14, FontWeight.w700),
                 ],
               ),
             ),
@@ -522,9 +703,8 @@ class _MainStoreBar extends ConsumerWidget {
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: chain.missing.contains(ChainStep.packaging)
-            ? () => _addStep(context, ref, ChainStep.packaging)
-            : () => context.push(Routes.packaging),
+        // Sotuvga tayyor mol (Upakovkadan keyin): faqat ko'rsatkich.
+        onTap: null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Row(
@@ -539,9 +719,10 @@ class _MainStoreBar extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fit(l.mainStore, 20, FontWeight.w600),
+                    _fit(l.readyStock, 20, FontWeight.w600),
+                    _fit(l.readyForSaleCaption, 14, FontWeight.w500),
                     if (chain.packedToday > 0)
-                      _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w500),
+                      _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w700),
                   ],
                 ),
               ),
@@ -623,8 +804,15 @@ class _ManagerList extends ConsumerWidget {
   }
 }
 
-typedef _BranchDepartmentTotal = ({Department department, int total});
+typedef _BranchDepartmentTotal = ({
+  Department department,
+  int total,
+  bool stale,
+});
 
+/// Filialning bugungi bo'lim hisoblari. Serverda bo'lim filiali
+/// (`filial_id`) aniq — faqat shu filial bo'limlari olinadi (ishchida filial
+/// kelmaydi, uni hisobga olib bo'lmaydi). Demo'da filial ishchida.
 List<_BranchDepartmentTotal> _branchDepartmentTotals(
   int branchId,
   List<DepartmentDay> days, {
@@ -632,30 +820,62 @@ List<_BranchDepartmentTotal> _branchDepartmentTotals(
 }) {
   final rows = <_BranchDepartmentTotal>[];
   for (final day in days) {
-    final workers = day.workers
-        .where((w) => w.worker.branch == branchId)
-        .toList();
-    final workerTotal = workers.fold<int>(0, (sum, w) => sum + w.quantity);
-    if (api && day.department.branchId == branchId) {
+    if (api) {
+      if (day.department.branchId != branchId) continue;
       rows.add((
         department: day.department,
-        total: workers.isNotEmpty || day.total == 0 ? workerTotal : day.total,
+        total: day.total,
+        stale: day.stale,
       ));
-    } else if (workerTotal > 0) {
-      rows.add((department: day.department, total: workerTotal));
+    } else {
+      final total = day.workers
+          .where((w) => w.worker.branch == branchId)
+          .fold<int>(0, (sum, w) => sum + w.quantity);
+      if (total > 0) {
+        rows.add((department: day.department, total: total, stale: false));
+      }
     }
   }
   return rows;
 }
 
+/// Bo'lim qatorlari uch bosqich bo'yicha (asosiy bo'lim boshida).
+Map<StageKind, List<_BranchDepartmentTotal>> _rowsByStage(
+  List<_BranchDepartmentTotal> rows,
+) {
+  final groups = departmentsByStage([for (final r in rows) r.department]);
+  final byId = {for (final r in rows) r.department.id: r};
+  return {
+    for (final kind in StageKind.values)
+      kind: [for (final d in groups[kind]!) byId[d.id]!],
+  };
+}
+
+const _stageStep = {
+  StageKind.cutting: ChainStep.cutting,
+  StageKind.sewing: ChainStep.sewing,
+  StageKind.packaging: ChainStep.packaging,
+};
+
+String _stageTitle(BuildContext context, StageKind kind) => switch (kind) {
+  StageKind.cutting => context.l10n.stageBichuv,
+  StageKind.sewing => context.l10n.stageTikuv,
+  StageKind.packaging => context.l10n.stageUpakovka,
+};
+
 class _BossDashboard extends ConsumerWidget {
-  const _BossDashboard();
+  const _BossDashboard({this.salary = true});
+
+  /// Filial kartasida "Oylik" tugmasi (faqat bos).
+  final bool salary;
 
   static const _colors = [
     AppColors.blue,
     AppColors.purple,
     AppColors.teal,
     AppColors.orange,
+    AppColors.pink,
+    AppColors.indigo,
   ];
 
   @override
@@ -664,17 +884,24 @@ class _BossDashboard extends ConsumerWidget {
     final branches = ref.watch(branchesProvider);
     final days = ref.watch(allDepartmentDaysProvider);
     final api = ref.watch(apiModeProvider);
-    final periods = ref.watch(periodsProvider).value ?? const <SalaryPeriod>[];
+    final periods = salary
+        ? ref.watch(periodsProvider).value ?? const <SalaryPeriod>[]
+        : const <SalaryPeriod>[];
     final today = tashkentToday();
-    final currentPeriod = periods
-        .where((p) => !today.isBefore(p.start) && !today.isAfter(p.end))
-        .firstOrNull;
+    // Oylik sahifasi bilan bir xil davr: bugun ichida bo'lgani, bo'lmasa
+    // yopilmagan birinchisi, bo'lmasa oxirgisi.
+    final currentPeriod =
+        periods
+            .where((p) => !today.isBefore(p.start) && !today.isAfter(p.end))
+            .firstOrNull ??
+        periods.where((p) => !p.closed).firstOrNull ??
+        periods.firstOrNull;
 
     return AsyncValueView(
       value: branches,
       onRetry: () => ref.invalidate(branchesProvider),
       builder: (list) {
-        if (list.isEmpty) return const SizedBox.shrink();
+        if (list.isEmpty) return const EmptyState();
         return AsyncValueView(
           value: days,
           onRetry: () => ref.invalidate(allDepartmentDaysProvider),
@@ -684,7 +911,7 @@ class _BossDashboard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
-                  l.byBranches,
+                  '${l.byBranches} · ${l.today.toLowerCase()}',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -714,6 +941,7 @@ class _BossDashboard extends ConsumerWidget {
                               api: api,
                             ),
                             salaryPeriod: currentPeriod,
+                            salary: salary,
                           ),
                         ),
                     ],
@@ -735,6 +963,7 @@ class _BranchDashboardCard extends StatelessWidget {
     required this.color,
     required this.rows,
     required this.salaryPeriod,
+    required this.salary,
   });
 
   final Branch branch;
@@ -742,63 +971,67 @@ class _BranchDashboardCard extends StatelessWidget {
   final Color color;
   final List<_BranchDepartmentTotal> rows;
   final SalaryPeriod? salaryPeriod;
+  final bool salary;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final total = rows.fold<int>(0, (sum, row) => sum + row.total);
+    final byStage = _rowsByStage(rows);
+    final stale = rows.any((r) => r.stale);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.appPalette.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.5),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            branchName(context, branch.id, branches),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: context.appPalette.text,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: 116,
-            height: 116,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: 0.10),
-              border: Border.all(color: color, width: 4),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    l.pcsShort(total),
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: context.appPalette.text,
-                    ),
+          Row(
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  branchName(context, branch.id, branches),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: context.appPalette.text,
                   ),
                 ),
-                Text(
-                  l.today,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: context.appPalette.muted,
+              ),
+              if (stale)
+                Icon(
+                  CupertinoIcons.wifi_slash,
+                  color: context.appPalette.danger,
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Har bosqichning asosiy bo'limi: bugun necha dona o'tdi. Bosqichlar
+          // qo'shilmaydi — bitta mahsulot har bosqichdan o'tadi.
+          Row(
+            children: [
+              for (final kind in StageKind.values) ...[
+                if (kind != StageKind.cutting) const SizedBox(width: 8),
+                Expanded(
+                  child: _StageTile(
+                    kind: kind,
+                    count: byStage[kind]!.isEmpty
+                        ? null
+                        : byStage[kind]!.first.total,
                   ),
                 ),
               ],
-            ),
+            ],
           ),
           const SizedBox(height: 14),
           Row(
@@ -807,6 +1040,7 @@ class _BranchDashboardCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => showModalBottomSheet<void>(
                     context: context,
+                    isScrollControlled: true,
                     showDragHandle: true,
                     builder: (_) => _BranchReportSheet(
                       branch: branch,
@@ -814,35 +1048,84 @@ class _BranchDashboardCard extends StatelessWidget {
                       rows: rows,
                     ),
                   ),
-                  icon: const Icon(CupertinoIcons.chart_bar),
-                  label: Text(l.reports, maxLines: 1),
+                  icon: const Icon(CupertinoIcons.square_list),
+                  label: Text(l.homeDepartments, maxLines: 1),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    final period = salaryPeriod;
-                    if (period == null) {
-                      context.go(Routes.salary);
-                      return;
-                    }
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      showDragHandle: true,
-                      builder: (_) => _BranchSalarySheet(
-                        branch: branch,
-                        branches: branches,
-                        period: period,
-                      ),
-                    );
-                  },
-                  icon: const Icon(CupertinoIcons.creditcard),
-                  label: Text(l.salary, maxLines: 1),
+              if (salary) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final period = salaryPeriod;
+                      if (period == null) {
+                        context.go(Routes.salary);
+                        return;
+                      }
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => _BranchSalarySheet(
+                          branch: branch,
+                          branches: branches,
+                          period: period,
+                        ),
+                      );
+                    },
+                    icon: const Icon(CupertinoIcons.creditcard),
+                    label: Text(l.salary, maxLines: 1),
+                  ),
                 ),
-              ),
+              ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bosqich katakchasi: belgi, nomi va bugungi soni (bo'lim yo'q — "—").
+class _StageTile extends StatelessWidget {
+  const _StageTile({required this.kind, required this.count});
+  final StageKind kind;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = _chainStyle(_stageStep[kind]!);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              count == null ? '—' : fmtNum(count),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: context.appPalette.text,
+              ),
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _stageTitle(context, kind),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: context.appPalette.muted,
+              ),
+            ),
           ),
         ],
       ),
@@ -864,7 +1147,7 @@ class _BranchReportSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final total = rows.fold<int>(0, (sum, row) => sum + row.total);
+    final byStage = _rowsByStage(rows);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -873,25 +1156,30 @@ class _BranchReportSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${branchName(context, branch.id, branches)} · ${l.reports}',
-              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+              branchName(context, branch.id, branches),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${l.today} · ${l.homeDepartments}',
+              style: TextStyle(fontSize: 16, color: context.appPalette.muted),
             ),
             const SizedBox(height: 14),
-            GroupSection(
-              title: l.today,
-              children: [
-                if (rows.isEmpty)
-                  const EmptyState()
-                else ...[
-                  for (final row in rows)
-                    GroupRow(
-                      title: context.tr(row.department.displayName),
-                      value: l.pcsShort(row.total),
-                    ),
-                  GroupRow(title: l.totalPieces, value: l.pcsShort(total)),
-                ],
-              ],
-            ),
+            if (rows.isEmpty)
+              const EmptyState()
+            else
+              for (final kind in StageKind.values)
+                if (byStage[kind]!.isNotEmpty)
+                  GroupSection(
+                    title: _stageTitle(context, kind),
+                    children: [
+                      for (final row in byStage[kind]!)
+                        GroupRow(
+                          title: context.tr(row.department.baseName),
+                          value: row.stale ? '—' : l.pcsShort(row.total),
+                        ),
+                    ],
+                  ),
           ],
         ),
       ),
@@ -1074,17 +1362,25 @@ class _BossActions extends ConsumerWidget {
                 title: context.tr(chainStepNames[step]!),
                 onTap: () => context.go(_stageRoutes[kind]!),
               ),
-            GroupRow(
-              icon: CupertinoIcons.bag_fill,
-              iconColor: AppColors.pink,
-              title: l.salesReport,
-              onTap: () => context.go(Routes.sales),
-            ),
           ],
         ),
         GroupSection(
           title: l.finance,
           children: [
+            // Yagona hisobot: foyda, tushum, chiqim, sotuv, ishlab chiqarish.
+            GroupRow(
+              icon: CupertinoIcons.chart_bar_fill,
+              iconColor: AppColors.purple,
+              title: l.reports,
+              subtitle: l.profitExpense,
+              onTap: () => context.push(Routes.finance),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.chart_bar_alt_fill,
+              iconColor: AppColors.orange,
+              title: l.analytics,
+              onTap: () => context.push(Routes.analytics),
+            ),
             GroupRow(
               icon: CupertinoIcons.creditcard_fill,
               iconColor: AppColors.green,
@@ -1092,22 +1388,10 @@ class _BossActions extends ConsumerWidget {
               onTap: () => context.go(Routes.salary),
             ),
             GroupRow(
-              icon: CupertinoIcons.chart_bar_fill,
-              iconColor: AppColors.purple,
-              title: l.finance,
-              onTap: () => context.go(Routes.finance),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.doc_text,
-              iconColor: AppColors.blue,
-              title: l.reports,
-              onTap: () => context.go(Routes.reports),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.chart_bar_alt_fill,
-              iconColor: AppColors.orange,
-              title: l.analytics,
-              onTap: () => context.push(Routes.analytics),
+              icon: CupertinoIcons.bag_fill,
+              iconColor: AppColors.pink,
+              title: l.salesReport,
+              onTap: () => context.go(Routes.sales),
             ),
           ],
         ),

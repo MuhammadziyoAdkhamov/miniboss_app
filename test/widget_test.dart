@@ -20,7 +20,7 @@ import 'package:miniboss/features/auth/presentation/login_screen.dart';
 import 'package:miniboss/features/buyurtma/presentation/order_detail_screen.dart';
 import 'package:miniboss/features/buyurtma/presentation/orders_screen.dart';
 import 'package:miniboss/features/catalog/presentation/models_screen.dart';
-import 'package:miniboss/features/hisobot/presentation/reports_screen.dart';
+import 'package:miniboss/features/moliya/presentation/finance_screen.dart';
 import 'package:miniboss/features/home/presentation/home_screen.dart';
 import 'package:miniboss/features/ish_yozish/presentation/department_screen.dart';
 import 'package:miniboss/features/ish_yozish/domain/work_models.dart';
@@ -331,7 +331,7 @@ void main() {
     'orders': (Role.bos, const OrdersScreen()),
     'orderDetail': (Role.bos, const OrderDetailScreen(id: 3)),
     'staff': (Role.bos, const StaffScreen()),
-    'reports': (Role.bos, const ReportsScreen()),
+    'reports': (Role.bos, const FinanceScreen()),
     'profile': (Role.sotuvchi, const ProfileScreen()),
   };
   for (final e in screens.entries) {

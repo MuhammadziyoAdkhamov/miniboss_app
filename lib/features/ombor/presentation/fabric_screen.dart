@@ -65,9 +65,7 @@ class FabricScreen extends ConsumerWidget {
                           flex: 2,
                           child: SingleChildScrollView(
                             padding: EdgeInsets.all(16),
-                            child: Column(
-                              children: [_TotalCard(), _StockCard()],
-                            ),
+                            child: Column(children: [_StockCard()]),
                           ),
                         ),
                       ],
@@ -77,61 +75,13 @@ class FabricScreen extends ConsumerWidget {
                         for (final t in tabs) _FabricForm(action: t.$1),
                         const SingleChildScrollView(
                           padding: EdgeInsets.all(16),
-                          child: Column(children: [_TotalCard(), _StockCard()]),
+                          child: Column(children: [_StockCard()]),
                         ),
                       ],
                     ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// "Mato umumiy hisob": kg qoldiq rang bo'yicha (rang_id bo'lmasa — mato
-/// nomi bo'yicha) va jami kg.
-class _TotalCard extends ConsumerWidget {
-  const _TotalCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final catalog = ref.watch(catalogProvider).value;
-    final list = ref.watch(fabricsProvider).value;
-    if (list == null) return const SizedBox.shrink();
-    final groups = <String, Decimal>{};
-    var total = Decimal.zero;
-    for (final f in list.where((f) => f.unit == 'kg')) {
-      final key = f.colorId != null && catalog != null
-          ? catalog.color(f.colorId)
-          : context.tr(f.name);
-      groups[key] = (groups[key] ?? Decimal.zero) + f.stock;
-      total += f.stock;
-    }
-    final kg = context.l10n.kg;
-    return SectionCard(
-      title: 'Mato umumiy hisob',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final e in groups.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                '${e.key}: ${fmtNum(e.value)} $kg',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Jami: ${fmtNum(total)} $kg',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: context.appPalette.text,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -177,6 +127,34 @@ class _StockCard extends ConsumerWidget {
                   ),
                 ),
               ),
+            // Jami (kg'dagi matolar) — alohida "umumiy hisob" kartasi o'rniga.
+            if (list.where((f) => f.unit == 'kg').toList() case final kgs
+                when kgs.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.l10n.pcsTotal,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: context.appPalette.text,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${fmtNum(kgs.fold<Decimal>(Decimal.zero, (a, f) => a + f.stock))} ${context.l10n.kg}',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: context.appPalette.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (canCorrect) ...[
               const SizedBox(height: 4),
               Text(
@@ -186,22 +164,7 @@ class _StockCard extends ConsumerWidget {
             ],
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: () async {
-                final name = await askText(
-                  context,
-                  title: context.l10n.addFabric,
-                );
-                if (name == null ||
-                    name.trim().length < 2 ||
-                    !context.mounted) {
-                  return;
-                }
-                try {
-                  await ref.read(fabricRepositoryProvider).addFabric(name);
-                } catch (e) {
-                  if (context.mounted) context.toastError(e);
-                }
-              },
+              onPressed: () => _newFabric(context, ref),
               icon: const Icon(CupertinoIcons.plus),
               label: Text(context.l10n.addFabric),
             ),
@@ -221,7 +184,7 @@ Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
     label: _unit(context, f.unit),
   );
   if (raw == null || !context.mounted) return;
-  final actual = parseMoney(raw);
+  final actual = parseQty(raw);
   if (actual == null || actual < Decimal.zero) {
     context.toast(l.invalidAmount);
     return;
@@ -238,6 +201,87 @@ Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
     if (context.mounted) context.toast(l.saved);
   } catch (e) {
     if (context.mounted) context.toastError(e);
+  }
+}
+
+/// Omborchi yangi matoni o'zi yozadi: nomi + rangi (rang ro'yxatdan tanlanadi).
+Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
+  final name = TextEditingController();
+  int? color;
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final colors = ref.read(catalogProvider).value?.colors ?? const [];
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                ctx.l10n.whNewFabric,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: ctx.l10n.whFabricName),
+                onChanged: (_) => set(() {}),
+              ),
+              if (colors.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  ctx.l10n.whColor,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final c in colors)
+                      ChoiceChip(
+                        label: Text(
+                          ctx.tr(c.name),
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        selected: color == c.id,
+                        onSelected: (v) => set(() => color = v ? c.id : null),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: name.text.trim().length < 2
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+                child: Text(ctx.l10n.save),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+  // Controller yopilish animatsiyasi tugaguncha ishlatiladi — GC yig'adi.
+  final text = name.text.trim();
+  if (ok != true || !context.mounted) return null;
+  try {
+    return await ref
+        .read(fabricRepositoryProvider)
+        .addFabric(text, colorId: color);
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+    return null;
   }
 }
 
@@ -258,6 +302,23 @@ class _FabricFormState extends ConsumerState<_FabricForm>
   final _qty = TextEditingController();
   final _price = TextEditingController();
 
+  /// Kirimdagi o'lcham: uzunligi (m), eni (sm), soni. Serverda alohida
+  /// maydon yo'q — izohga yoziladi ("5 м · 90 см · 12 та").
+  final _length = TextEditingController();
+  final _width = TextEditingController();
+  final _count = TextEditingController();
+
+  String get _dims {
+    final len = parseQty(_length.text);
+    final width = parseQty(_width.text);
+    final count = int.tryParse(_count.text.trim());
+    return [
+      if (len != null && len > Decimal.zero) '${fmtNum(len)} м',
+      if (width != null && width > Decimal.zero) '${fmtNum(width)} см',
+      if (count != null && count > 0) '$count та',
+    ].join(' · ');
+  }
+
   @override
   bool get wantKeepAlive => true;
 
@@ -266,6 +327,9 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     _qty.dispose();
     _note.dispose();
     _price.dispose();
+    for (final c in [_length, _width, _count]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -275,6 +339,9 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     _qty.clear();
     _price.clear();
     _note.clear();
+    _length.clear();
+    _width.clear();
+    _count.clear();
     _order = null;
   });
 
@@ -289,10 +356,13 @@ class _FabricFormState extends ConsumerState<_FabricForm>
           .submit(
             widget.action,
             _fabric!,
-            _num(_qty)!,
+            parseQty(_qty.text)!,
             price: withPrice ? _num(_price) : null,
             orderId: widget.action == FabricAction.toCutting ? _order : null,
-            note: _note.text,
+            note: [
+              if (widget.action == FabricAction.receive) _dims,
+              _note.text.trim(),
+            ].where((s) => s.isNotEmpty).join(' · '),
           );
       if (!mounted) return;
       context.toast(context.l10n.saved);
@@ -321,7 +391,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     final showPrice = widget.action == FabricAction.receive && canPrice;
     final fabrics = ref.watch(fabricsProvider);
     final fabric = fabrics.value?.where((f) => f.id == _fabric).firstOrNull;
-    final qty = _num(_qty);
+    final qty = parseQty(_qty.text);
     final price = _num(_price);
     final unit = fabric == null ? '' : _unit(context, fabric.unit);
     final outgoing = widget.action != FabricAction.receive;
@@ -363,13 +433,24 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                     for (final f in list)
                       Choice(
                         f.id,
-                        '${context.tr(f.name)} · ${fmtNum(f.stock)} ${_unit(context, f.unit)}',
+                        '${context.tr(f.name)}${f.colorId != null && catalog != null ? ' · ${context.tr(catalog.color(f.colorId))}' : ''} · ${fmtNum(f.stock)} ${_unit(context, f.unit)}',
                       ),
                   ],
                   value: _fabric,
                   onChanged: (v) => setState(() => _fabric = v),
                 ),
               ),
+              if (widget.action == FabricAction.receive) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final id = await _newFabric(context, ref);
+                    if (id != null && mounted) setState(() => _fabric = id);
+                  },
+                  icon: const Icon(CupertinoIcons.plus),
+                  label: Text(context.l10n.whNewFabric),
+                ),
+              ],
               if (fabric != null) ...[
                 const SizedBox(height: 20),
                 Text(
@@ -393,6 +474,38 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                     suffixText: unit,
                     errorText: overStock ? l.notEnough : null,
                   ),
+                ),
+              ],
+              if (fabric != null && widget.action == FabricAction.receive) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    for (final (c, label, suffix, decimal) in [
+                      (_length, l.fabricLength, 'm', true),
+                      (_width, l.fabricWidth, 'sm', true),
+                      (_count, l.fabricCount, l.pcsUnit, false),
+                    ]) ...[
+                      Expanded(
+                        child: TextField(
+                          controller: c,
+                          keyboardType: TextInputType.numberWithOptions(
+                            decimal: decimal,
+                          ),
+                          inputFormatters: [
+                            decimal
+                                ? decimalFormatter
+                                : FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          style: const TextStyle(fontSize: 20),
+                          decoration: InputDecoration(
+                            labelText: label,
+                            suffixText: suffix,
+                          ),
+                        ),
+                      ),
+                      if (c != _count) const SizedBox(width: 10),
+                    ],
+                  ],
                 ),
               ],
               if (remains != null)

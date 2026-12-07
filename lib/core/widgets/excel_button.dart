@@ -10,9 +10,17 @@ import 'ui.dart';
 
 /// Serverdan Excel faylini yuklab, telefonda saqlab ochadi (web'da — yuklab beradi). Demo rejimda server yo'qligini aytadi.
 class ExcelButton extends ConsumerStatefulWidget {
-  const ExcelButton({super.key, required this.path, required this.fileName});
+  const ExcelButton({
+    super.key,
+    required this.path,
+    required this.fileName,
+    this.label,
+  });
   final String path;
   final String fileName;
+
+  /// Bir sahifada bir nechta tugma bo'lsa — qaysi fayl ekani.
+  final String? label;
 
   @override
   ConsumerState<ExcelButton> createState() => _ExcelButtonState();
@@ -49,7 +57,7 @@ class _ExcelButtonState extends ConsumerState<ExcelButton> {
 
   @override
   Widget build(BuildContext context) => GoldButton(
-    label: context.l10n.excelDownload,
+    label: widget.label ?? context.l10n.excelDownload,
     icon: CupertinoIcons.table,
     busy: _busy,
     onPressed: _download,

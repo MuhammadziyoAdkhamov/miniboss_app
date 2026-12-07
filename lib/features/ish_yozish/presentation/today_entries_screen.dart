@@ -206,11 +206,9 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     final names = {for (final w in workers.values) w.id: w.fio};
     // Filial: serverda bo'lim filialidan, demo'da ishchi filialidan.
     final branches = ref.watch(branchesProvider).value;
-    final deptBranch = {
-      for (final d
-          in ref.watch(departmentsProvider).value ?? const <Department>[])
-        d.id: d.branchId,
-    };
+    final deptList =
+        ref.watch(departmentsProvider).value ?? const <Department>[];
+    final deptBranch = {for (final d in deptList) d.id: d.branchId};
     // Kim yozganini xodimlar ro'yxatidan olamiz (bos va admin ko'radi).
     final writers = {
       if (!api)
@@ -257,13 +255,42 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Bosqichlar qo'shib yuborilmaydi (bitta mahsulot har
+                    // bosqichdan o'tadi): har bo'lim alohida, zanjir tartibida.
                     Text(
-                      l.entriesSummary(t.count, t.total),
+                      l.entriesCount(t.count),
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    for (final d in deptList)
+                      if (t.entries
+                              .where((e) => e.departmentId == d.id)
+                              .fold<int>(0, (a, e) => a + e.quantity)
+                          case final n when n > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  context.tr(
+                                    _branch == null ? d.fullName : d.baseName,
+                                  ),
+                                  style: const TextStyle(fontSize: 17),
+                                ),
+                              ),
+                              Text(
+                                l.pcsShort(n),
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     if (t.entries.isNotEmpty)
                       Text(
                         l.tapToEdit,
@@ -352,13 +379,12 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                               color: context.appPalette.text,
                             ),
                           ),
-                          if ((role.seesMoney ? catalog?.rate(e.modelId) : null)
-                              case final rate?)
+                          // Summa serverdan (yozuvning o'z narxi): model narxi
+                          // butun to'plamniki, qism/bo'lim bo'yicha emas.
+                          if ((role.seesMoney ? e.amount : null)
+                              case final amount? when amount > Decimal.zero)
                             Text(
-                              somText(
-                                context,
-                                rate * Decimal.fromInt(e.quantity),
-                              ),
+                              somText(context, amount),
                               style: TextStyle(
                                 fontSize: 14,
                                 color: context.appPalette.muted,

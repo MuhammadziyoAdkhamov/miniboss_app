@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -16,10 +17,10 @@ import '../../ish_yozish/domain/work_models.dart';
 Color _stepColor(ChainStep s) => switch (s) {
   ChainStep.cutting => AppColors.orange,
   ChainStep.sewing => AppColors.blue,
-  ChainStep.smallStore => const Color(0xFF5E7A9A),
   ChainStep.cleaning => AppColors.purple,
   ChainStep.ironing => AppColors.teal,
   ChainStep.packaging => AppColors.green,
+  ChainStep.smallStore => const Color(0xFF5E7A9A),
 };
 
 /// Tahlil (pulsiz): zanjir bo'ylab foizlar halqalarda, tanlangan bosqich
@@ -35,12 +36,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   int _days = 7;
   ChainStep? _step;
 
+  /// Tanlangan filial (0 — hammasi). Raqamlar filiallar bo'yicha aralashmasin.
+  int _branch = 0;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final entries = ref.watch(allEntriesProvider);
-    final depts = ref.watch(departmentsProvider).value ?? const <Department>[];
-    final chain = ref.watch(stockChainProvider).value;
+    final allDepts =
+        ref.watch(departmentsProvider).value ?? const <Department>[];
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    final branch = branches.any((b) => b.id == _branch) ? _branch : 0;
+    final depts = [
+      for (final d in allDepts)
+        if (branch == 0 || d.branchId == branch) d,
+    ];
     final catalog = ref.watch(catalogProvider).value;
     final workers = ref.watch(allWorkersProvider).value ?? const <Worker>[];
 
@@ -65,6 +75,13 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         onRetry: () => ref.invalidate(allEntriesProvider),
         builder: (all) {
           final stepOf = {for (final d in depts) d.id: chainStepOf(d)};
+          // Halqalar: tanlangan filial bo'yicha, boshidan beri har bosqich.
+          final stepTotals = <ChainStep, int>{};
+          for (final e in all) {
+            final step = stepOf[e.departmentId];
+            if (step == null) continue;
+            stepTotals[step] = (stepTotals[step] ?? 0) + e.quantity;
+          }
           final today = tashkentToday();
           final from = today.subtract(Duration(days: _days - 1));
           final mine = [
@@ -87,8 +104,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             spacing: 22,
             onRefresh: () => ref.invalidate(allEntriesProvider),
             children: [
-              if (chain != null && steps.isNotEmpty)
-                _Rings(chain: chain, steps: steps, name: stepName),
+              if (branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
+                    for (final b in branches)
+                      Choice(b.id, branchName(context, b.id, branches)),
+                  ],
+                  value: branch,
+                  onChanged: (v) => setState(() => _branch = v),
+                ),
+              if (steps.isNotEmpty)
+                _Rings(totals: stepTotals, steps: steps, name: stepName),
               if (steps.isNotEmpty)
                 ChoiceGroup<ChainStep>(
                   choices: [for (final s in steps) Choice(s, stepName(s))],
@@ -106,7 +133,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               ),
               _Summary(
                 total: total,
-                days: byDay.length,
+                // O'rtacha — davrdagi barcha kunlarga (ishsiz kunlar ham).
+                days: _days,
                 color: sel == null ? AppColors.blue : _stepColor(sel),
               ),
               _Bars(
@@ -158,19 +186,28 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
 /// Zanjir: har bosqich bichuvga nisbatan necha foiz (halqa).
 class _Rings extends StatelessWidget {
-  const _Rings({required this.chain, required this.steps, required this.name});
-  final StockChain chain;
+  const _Rings({required this.totals, required this.steps, required this.name});
+  final Map<ChainStep, int> totals;
   final List<ChainStep> steps;
   final String Function(ChainStep) name;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final base = chain.totalOf(ChainStep.cutting);
+    int totalOf(ChainStep s) => totals[s] ?? 0;
+    final base = totalOf(ChainStep.cutting);
     return Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
+        // Halqalar davr tanlovidan qat'i nazar — boshidan beri jami.
+        SizedBox(
+          width: double.infinity,
+          child: Text(
+            l.ringsTitle,
+            style: TextStyle(fontSize: 15, color: context.appPalette.muted),
+          ),
+        ),
         for (final s in steps)
           SizedBox(
             width: 96,
@@ -182,7 +219,7 @@ class _Rings extends StatelessWidget {
                   color: _stepColor(s),
                   percent: s == ChainStep.cutting
                       ? 100
-                      : (base == 0 ? 0 : chain.totalOf(s) * 100 / base),
+                      : (base == 0 ? 0 : totalOf(s) * 100 / base),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -195,7 +232,7 @@ class _Rings extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  l.pcsShort(chain.totalOf(s)),
+                  l.allTimePcs(totalOf(s)),
                   style: TextStyle(
                     fontSize: 14,
                     color: context.appPalette.muted,

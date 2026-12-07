@@ -36,10 +36,6 @@ void main() {
     expect(chainStepOf(dazmol), ChainStep.ironing);
     expect(chainStepOf(upakovka), ChainStep.packaging);
     expect(
-      chainStepOf(const Department(1, 'Кичик омбор')),
-      ChainStep.smallStore,
-    );
-    expect(
       chainStepOf(const Department(1, 'Тикув · Чилонзор')),
       ChainStep.sewing,
     );

@@ -161,6 +161,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     );
   }
 
+  int? get _ownBranch => switch (ref.read(authProvider)) {
+    AuthLoggedIn(:final user) => user.branch,
+    _ => null,
+  };
+
   bool get _canPickBranch =>
       ref.read(apiModeProvider) &&
       switch (ref.read(authProvider)) {
@@ -215,7 +220,13 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           _name.text.trim(),
           color: widget.model?.color,
           rate: rate,
-          branchId: _canPickBranch && _branch != 0 ? _branch : null,
+          // Filial boshqaruvchisining yangi modeli — o'z filialiga (server
+          // o'zi qo'ymaydi). Tahrirda null — filial o'zgarmaydi.
+          branchId: _canPickBranch
+              ? (_branch != 0 ? _branch : null)
+              : widget.model == null
+              ? _ownBranch
+              : null,
         ),
       );
       if (_priceNew && id != 0 && setPrice != null) {

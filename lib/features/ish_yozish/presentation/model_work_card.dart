@@ -375,6 +375,10 @@ typedef WorkItemResult = ({
 
   /// Yangi bichuv yozuviga biriktiriladigan marker rasmi (saqlangach yuklanadi).
   String? markerPath,
+
+  /// Bichuvda bir nechta qism tanlansa (ishton, kostyum...) — [typeId]dan
+  /// tashqari qolganlari: har biriga xuddi shu son va rang bilan yozuv.
+  List<int> extraTypeIds,
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
@@ -430,6 +434,12 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
           widget.initial!.typeId!,
           widget.initial!.componentName,
         );
+
+  /// Yangi yozuvda (har bosqichda) bir nechta qism tanlanadi; [_type] —
+  /// birinchisi. Tahrirda bitta: bir yozuv — bitta qism.
+  bool get _multi => widget.initial == null;
+  late final Set<int> _picked = {?_type};
+
   late final _oldLayers = LayerCalc.parse(widget.initial?.componentName);
   late final _qty = TextEditingController(
     text: widget.initial == null ? '' : '${widget.initial!.quantity}',
@@ -586,7 +596,10 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     try {
       final id = await ref.read(catalogRepositoryProvider).addType(name);
       if (!mounted) return;
-      setState(() => _type = id);
+      setState(() {
+        if (_multi) _picked.add(id);
+        _type = _multi ? _picked.first : id;
+      });
     } catch (e) {
       if (mounted) context.toastError(e);
     }
@@ -608,15 +621,23 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     );
     final a = avail(typeId: type, colorId: _color);
     final limit = a == null ? null : math.max(0, a.left + _own(a));
-    final over = limit != null && _n > limit;
+    // Bir nechta qism tanlansa — har birining qoldig'i yetishi kerak.
+    final multiOver =
+        _multi &&
+        _picked.length > 1 &&
+        _picked.any((t) {
+          final x = avail(typeId: t, colorId: _color);
+          return x != null && _n > math.max(0, x.left);
+        });
+    final over = (limit != null && _n > limit) || multiOver;
     String? partLeft(int typeId) => switch (avail(typeId: typeId)) {
-      final x? when x.byPart => l.pcsShort(math.max(0, x.left)),
+      final x? when x.byPart => l.leftPcs(math.max(0, x.left)),
       _ => null,
     };
     String? colorLeft(int colorId) => type == null
         ? null
         : switch (avail(typeId: type, colorId: colorId)) {
-            final x? when x.byColor => l.pcsShort(math.max(0, x.left)),
+            final x? when x.byColor => l.leftPcs(math.max(0, x.left)),
             _ => null,
           };
     // Yangi yozuvda shu modelning faol zakazlari (tahrirda zakaz o'zgarmaydi).
@@ -695,21 +716,33 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ),
                 const SizedBox(height: 20),
               ],
-              label(l.partLabel),
+              label(_multi ? l.partLabelMulti : l.partLabel),
               const SizedBox(height: 10),
               Column(
                 children: [
                   for (final t in c.types)
                     GroupRow(
                       title: context.tr(t.name),
-                      icon: type == t.id
-                          ? CupertinoIcons.checkmark_circle_fill
-                          : CupertinoIcons.circle,
-                      iconColor: type == t.id
+                      icon: _multi
+                          ? (_picked.contains(t.id)
+                                ? CupertinoIcons.checkmark_square_fill
+                                : CupertinoIcons.square)
+                          : (type == t.id
+                                ? CupertinoIcons.checkmark_circle_fill
+                                : CupertinoIcons.circle),
+                      iconColor:
+                          (_multi ? _picked.contains(t.id) : type == t.id)
                           ? context.appPalette.accent
                           : context.appPalette.muted,
                       value: partLeft(t.id),
-                      onTap: () => setState(() => _type = t.id),
+                      onTap: () => setState(() {
+                        if (!_multi) {
+                          _type = t.id;
+                          return;
+                        }
+                        if (!_picked.remove(t.id)) _picked.add(t.id);
+                        _type = _picked.firstOrNull;
+                      }),
                       onLongPress: () => editType(context, t),
                     ),
                 ],
@@ -892,6 +925,12 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                         orderId: _order,
                         cut: _cut,
                         markerPath: widget.initial == null ? _markerPath : null,
+                        extraTypeIds: _multi
+                            ? [
+                                for (final t in _picked)
+                                  if (t != type) t,
+                              ]
+                            : const [],
                       )),
               ),
               if (widget.initial != null) ...[
@@ -910,6 +949,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     orderId: null,
                     cut: null,
                     markerPath: null,
+                    extraTypeIds: const [],
                   )),
                   icon: const Icon(CupertinoIcons.delete),
                   label: Text(l.delete),
@@ -1159,7 +1199,7 @@ class _ModelPicker extends ConsumerWidget {
                       ),
                       if (left[m.id] case final n?)
                         Text(
-                          l.pcsShort(n),
+                          l.leftPcs(n),
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,

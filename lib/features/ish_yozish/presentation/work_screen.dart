@@ -129,7 +129,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             for (final w in workers)
               GroupRow(
                 title: context.tr(w.fio),
-                value: (done[w.id] ?? 0) > 0 ? l.pcs(done[w.id]!) : null,
+                value: (done[w.id] ?? 0) > 0 ? l.todayPcs(done[w.id]!) : null,
                 onTap: () => setState(() => _worker = w),
               ),
           ],
@@ -213,7 +213,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 GroupRow(
                   title: context.tr(d.displayName),
                   value: (totals[d.id] ?? 0) > 0
-                      ? l.pcsShort(totals[d.id]!)
+                      ? l.todayPcs(totals[d.id]!)
                       : null,
                   onTap: () => setState(() => _dept = d.id),
                 ),
@@ -299,28 +299,41 @@ class _WorkerDay extends ConsumerWidget {
     );
     if (r == null || !context.mounted) return;
     await _run(context, ref, (repo) async {
-      final int? id;
+      WorkDraft draft(int typeId, {CutDetails? cut}) => WorkDraft(
+        workerId: worker.id,
+        departmentId: worker.departmentId,
+        modelId: modelId,
+        typeId: typeId,
+        colorId: r.colorId,
+        quantity: r.quantity,
+        note: r.note,
+        orderId: r.orderId,
+        cut: cut,
+      );
+      int? id;
+      QueuedWrite? queued;
       try {
-        id = await repo.addEntry(
-          WorkDraft(
-            workerId: worker.id,
-            departmentId: worker.departmentId,
-            modelId: modelId,
-            typeId: r.typeId,
-            colorId: r.colorId,
-            quantity: r.quantity,
-            note: r.note,
-            orderId: r.orderId,
-            cut: r.cut,
-          ),
-        );
-      } on QueuedWrite {
+        id = await repo.addEntry(draft(r.typeId, cut: r.cut));
+      } on QueuedWrite catch (q) {
+        queued = q;
+      }
+      // Bichuvda bir nechta qism tanlangan bo'lsa (ishton, kostyum...) — har
+      // biriga xuddi shu son va rang. Qavat/mato va marker faqat birinchisida
+      // (mato sarfi ikki marta hisoblanmasin).
+      for (final t in r.extraTypeIds) {
+        try {
+          await repo.addEntry(draft(t));
+        } on QueuedWrite catch (q) {
+          queued ??= q;
+        }
+      }
+      if (queued != null) {
         // Yozuv navbatda, rasmni hozir biriktirib bo'lmaydi (server id yo'q).
         if (r.markerPath != null && context.mounted) {
           context.toast(context.l10n.markerLater);
           return;
         }
-        rethrow;
+        throw queued;
       }
       if (r.markerPath != null && id == null) {
         // Yozuv saqlandi, lekin server id'sini qaytarmadi: rasm biriktirilmadi.

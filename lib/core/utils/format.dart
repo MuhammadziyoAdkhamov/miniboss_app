@@ -63,6 +63,20 @@ Decimal? parseMoney(String s) {
   return Decimal.tryParse(t);
 }
 
+/// Miqdor (kg, metr): bitta "," yoki "." bir marta kelsa — doim kasr
+/// ("1,500" → 1.5 kg, 1500 emas). Qolgan holatlar — [parseMoney] kabi.
+Decimal? parseQty(String s) {
+  final t = s.replaceAll(RegExp(r'\s'), '');
+  final seps = RegExp(r'[.,]').allMatches(t).length;
+  if (seps == 1) {
+    final n = t.replaceFirst(',', '.');
+    final v = n.startsWith('.') ? '0$n' : n;
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(v)) return null;
+    return Decimal.tryParse(v);
+  }
+  return parseMoney(s);
+}
+
 /// "1.000.000" kabi: birinchi guruh 1–3 raqam, qolganlari aniq 3 raqam.
 bool _grouped(String s, String sep) {
   if (!s.contains(sep)) return true;
@@ -84,6 +98,12 @@ DateTime parseUtc(String s) {
   if (!d.isUtc) return d;
   final t = d.add(const Duration(hours: 5));
   return DateTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+}
+
+/// Toshkent hozirgi vaqti (UTC+5).
+DateTime tashkentNow() {
+  final n = DateTime.now().toUtc().add(const Duration(hours: 5));
+  return DateTime(n.year, n.month, n.day, n.hour, n.minute);
 }
 
 /// Toshkent hozirgi kuni (UTC+5, yoz/qish vaqti yo'q).

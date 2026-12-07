@@ -220,7 +220,7 @@ class _RowTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  fmtNum(row.total),
+                  somText(context, row.total),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
@@ -375,7 +375,7 @@ class _RowSheet extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 8),
-            line(l.earned, row.earned),
+            line(l.earnedForWork, row.earned),
             line(l.bonus, row.bonus, color: context.appPalette.success),
             line(l.penalty, row.penalty, color: context.appPalette.danger),
             const Divider(),

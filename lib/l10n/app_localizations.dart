@@ -669,7 +669,7 @@ abstract class AppL10n {
   /// No description provided for @mainStore.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Асосий омбор'**
+  /// **'Кичик омбор'**
   String get mainStore;
 
   /// No description provided for @cutStock.
@@ -683,6 +683,78 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'бугун +{n}'**
   String todayPlus(Object n);
+
+  /// No description provided for @notPassedTo.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{step}га ўтмаган'**
+  String notPassedTo(Object step);
+
+  /// No description provided for @packedTodayCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун қадоқланди'**
+  String get packedTodayCaption;
+
+  /// No description provided for @readyForSaleCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'қадоқланган, сотувга тайёр'**
+  String get readyForSaleCaption;
+
+  /// No description provided for @partLabelMulti.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қисмлар (бир нечтасини танлаш мумкин)'**
+  String get partLabelMulti;
+
+  /// No description provided for @allTimePcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бошидан бери {n} та'**
+  String allTimePcs(Object n);
+
+  /// No description provided for @ringsTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичилганга нисбатан, бошидан бери'**
+  String get ringsTitle;
+
+  /// No description provided for @leftPcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'қолди {n} та'**
+  String leftPcs(Object n);
+
+  /// No description provided for @todayPcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун {n} та'**
+  String todayPcs(Object n);
+
+  /// No description provided for @activeCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та фаол'**
+  String activeCount(Object n);
+
+  /// No description provided for @todayPurchasesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бугунги бозорлик'**
+  String get todayPurchasesTitle;
+
+  /// No description provided for @purchasesCountToday.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун {n} та харид'**
+  String purchasesCountToday(Object n);
+
+  /// No description provided for @profitExpense.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Фойда ва харажат'**
+  String get profitExpense;
 
   /// No description provided for @ok.
   ///
@@ -1128,6 +1200,78 @@ abstract class AppL10n {
   /// **'Миқдори'**
   String get fabricQty;
 
+  /// No description provided for @mainFabricStore.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Асосий омбор (мато)'**
+  String get mainFabricStore;
+
+  /// No description provided for @notGivenToCutting.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бичувга берилмаган'**
+  String get notGivenToCutting;
+
+  /// No description provided for @transferQty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нечта қўйилсин?'**
+  String get transferQty;
+
+  /// No description provided for @inPackagingWaiting.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикувда {n} та мол турибди'**
+  String inPackagingWaiting(Object n);
+
+  /// No description provided for @nothingToTransfer.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикувда ўтказиладиган мол йўқ'**
+  String get nothingToTransfer;
+
+  /// No description provided for @transferAll.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳаммасини Кичик омборга ўтказиш'**
+  String get transferAll;
+
+  /// No description provided for @transferAllAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикувдаги {n} та мол Кичик омборга ўтказилсинми? Тикув 0 га тушади.'**
+  String transferAllAsk(Object n);
+
+  /// No description provided for @fromPackaging.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикувдан'**
+  String get fromPackaging;
+
+  /// No description provided for @fabricLength.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Узунлиги'**
+  String get fabricLength;
+
+  /// No description provided for @fabricWidth.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Эни'**
+  String get fabricWidth;
+
+  /// No description provided for @fabricCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сони'**
+  String get fabricCount;
+
+  /// No description provided for @pcsUnit.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'та'**
+  String get pcsUnit;
+
   /// No description provided for @period.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1161,7 +1305,7 @@ abstract class AppL10n {
   /// No description provided for @earned.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Ҳисобланди'**
+  /// **'Ҳисобланган'**
   String get earned;
 
   /// No description provided for @bonus.
@@ -1185,7 +1329,7 @@ abstract class AppL10n {
   /// No description provided for @balanceLabel.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Қолдиқ'**
+  /// **'Берилиши керак'**
   String get balanceLabel;
 
   /// No description provided for @payNow.
@@ -1641,7 +1785,7 @@ abstract class AppL10n {
   /// No description provided for @workTotal.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'ЖАМИ: {quantity} та'**
+  /// **'Жами: {quantity} та'**
   String workTotal(Object quantity);
 
   /// No description provided for @workDone.
@@ -2046,12 +2190,6 @@ abstract class AppL10n {
   /// **'Сотув'**
   String get sales;
 
-  /// No description provided for @topWorkers.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'Энг фаол ишчилар'**
-  String get topWorkers;
-
   /// No description provided for @topCustomers.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -2387,6 +2525,144 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'{n} кун'**
   String lastDays(Object n);
+
+  /// No description provided for @topWorkers.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Энг фаол ишчилар'**
+  String get topWorkers;
+
+  /// No description provided for @earnedForWork.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш учун'**
+  String get earnedForWork;
+
+  /// No description provided for @excelProduction.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Excel: ишлаб чиқариш'**
+  String get excelProduction;
+
+  /// No description provided for @excelSales.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Excel: сотув'**
+  String get excelSales;
+
+  /// No description provided for @excelFabric.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Excel: мато'**
+  String get excelFabric;
+
+  /// No description provided for @unpricedSalesWarn.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та сотувда нарх йўқ — тушумга қўшилмади'**
+  String unpricedSalesWarn(Object n);
+
+  /// No description provided for @profitHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тушум − чиқим (мато, тўланган ойлик, бозорлик)'**
+  String get profitHint;
+
+  /// No description provided for @debtNow.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мижозлар қарзи (ҳозирги ҳолат)'**
+  String get debtNow;
+
+  /// No description provided for @ledgerSale.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотув: {n} та'**
+  String ledgerSale(Object n);
+
+  /// No description provided for @salaryPayment.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ойлик тўлови'**
+  String get salaryPayment;
+
+  /// No description provided for @soldPieces.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотилди: {n} та'**
+  String soldPieces(Object n);
+
+  /// No description provided for @stageHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳар босқич алоҳида саналади: битта маҳсулот ҳар босқичдан ўтади'**
+  String get stageHint;
+
+  /// No description provided for @excelFiles.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Excel файллар'**
+  String get excelFiles;
+
+  /// No description provided for @whAuto.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'авто'**
+  String get whAuto;
+
+  /// No description provided for @whInOut.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кириш ва чиқиш'**
+  String get whInOut;
+
+  /// No description provided for @whNoRows.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳали ёзув йўқ'**
+  String get whNoRows;
+
+  /// No description provided for @whColDate.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сана /\nВақт'**
+  String get whColDate;
+
+  /// No description provided for @whColName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Номи'**
+  String get whColName;
+
+  /// No description provided for @whColQty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сони'**
+  String get whColQty;
+
+  /// No description provided for @whColPrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нархи'**
+  String get whColPrice;
+
+  /// No description provided for @whNewFabric.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Янги мато'**
+  String get whNewFabric;
+
+  /// No description provided for @whFabricName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато номи'**
+  String get whFabricName;
+
+  /// No description provided for @whColor.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ранги'**
+  String get whColor;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

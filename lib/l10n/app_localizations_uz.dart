@@ -326,7 +326,7 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
-  String get mainStore => 'Asosiy ombor';
+  String get mainStore => 'Kichik ombor';
 
   @override
   String get cutStock => 'Bichilgan';
@@ -335,6 +335,54 @@ class AppL10nUz extends AppL10n {
   String todayPlus(Object n) {
     return 'bugun +$n';
   }
+
+  @override
+  String notPassedTo(Object step) {
+    return '${step}ga o\'tmagan';
+  }
+
+  @override
+  String get packedTodayCaption => 'bugun qadoqlandi';
+
+  @override
+  String get readyForSaleCaption => 'qadoqlangan, sotuvga tayyor';
+
+  @override
+  String get partLabelMulti => 'Qismlar (bir nechtasini tanlash mumkin)';
+
+  @override
+  String allTimePcs(Object n) {
+    return 'boshidan beri $n ta';
+  }
+
+  @override
+  String get ringsTitle => 'Bichilganga nisbatan, boshidan beri';
+
+  @override
+  String leftPcs(Object n) {
+    return 'qoldi $n ta';
+  }
+
+  @override
+  String todayPcs(Object n) {
+    return 'bugun $n ta';
+  }
+
+  @override
+  String activeCount(Object n) {
+    return '$n ta faol';
+  }
+
+  @override
+  String get todayPurchasesTitle => 'Bugungi bozorlik';
+
+  @override
+  String purchasesCountToday(Object n) {
+    return 'bugun $n ta xarid';
+  }
+
+  @override
+  String get profitExpense => 'Foyda va xarajat';
 
   @override
   String get ok => 'Tayyor';
@@ -585,6 +633,46 @@ class AppL10nUz extends AppL10n {
   String get fabricQty => 'Miqdori';
 
   @override
+  String get mainFabricStore => 'Asosiy ombor (mato)';
+
+  @override
+  String get notGivenToCutting => 'bichuvga berilmagan';
+
+  @override
+  String get transferQty => 'Nechta qoʻyilsin?';
+
+  @override
+  String inPackagingWaiting(Object n) {
+    return 'Tikuvda $n ta mol turibdi';
+  }
+
+  @override
+  String get nothingToTransfer => 'Tikuvda oʻtkaziladigan mol yoʻq';
+
+  @override
+  String get transferAll => 'Hammasini Kichik omborga oʻtkazish';
+
+  @override
+  String transferAllAsk(Object n) {
+    return 'Tikuvdagi $n ta mol Kichik omborga oʻtkazilsinmi? Tikuv 0 ga tushadi.';
+  }
+
+  @override
+  String get fromPackaging => 'Tikuvdan';
+
+  @override
+  String get fabricLength => 'Uzunligi';
+
+  @override
+  String get fabricWidth => 'Eni';
+
+  @override
+  String get fabricCount => 'Soni';
+
+  @override
+  String get pcsUnit => 'ta';
+
+  @override
   String get period => 'Davr';
 
   @override
@@ -602,7 +690,7 @@ class AppL10nUz extends AppL10n {
   String get excelDone => 'Excel fayl tayyor';
 
   @override
-  String get earned => 'Hisoblandi';
+  String get earned => 'Hisoblangan';
 
   @override
   String get bonus => 'Bonus';
@@ -614,7 +702,7 @@ class AppL10nUz extends AppL10n {
   String get paidLabel => 'Toʻlangan';
 
   @override
-  String get balanceLabel => 'Qoldiq';
+  String get balanceLabel => 'Berilishi kerak';
 
   @override
   String get payNow => 'Toʻlandi';
@@ -859,7 +947,7 @@ class AppL10nUz extends AppL10n {
 
   @override
   String workTotal(Object quantity) {
-    return 'JAMI: $quantity ta';
+    return 'Jami: $quantity ta';
   }
 
   @override
@@ -1078,9 +1166,6 @@ class AppL10nUz extends AppL10n {
   String get sales => 'Sotuv';
 
   @override
-  String get topWorkers => 'Eng faol ishchilar';
-
-  @override
   String get topCustomers => 'Mijozlar';
 
   @override
@@ -1272,6 +1357,82 @@ class AppL10nUz extends AppL10n {
   String lastDays(Object n) {
     return '$n kun';
   }
+
+  @override
+  String get topWorkers => 'Eng faol ishchilar';
+
+  @override
+  String get earnedForWork => 'Ish uchun';
+
+  @override
+  String get excelProduction => 'Excel: ishlab chiqarish';
+
+  @override
+  String get excelSales => 'Excel: sotuv';
+
+  @override
+  String get excelFabric => 'Excel: mato';
+
+  @override
+  String unpricedSalesWarn(Object n) {
+    return '$n ta sotuvda narx yoʻq — tushumga qoʻshilmadi';
+  }
+
+  @override
+  String get profitHint => 'Tushum − chiqim (mato, toʻlangan oylik, bozorlik)';
+
+  @override
+  String get debtNow => 'Mijozlar qarzi (hozirgi holat)';
+
+  @override
+  String ledgerSale(Object n) {
+    return 'Sotuv: $n ta';
+  }
+
+  @override
+  String get salaryPayment => 'Oylik toʻlovi';
+
+  @override
+  String soldPieces(Object n) {
+    return 'Sotildi: $n ta';
+  }
+
+  @override
+  String get stageHint =>
+      'Har bosqich alohida sanaladi: bitta mahsulot har bosqichdan oʻtadi';
+
+  @override
+  String get excelFiles => 'Excel fayllar';
+
+  @override
+  String get whAuto => 'avto';
+
+  @override
+  String get whInOut => 'Kirish va chiqish';
+
+  @override
+  String get whNoRows => 'Hali yozuv yoʻq';
+
+  @override
+  String get whColDate => 'Sana /\nVaqt';
+
+  @override
+  String get whColName => 'Nomi';
+
+  @override
+  String get whColQty => 'Soni';
+
+  @override
+  String get whColPrice => 'Narxi';
+
+  @override
+  String get whNewFabric => 'Yangi mato';
+
+  @override
+  String get whFabricName => 'Mato nomi';
+
+  @override
+  String get whColor => 'Rangi';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -1594,7 +1755,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   }
 
   @override
-  String get mainStore => 'Асосий омбор';
+  String get mainStore => 'Кичик омбор';
 
   @override
   String get cutStock => 'Бичилган';
@@ -1603,6 +1764,54 @@ class AppL10nUzCyrl extends AppL10nUz {
   String todayPlus(Object n) {
     return 'бугун +$n';
   }
+
+  @override
+  String notPassedTo(Object step) {
+    return '$stepга ўтмаган';
+  }
+
+  @override
+  String get packedTodayCaption => 'бугун қадоқланди';
+
+  @override
+  String get readyForSaleCaption => 'қадоқланган, сотувга тайёр';
+
+  @override
+  String get partLabelMulti => 'Қисмлар (бир нечтасини танлаш мумкин)';
+
+  @override
+  String allTimePcs(Object n) {
+    return 'бошидан бери $n та';
+  }
+
+  @override
+  String get ringsTitle => 'Бичилганга нисбатан, бошидан бери';
+
+  @override
+  String leftPcs(Object n) {
+    return 'қолди $n та';
+  }
+
+  @override
+  String todayPcs(Object n) {
+    return 'бугун $n та';
+  }
+
+  @override
+  String activeCount(Object n) {
+    return '$n та фаол';
+  }
+
+  @override
+  String get todayPurchasesTitle => 'Бугунги бозорлик';
+
+  @override
+  String purchasesCountToday(Object n) {
+    return 'бугун $n та харид';
+  }
+
+  @override
+  String get profitExpense => 'Фойда ва харажат';
 
   @override
   String get ok => 'Тайёр';
@@ -1853,6 +2062,46 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get fabricQty => 'Миқдори';
 
   @override
+  String get mainFabricStore => 'Асосий омбор (мато)';
+
+  @override
+  String get notGivenToCutting => 'бичувга берилмаган';
+
+  @override
+  String get transferQty => 'Нечта қўйилсин?';
+
+  @override
+  String inPackagingWaiting(Object n) {
+    return 'Тикувда $n та мол турибди';
+  }
+
+  @override
+  String get nothingToTransfer => 'Тикувда ўтказиладиган мол йўқ';
+
+  @override
+  String get transferAll => 'Ҳаммасини Кичик омборга ўтказиш';
+
+  @override
+  String transferAllAsk(Object n) {
+    return 'Тикувдаги $n та мол Кичик омборга ўтказилсинми? Тикув 0 га тушади.';
+  }
+
+  @override
+  String get fromPackaging => 'Тикувдан';
+
+  @override
+  String get fabricLength => 'Узунлиги';
+
+  @override
+  String get fabricWidth => 'Эни';
+
+  @override
+  String get fabricCount => 'Сони';
+
+  @override
+  String get pcsUnit => 'та';
+
+  @override
   String get period => 'Давр';
 
   @override
@@ -1870,7 +2119,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get excelDone => 'Excel файл тайёр';
 
   @override
-  String get earned => 'Ҳисобланди';
+  String get earned => 'Ҳисобланган';
 
   @override
   String get bonus => 'Бонус';
@@ -1882,7 +2131,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get paidLabel => 'Тўланган';
 
   @override
-  String get balanceLabel => 'Қолдиқ';
+  String get balanceLabel => 'Берилиши керак';
 
   @override
   String get payNow => 'Тўланди';
@@ -2127,7 +2376,7 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String workTotal(Object quantity) {
-    return 'ЖАМИ: $quantity та';
+    return 'Жами: $quantity та';
   }
 
   @override
@@ -2345,9 +2594,6 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get sales => 'Сотув';
 
   @override
-  String get topWorkers => 'Энг фаол ишчилар';
-
-  @override
   String get topCustomers => 'Мижозлар';
 
   @override
@@ -2539,4 +2785,80 @@ class AppL10nUzCyrl extends AppL10nUz {
   String lastDays(Object n) {
     return '$n кун';
   }
+
+  @override
+  String get topWorkers => 'Энг фаол ишчилар';
+
+  @override
+  String get earnedForWork => 'Иш учун';
+
+  @override
+  String get excelProduction => 'Excel: ишлаб чиқариш';
+
+  @override
+  String get excelSales => 'Excel: сотув';
+
+  @override
+  String get excelFabric => 'Excel: мато';
+
+  @override
+  String unpricedSalesWarn(Object n) {
+    return '$n та сотувда нарх йўқ — тушумга қўшилмади';
+  }
+
+  @override
+  String get profitHint => 'Тушум − чиқим (мато, тўланган ойлик, бозорлик)';
+
+  @override
+  String get debtNow => 'Мижозлар қарзи (ҳозирги ҳолат)';
+
+  @override
+  String ledgerSale(Object n) {
+    return 'Сотув: $n та';
+  }
+
+  @override
+  String get salaryPayment => 'Ойлик тўлови';
+
+  @override
+  String soldPieces(Object n) {
+    return 'Сотилди: $n та';
+  }
+
+  @override
+  String get stageHint =>
+      'Ҳар босқич алоҳида саналади: битта маҳсулот ҳар босқичдан ўтади';
+
+  @override
+  String get excelFiles => 'Excel файллар';
+
+  @override
+  String get whAuto => 'авто';
+
+  @override
+  String get whInOut => 'Кириш ва чиқиш';
+
+  @override
+  String get whNoRows => 'Ҳали ёзув йўқ';
+
+  @override
+  String get whColDate => 'Сана /\nВақт';
+
+  @override
+  String get whColName => 'Номи';
+
+  @override
+  String get whColQty => 'Сони';
+
+  @override
+  String get whColPrice => 'Нархи';
+
+  @override
+  String get whNewFabric => 'Янги мато';
+
+  @override
+  String get whFabricName => 'Мато номи';
+
+  @override
+  String get whColor => 'Ранги';
 }

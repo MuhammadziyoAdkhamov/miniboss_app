@@ -78,6 +78,7 @@ class ApiStaffRepository implements StaffRepository {
     _ref.invalidate(staffProvider);
     _ref.invalidate(workersProvider);
     _ref.invalidate(allWorkersProvider);
+    _ref.invalidate(branchStaffProvider);
   }
 
   @override
@@ -122,6 +123,14 @@ class ApiStaffRepository implements StaffRepository {
       );
     } else {
       final old = (await list()).where((e) => e.id == m.id).firstOrNull;
+      // Boshqaruvchi /foydalanuvchilar ro'yxatini olmaydi (old == null) va
+      // ishchining telefoni/oyligini bilmaydi: ularni yubormaymiz, aks holda
+      // serverda o'chib ketadi.
+      if (old == null) {
+        body
+          ..remove('telefon')
+          ..remove('belgilangan_oylik');
+      }
       await _dio.put(
         '/foydalanuvchilar/${m.id}',
         data: {...body, if (m.role != Role.bos) 'filial_id': branch},

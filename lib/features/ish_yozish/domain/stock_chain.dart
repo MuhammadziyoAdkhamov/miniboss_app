@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'work_models.dart';
 
-/// Mol o'tadigan bosqichlar, tartib bilan. Averlok, raspad, chok kabi
-/// yordamchi ishlar zanjirga kirmaydi (ular faqat oylik uchun).
+/// Mol o'tadigan bosqichlar, tartib bilan: Bichilgan → Tikuv → Kichik ombor
+/// (tikilgan, hali tozalanmagan mol shu yerda turadi) → Chistka → Dazmol →
+/// Upakovka → sotuvga tayyor. Averlok, raspad, chok kabi yordamchi ishlar
+/// zanjirga kirmaydi (ular faqat oylik uchun).
 enum ChainStep { cutting, sewing, smallStore, cleaning, ironing, packaging }
 
 /// Bosqich bo'limi yo'q bo'lsa shu nom bilan qo'shiladi (boshqa bo'limlar
@@ -21,21 +23,25 @@ final _patterns = {
   for (final (step, pattern) in [
     (ChainStep.cutting, stageNames[StageKind.cutting]!),
     (ChainStep.sewing, stageNames[StageKind.sewing]!),
-    (ChainStep.smallStore, r'кичик\s*омбор|kichik\s*ombor'),
     (ChainStep.cleaning, r'чистка|chistka'),
     (ChainStep.ironing, r'дазмол|dazmol'),
     (ChainStep.packaging, stageNames[StageKind.packaging]!),
+    (ChainStep.smallStore, r'кичик\s*омбор|kichik\s*ombor'),
   ])
     step: RegExp(pattern, caseSensitive: false),
 };
 
-/// Bo'lim zanjirning qaysi bosqichi (nomidan; yakuniy bosqich — upakovka).
+/// Bo'lim zanjirning qaysi bosqichi: avval nomidan; nomi tanilmasa yakuniy
+/// bo'lim — upakovka (sotuvga shundan chiqadi).
 ChainStep? chainStepOf(Department d) {
-  if (d.isFinal) return ChainStep.packaging;
+  // Kichik ombor nomi Upakovka andozasiga tushib qolmasin: u birinchi.
+  if (_patterns[ChainStep.smallStore]!.hasMatch(d.baseName)) {
+    return ChainStep.smallStore;
+  }
   for (final MapEntry(:key, :value) in _patterns.entries) {
     if (value.hasMatch(d.baseName)) return key;
   }
-  return null;
+  return d.isFinal ? ChainStep.packaging : null;
 }
 
 /// Bosqichda turgan mol: [balance] — shu bosqich qilgan, keyingisi hali
@@ -96,13 +102,19 @@ class StockChain {
   int totalOf(ChainStep step) =>
       _done.values.fold(0, (a, m) => a + (m[step] ?? 0));
 
+  /// [step] bosqich [branch] filialda hammasi bo'lib qilgan dona (filial
+  /// hisobotlari uchun: boshqa filiallar qo'shilmaydi).
+  int branchTotalOf(ChainStep step, int branch) => _done.entries
+      .where((e) => e.key.$1 == branch)
+      .fold(0, (a, e) => a + (e.value[step] ?? 0));
+
   /// [entryId] yozuvdan keyingi bosqichga o'tgan dona (0 — hali o'tmagan).
   int passedOf(int entryId) => _passed[entryId] ?? 0;
 
-  /// Upakovkadan oldingi bosqichlar (faqat bo'limi borlari).
+  /// Upakovkadan oldingi bosqichlar, Kichik ombor ham (faqat bo'limi borlari).
   final List<StepBalance> steps;
 
-  /// Hammasi bo'lib qadoqlangan (asosiy omborga tushgan) dona.
+  /// Hammasi bo'lib qadoqlangan (sotuvga tayyor omborga tushgan) dona.
   final int packed;
   final int packedToday;
 
@@ -119,15 +131,25 @@ class StockChain {
   final Map<int, Set<ChainStep>> _active;
 
   /// Zanjirning kerakli bosqichlari, lekin hech bir filialda bo'limi yo'q
-  /// (bosh sahifada kulrang karta: bosilsa bo'lim qo'shiladi). Kichik ombor
-  /// ixtiyoriy: bo'limi yoki yozuvi bo'lmasa zanjirdan tushib qoladi.
+  /// (bosh sahifada kulrang karta: bosilsa bo'lim qo'shiladi).
   final List<ChainStep> missing;
 
+  /// Upakovka bo'limi (bosh sahifa kartasining nomi uchun); yo'q bo'lsa null.
+  Department? get packagingDepartment => _deps[ChainStep.packaging]?.first;
+
+  /// [branch] filialning Kichik ombor bo'limi (null — filialsiz: birinchisi).
+  Department? smallStoreOf(int? branch) {
+    final list = _deps[ChainStep.smallStore];
+    if (list == null) return null;
+    return list.where((d) => d.branchId == branch).firstOrNull ?? list.first;
+  }
+
   /// [s] bosqich shu filial va model uchun zanjirda ishtirok etadimi: bo'limi
-  /// bor yoki yozuvi bor (kichik ombor — faqat yozuvi bo'lsa).
+  /// bor yoki yozuvi bor. Kichik ombor ixtiyoriy chetdagi joy: zanjirga
+  /// kirmaydi (Chistkaga Tikuvdan keladi, qolib ketgani kichik omborda turadi).
   bool _inChain(int branch, ChainStep s, Map<ChainStep, int> m) =>
-      (m[s] ?? 0) > 0 ||
-      (s != ChainStep.smallStore && (_active[branch]?.contains(s) ?? false));
+      s != ChainStep.smallStore &&
+      ((m[s] ?? 0) > 0 || (_active[branch]?.contains(s) ?? false));
 
   /// Qism bo'yicha va qism + rang bo'yicha yozilgan son.
   final Map<_TypeKey, Map<ChainStep, int>> _byType;
@@ -190,8 +212,8 @@ class StockChain {
     // Keyingi bosqich oldingisidan ko'p yozgan bo'lsa — farqi o'shaniki.
     final over = <ChainStep, int>{};
     bool inChain(int branch, ChainStep s, Map<ChainStep, int> m) =>
-        (m[s] ?? 0) > 0 ||
-        (s != ChainStep.smallStore && (active[branch]?.contains(s) ?? false));
+        s != ChainStep.smallStore &&
+        ((m[s] ?? 0) > 0 || (active[branch]?.contains(s) ?? false));
     for (final MapEntry(key: (branch, _), value: m) in done.entries) {
       final present = [
         for (final s in ChainStep.values)
@@ -204,9 +226,19 @@ class StockChain {
           break;
         }
         final next = present[i + 1];
-        final left = (m[s] ?? 0) - (m[next] ?? 0);
-        if (left > 0) balance[s] = (balance[s] ?? 0) + left;
+        var left = (m[s] ?? 0) - (m[next] ?? 0);
         if (left < 0) over[next] = (over[next] ?? 0) - left;
+        // Tikuvdan qolib ketgani kichik omborga qo'yilgan bo'lsa: keyingi
+        // bosqich avval Tikuvda turgandan oladi, yetmasa kichik ombordan.
+        if (s == ChainStep.sewing && left > 0) {
+          final inStore = math.min(m[ChainStep.smallStore] ?? 0, left);
+          if (inStore > 0) {
+            balance[ChainStep.smallStore] =
+                (balance[ChainStep.smallStore] ?? 0) + inStore;
+          }
+          left -= inStore;
+        }
+        if (left > 0) balance[s] = (balance[s] ?? 0) + left;
       }
     }
     final passed = <int, int>{};
@@ -218,7 +250,7 @@ class StockChain {
       });
     for (final e in sorted) {
       final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
-      if (step == null) continue;
+      if (step == null || step == ChainStep.smallStore) continue;
       final m = done[(branch, e.modelId)] ?? const <ChainStep, int>{};
       ChainStep? next;
       for (var i = step.index + 1; i < ChainStep.values.length; i++) {
@@ -273,7 +305,7 @@ class StockChain {
       active,
       [
         for (final s in ChainStep.values)
-          if (s != ChainStep.smallStore && deps[s] == null) s,
+          if (deps[s] == null) s,
       ],
       passed,
     );
@@ -342,4 +374,47 @@ class StockChain {
     final a? => (from: a.from, left: a.left),
     _ => null,
   };
+}
+
+/// Kichik omborga o'tkaziladigan mol: Tikuvdan chiqqani (tikilgan minus
+/// kichik omborga qo'yilgan), model + qism + rang bo'yicha.
+typedef TransferLot = ({int modelId, int typeId, int? colorId, int left});
+
+List<TransferLot> transferLots(
+  List<Department> departments,
+  List<WorkEntry> entries, {
+  int? branch,
+  int Function(WorkEntry e)? typeOf,
+}) {
+  // Tikuvdan keyingi asosiy bosqich (odatda Chistka) olgani ham Tikuvdan
+  // chiqqan hisoblanadi: kichik omborga faqat Tikuvda qolgani o'tadi.
+  final active = {
+    for (final d in departments)
+      if (branch == null || d.branchId == branch) ?chainStepOf(d),
+  };
+  final nextMain = [
+    ChainStep.cleaning,
+    ChainStep.ironing,
+    ChainStep.packaging,
+  ].where(active.contains).firstOrNull;
+  final stepOf = <int, ChainStep>{
+    for (final d in departments)
+      if (branch == null || d.branchId == branch) d.id: ?chainStepOf(d),
+  };
+  final left = <(int, int, int?), int>{};
+  for (final e in entries) {
+    final sign = switch (stepOf[e.departmentId]) {
+      ChainStep.sewing => 1,
+      ChainStep.smallStore => -1,
+      final s when s == nextMain => -1,
+      _ => 0,
+    };
+    if (sign == 0) continue;
+    final key = (e.modelId, typeOf?.call(e) ?? e.typeId, e.colorId);
+    left[key] = (left[key] ?? 0) + sign * e.quantity;
+  }
+  return [
+    for (final MapEntry(key: (m, t, c), value: n) in left.entries)
+      if (n > 0) (modelId: m, typeId: t, colorId: c, left: n),
+  ]..sort((a, b) => a.modelId.compareTo(b.modelId));
 }

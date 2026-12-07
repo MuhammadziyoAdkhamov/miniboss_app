@@ -126,6 +126,10 @@ class ApiExpenseRepository implements ExpenseRepository {
           date: _date(j),
           note: j['izoh']?.toString(),
           branchId: asInt(j['filial_id']),
+          qty: switch (j['miqdor']) {
+            null => null,
+            final m => '$m ${j['olchov'] ?? ''}'.trim(),
+          },
           createdAt: switch ((j['yaratilgan_vaqt'] ?? j['yaratilgan'])
               ?.toString()) {
             final at? => DateTime.tryParse(at) == null ? null : parseUtc(at),

@@ -9,7 +9,6 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/pin_screen.dart';
 import '../../features/buyurtma/presentation/order_detail_screen.dart';
 import '../../features/buyurtma/presentation/orders_screen.dart';
-import '../../features/hisobot/presentation/reports_screen.dart';
 import '../../features/moliya/presentation/finance_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/ish_yozish/presentation/department_screen.dart';
@@ -164,7 +163,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => OrderDetailScreen(id: _id(s)),
       ),
       GoRoute(path: Routes.staff, builder: (_, _) => const StaffScreen()),
-      GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen()),
+      GoRoute(path: Routes.reports, builder: (_, _) => const FinanceScreen()),
       GoRoute(
         path: Routes.analytics,
         builder: (_, _) => const AnalyticsScreen(),

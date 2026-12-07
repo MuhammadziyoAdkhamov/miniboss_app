@@ -8,7 +8,8 @@ import '../../../core/utils/format.dart';
 import 'finance_repository.dart';
 
 class DeptTotal {
-  const DeptTotal(this.name, this.pieces, this.workers, this.sum);
+  const DeptTotal(this.name, this.pieces, this.workers, this.sum, {this.id});
+  final int? id;
   final String name;
   final int pieces;
   final int workers;
@@ -93,6 +94,7 @@ final productionProvider = FutureProvider.autoDispose<ProductionReport>((
             asInt(d['dona']) ?? 0,
             asInt(d['ishchilar_soni']) ?? 0,
             d['summa'] == null ? null : dec(d['summa']),
+            id: asInt(d['bolim_id']),
           ),
       ],
       workers: [

@@ -9,17 +9,25 @@ import '../../../core/utils/format.dart';
 import '../../xarajat/data/expense_repository.dart';
 import '../../xarajat/domain/expense_models.dart';
 
+enum FinanceKind { sale, fabric, salary, purchase }
+
 class FinanceEntry {
   const FinanceEntry({
     required this.date,
     required this.title,
     required this.amount,
     required this.income,
+    this.kind = FinanceKind.purchase,
+    this.pieces,
   });
   final DateTime date;
   final String title;
   final Decimal amount;
   final bool income;
+  final FinanceKind kind;
+
+  /// Sotuv qatori: shu kuni necha dona sotildi.
+  final int? pieces;
 }
 
 class SaleDay {
@@ -47,6 +55,7 @@ class FinanceSummary {
     this.salesPieces = 0,
     this.salesDaily = const [],
     this.topCustomers = const [],
+    this.unpricedSales = 0,
   }) : income = income ?? Decimal.zero,
        fabricCost = fabricCost ?? Decimal.zero,
        salaryPaid = salaryPaid ?? Decimal.zero,
@@ -63,6 +72,9 @@ class FinanceSummary {
   final int salesPieces;
   final List<SaleDay> salesDaily;
   final List<NamedTotal> topCustomers;
+
+  /// Narxi qo'yilmagan sotuvlar soni — tushumga kirmagan.
+  final int unpricedSales;
 
   Decimal get expense => fabricCost + salaryPaid + purchases;
   Decimal get profit => income - expense;
@@ -132,9 +144,11 @@ class FinanceRepository {
         for (final d in asRows(sales['kunlik']))
           FinanceEntry(
             date: parseDay(d['sana'].toString()),
-            title: '${d['dona']}',
+            title: '',
             amount: dec(d['summa']),
             income: true,
+            kind: FinanceKind.sale,
+            pieces: asInt(d['dona']) ?? 0,
           ),
         for (final m in moves)
           if (m['jami_summa'] != null)
@@ -143,6 +157,7 @@ class FinanceRepository {
               title: names[asInt(m['mato_id'])] ?? '',
               amount: dec(m['jami_summa']),
               income: false,
+              kind: FinanceKind.fabric,
             ),
       ];
 
@@ -159,6 +174,7 @@ class FinanceRepository {
             title: p['tolov_turi']?.toString() ?? '',
             amount: sum,
             income: false,
+            kind: FinanceKind.salary,
           ),
         );
       }
@@ -182,6 +198,7 @@ class FinanceRepository {
         debt: debts.fold<Decimal>(Decimal.zero, (a, e) => a + dec(e['qarz'])),
         entries: entries,
         salesPieces: asInt(sales['jami_dona']) ?? 0,
+        unpricedSales: asInt(sales['narxsiz_sotuvlar']) ?? 0,
         salesDaily: [
           for (final d in asRows(sales['kunlik']))
             SaleDay(
