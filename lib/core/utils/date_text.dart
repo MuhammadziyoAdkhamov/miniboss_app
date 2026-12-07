@@ -33,10 +33,17 @@ String dayHeading(BuildContext c, DateTime d) =>
     '${c.tr(_weekdays[d.weekday - 1])}, ${d.day}-${monthName(c, d.month)}';
 
 /// "16–30 ноябрь"
-String rangeLabel(BuildContext c, DateTime from, DateTime to) =>
-    from.month == to.month
-    ? '${from.day}–${to.day} ${monthName(c, to.month)}'
-    : '${from.day} ${monthName(c, from.month)} – ${to.day} ${monthName(c, to.month)}';
+/// Aniq oraliq, yili bilan: "2 dekabr 2026" (bir kun), "1–15 dekabr 2026",
+/// "16 dekabr 2026 – 15 yanvar 2027".
+String rangeLabel(BuildContext c, DateTime from, DateTime to) {
+  String day(DateTime d) => '${d.day} ${monthName(c, d.month)} ${d.year}';
+  if (from.year == to.year && from.month == to.month) {
+    return from.day == to.day
+        ? day(from)
+        : '${from.day}–${to.day} ${monthName(c, to.month)} ${to.year}';
+  }
+  return '${day(from)} – ${day(to)}';
+}
 
 /// "30.11.2026"
 String shortDate(DateTime d) =>

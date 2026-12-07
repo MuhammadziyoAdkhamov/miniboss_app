@@ -136,6 +136,22 @@ final pieceRatesProvider = FutureProvider.family<List<PieceRate>, int>(
   ),
 );
 
+/// Server shu foydalanuvchiga ishbay narxlarni beradimi (bos, admin; backend
+/// ochsa boshqaruvchi ham). 403 — tugma va oylik yashiriladi.
+final ratesAllowedProvider = FutureProvider<bool>((ref) async {
+  try {
+    await apiCall(
+      () => ref
+          .read(dioProvider)
+          .get('/ishbay-narxlar', queryParameters: {'limit': 1}),
+    );
+    return true;
+  } on ApiException catch (e) {
+    if (e.status == 403) return false;
+    rethrow;
+  }
+});
+
 Future<void> setPieceRate(
   WidgetRef ref, {
   required int modelId,

@@ -858,10 +858,14 @@ class GroupRow extends StatelessWidget {
     this.subtitle,
     this.onTap,
     this.onLongPress,
+    this.badge = 0,
   });
   final String title;
   final IconData? icon;
   final Color? iconColor;
+
+  /// Belgi burchagida qizil raqam (0 — ko'rinmaydi).
+  final int badge;
   final String? value;
   final Color? valueColor;
   final String? subtitle;
@@ -890,7 +894,36 @@ class GroupRow extends StatelessWidget {
             builder: (context, box) => Row(
               children: [
                 if (icon != null) ...[
-                  IconBadge(icon: icon!, color: iconColor, size: 38),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconBadge(icon: icon!, color: iconColor, size: 38),
+                      if (badge > 0)
+                        Positioned(
+                          top: -6,
+                          right: -6,
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 22),
+                            height: 22,
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF3B30),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: Text(
+                              '$badge',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                   const SizedBox(width: 16),
                 ],
                 Expanded(

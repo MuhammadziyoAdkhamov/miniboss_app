@@ -99,7 +99,7 @@ abstract class AppL10n {
   /// No description provided for @appTitle.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'MINI BOSS'**
+  /// **'Mini BOSS'**
   String get appTitle;
 
   /// No description provided for @chooseAccount.
@@ -1200,6 +1200,84 @@ abstract class AppL10n {
   /// **'Миқдори'**
   String get fabricQty;
 
+  /// No description provided for @fabricGeneral.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Умумий'**
+  String get fabricGeneral;
+
+  /// No description provided for @historySubtitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'15 кунлик ойлик ва ҳисоб'**
+  String get historySubtitle;
+
+  /// No description provided for @partPrices.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қисм нархи (ҳамма бўлимга)'**
+  String get partPrices;
+
+  /// No description provided for @variesByDept.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бўлимда ҳар хил'**
+  String get variesByDept;
+
+  /// No description provided for @byDepartmentHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Пастда — бўлим бўйича алоҳида нарх (босиб ўзгартиринг).'**
+  String get byDepartmentHint;
+
+  /// No description provided for @partPriceAll.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{part} — 1 дона нархи'**
+  String partPriceAll(Object part);
+
+  /// No description provided for @salaryEarned.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳисобланган ойлик'**
+  String get salaryEarned;
+
+  /// No description provided for @salaryLeft.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қолдиқ (берилмаган)'**
+  String get salaryLeft;
+
+  /// No description provided for @workersLabel.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ишчилар'**
+  String get workersLabel;
+
+  /// No description provided for @piecesLabel.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жами дона'**
+  String get piecesLabel;
+
+  /// No description provided for @salaryNeedsServer.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сумма серверда рухсат очилгач кўринади; ҳозир дона сони.'**
+  String get salaryNeedsServer;
+
+  /// No description provided for @noEntriesPeriod.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бу даврда ёзув йўқ'**
+  String get noEntriesPeriod;
+
+  /// No description provided for @byWorkers.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ишчилар бўйича'**
+  String get byWorkers;
+
   /// No description provided for @mainFabricStore.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1853,6 +1931,12 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ишбай нархлар'**
   String get pieceRates;
+
+  /// No description provided for @pieceRateAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нарх?'**
+  String get pieceRateAsk;
 
   /// No description provided for @pieceRatesHint.
   ///

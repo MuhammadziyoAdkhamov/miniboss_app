@@ -47,12 +47,16 @@ class OrdersScreen extends ConsumerStatefulWidget {
 
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   OrderStatus? _filter;
+  int _branch = 0;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final state = ref.watch(authProvider);
     final canManage = state is AuthLoggedIn && state.user.role.managesOrders;
+    final canSeeAllBranches = state is AuthLoggedIn &&
+        (state.user.role == Role.bos || state.user.role == Role.admin);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final orders = ref.watch(ordersProvider);
     final catalog = ref.watch(catalogProvider).value;
     final today = tashkentToday();
@@ -78,13 +82,26 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               ]);
             });
           }
-          final list = all
+          final branchRows = canSeeAllBranches && _branch != 0
+              ? all.where((o) => o.branchId == _branch)
+              : all;
+          final list = branchRows
               .where((o) => _filter == null || o.status == _filter)
               .toList();
           return PageList(
             onRefresh: () => ref.invalidate(ordersProvider),
             withFab: canManage,
             children: [
+              if (canSeeAllBranches && branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
+                    for (final b in branches)
+                      Choice(b.id, branchName(context, b.id, branches)),
+                  ],
+                  value: _branch,
+                  onChanged: (v) => setState(() => _branch = v),
+                ),
               ChoiceGroup<OrderStatus?>(
                 choices: [
                   Choice<OrderStatus?>(null, l.all),
@@ -160,7 +177,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           ),
                           if (o.branchId != null &&
                               state is AuthLoggedIn &&
-                              (state.user.branch ?? 0) == 0)
+                              (state.user.role == Role.bos ||
+                                  state.user.role == Role.admin))
                             Pill(
                               branchName(
                                 context,
@@ -269,14 +287,18 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   int? get _ownBranch {
     final a = ref.read(authProvider);
     if (a is! AuthLoggedIn) return null;
+    if (a.user.role == Role.bos || a.user.role == Role.admin) return null;
     final b = a.user.branch;
     return b == null || b == 0 ? null : b;
   }
 
-  bool get _pickBranch =>
-      ref.read(apiModeProvider) &&
-      _ownBranch == null &&
-      (ref.read(branchesProvider).value?.isNotEmpty ?? false);
+  bool get _pickBranch {
+    final auth = ref.read(authProvider);
+    return ref.read(apiModeProvider) &&
+        auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin) &&
+        (ref.read(branchesProvider).value?.isNotEmpty ?? false);
+  }
 
   final _modelName = TextEditingController();
   final _plan = TextEditingController();
@@ -322,12 +344,15 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   Future<int> _resolveModel() async {
     final name = _modelName.text.trim();
     final repo = ref.read(catalogRepositoryProvider);
-    final models = ref.read(catalogProvider).value?.models ?? const [];
+    final models = (ref.read(catalogProvider).value?.models ?? const [])
+        .where((m) =>
+            m.branchId == null || _branch == null || m.branchId == _branch)
+        .toList();
     int? id = models
         .where((m) => m.name.trim().toLowerCase() == name.toLowerCase())
         .firstOrNull
         ?.id;
-    id ??= await repo.saveModel(CatalogItem(0, name));
+    id ??= await repo.saveModel(CatalogItem(0, name, branchId: _branch));
     if (id == 0) {
       final fresh = await ref.refresh(catalogProvider.future);
       id = fresh.models

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/branch_repository.dart';
 import '../../../core/data/catalog_repository.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_text.dart';
@@ -46,10 +48,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final allDepts =
         ref.watch(departmentsProvider).value ?? const <Department>[];
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
-    final branch = branches.any((b) => b.id == _branch) ? _branch : 0;
+    final auth = ref.watch(authProvider);
+    final allBranches = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final userBranch = auth is AuthLoggedIn ? auth.user.branch : null;
+    final branch = allBranches
+        ? (branches.any((b) => b.id == _branch) ? _branch : 0)
+        : userBranch ?? -1;
     final depts = [
       for (final d in allDepts)
-        if (branch == 0 || d.branchId == branch) d,
+        if (branch == 0 ||
+            (branch == -1 ? d.branchId == null : d.branchId == branch))
+          d,
     ];
     final catalog = ref.watch(catalogProvider).value;
     final workers = ref.watch(allWorkersProvider).value ?? const <Worker>[];
@@ -104,7 +114,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             spacing: 22,
             onRefresh: () => ref.invalidate(allEntriesProvider),
             children: [
-              if (branches.length > 1)
+              if (allBranches && branches.length > 1)
                 ChoiceGroup<int>(
                   choices: [
                     Choice(0, l.allBranches),

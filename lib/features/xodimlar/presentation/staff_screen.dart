@@ -27,6 +27,8 @@ class StaffScreen extends ConsumerStatefulWidget {
 }
 
 class _StaffScreenState extends ConsumerState<StaffScreen> {
+  int _branch = 0;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -49,6 +51,8 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     }
 
     final branches = ref.watch(branchesProvider).value;
+    final allBranches = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
     String branchText(StaffMember m) => m.branch == null || m.branch == 0
         ? ''
         : ' · ${branchName(context, m.branch!, branches)}';
@@ -66,7 +70,10 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
         onRetry: () => ref.invalidate(source),
         builder: (everyone) {
           // O'chirilgan (serverda bloklangan) xodimlar ro'yxatda ko'rinmaydi.
-          final all = everyone.where((m) => m.active);
+          final active = everyone.where((m) => m.active);
+          final all = allBranches && _branch != 0
+              ? active.where((m) => m.branch == _branch)
+              : active;
           final heads = staffHeads(all);
           final workers = all.where((m) => m.role == Role.tikuvchi);
           final noDept = workers
@@ -77,6 +84,16 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
             withFab: true,
             spacing: 22,
             children: [
+              if (allBranches && (branches?.length ?? 0) > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
+                    for (final b in branches!)
+                      Choice(b.id, branchName(context, b.id, branches)),
+                  ],
+                  value: _branch,
+                  onChanged: (v) => setState(() => _branch = v),
+                ),
               if (all.isEmpty) const EmptyState(),
               if (heads.isNotEmpty)
                 GroupSection(
@@ -155,7 +172,11 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
   /// qo'shiladi, boshqa filialni tanlab bo'lmaydi.
   int? get _ownBranch {
     final a = ref.read(authProvider);
-    if (a is! AuthLoggedIn || a.user.role == Role.bos) return null;
+    if (a is! AuthLoggedIn ||
+        a.user.role == Role.bos ||
+        a.user.role == Role.admin) {
+      return null;
+    }
     final b = a.user.branch;
     return b == null || b == 0 ? null : b;
   }

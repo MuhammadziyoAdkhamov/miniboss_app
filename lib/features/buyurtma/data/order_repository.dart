@@ -7,6 +7,8 @@ import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/demo/demo_deps.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/order_models.dart';
 
 abstract class OrderRepository {
@@ -235,9 +237,18 @@ final orderRepositoryProvider = Provider<OrderRepository>(
       ? ApiOrderRepository(ref)
       : DemoOrderRepository(demoDeps(ref)),
 );
-final ordersProvider = FutureProvider<List<Order>>(
-  (ref) => ref.watch(orderRepositoryProvider).orders(),
-);
+final ordersProvider = FutureProvider<List<Order>>((ref) async {
+  final all = await ref.watch(orderRepositoryProvider).orders();
+  final auth = ref.watch(authProvider);
+  final branch = auth is AuthLoggedIn ? auth.user.branch : null;
+  final role = auth is AuthLoggedIn ? auth.user.role : null;
+  if (role == Role.bos || role == Role.admin || role == null) return all;
+  if (branch == null) return all.where((o) => o.branchId == null).toList();
+  return [
+    for (final o in all)
+      if (o.branchId == null || o.branchId == branch) o,
+  ];
+});
 final orderProvider = FutureProvider.family<Order, int>(
   (ref, id) => ref.watch(orderRepositoryProvider).order(id),
 );

@@ -21,6 +21,7 @@ abstract final class Routes {
   static const fabric = '/ombor';
   static const expenses = '/xarajatlar';
   static const salary = '/oylik';
+  static const history = '/tarix';
   static const mySalary = '/men/oylik';
   static const orders = '/buyurtmalar';
   static const orderPattern = '/buyurtmalar/:id';

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/data/catalog_repository.dart';
@@ -95,6 +96,10 @@ class _StockCard extends ConsumerWidget {
     // Inventarizatsiya (/ombor/tuzatish) — faqat bos.
     final auth = ref.watch(authProvider);
     final canCorrect = auth is AuthLoggedIn && auth.user.role == Role.bos;
+    // Filialsiz (bos/admin) — mato qaysi filialniki ekani ko'rinadi.
+    final showBranch = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return SectionCard(
       title: context.l10n.fabricStock,
       child: AsyncValueView(
@@ -111,7 +116,9 @@ class _StockCard extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          context.tr(f.name),
+                          showBranch && f.branchId != null
+                              ? '${context.tr(f.name)} · ${branchName(context, f.branchId!, branches)}'
+                              : context.tr(f.name),
                           style: const TextStyle(fontSize: 16),
                         ),
                       ),
@@ -208,6 +215,21 @@ Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
 Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
   final name = TextEditingController();
   int? color;
+  final auth = ref.read(authProvider);
+  final canChooseBranch = auth is AuthLoggedIn &&
+      (auth.user.role == Role.bos || auth.user.role == Role.admin);
+  var branchId = auth is AuthLoggedIn ? auth.user.branch : null;
+  var branches = const <Branch>[];
+  if (canChooseBranch) {
+    try {
+      branches = await ref.read(branchesProvider.future);
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+      return null;
+    }
+    if (!context.mounted) return null;
+    branchId = null;
+  }
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -236,6 +258,31 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                 decoration: InputDecoration(labelText: ctx.l10n.whFabricName),
                 onChanged: (_) => set(() {}),
               ),
+              if (canChooseBranch) ...[
+                const SizedBox(height: 16),
+                Text(
+                  ctx.l10n.branchLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    ChoiceChip(
+                      label: Text(ctx.l10n.fabricGeneral),
+                      selected: branchId == null,
+                      onSelected: (_) => set(() => branchId = null),
+                    ),
+                    for (final b in branches)
+                      ChoiceChip(
+                        label: Text(branchName(ctx, b.id, branches)),
+                        selected: branchId == b.id,
+                        onSelected: (_) => set(() => branchId = b.id),
+                      ),
+                  ],
+                ),
+              ],
               if (colors.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -278,7 +325,7 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
   try {
     return await ref
         .read(fabricRepositoryProvider)
-        .addFabric(text, colorId: color);
+        .addFabric(text, colorId: color, branchId: branchId);
   } catch (e) {
     if (context.mounted) context.toastError(e);
     return null;

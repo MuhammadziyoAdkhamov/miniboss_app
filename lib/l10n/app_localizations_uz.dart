@@ -10,7 +10,7 @@ class AppL10nUz extends AppL10n {
   AppL10nUz([String locale = 'uz']) : super(locale);
 
   @override
-  String get appTitle => 'MINI BOSS';
+  String get appTitle => 'Mini BOSS';
 
   @override
   String get chooseAccount => 'Kirish uchun hisobingizni tanlang';
@@ -633,6 +633,49 @@ class AppL10nUz extends AppL10n {
   String get fabricQty => 'Miqdori';
 
   @override
+  String get fabricGeneral => 'Umumiy';
+
+  @override
+  String get historySubtitle => '15 kunlik oylik va hisob';
+
+  @override
+  String get partPrices => 'Qism narxi (hamma boʻlimga)';
+
+  @override
+  String get variesByDept => 'boʻlimda har xil';
+
+  @override
+  String get byDepartmentHint =>
+      'Pastda — boʻlim boʻyicha alohida narx (bosib oʻzgartiring).';
+
+  @override
+  String partPriceAll(Object part) {
+    return '$part — 1 dona narxi';
+  }
+
+  @override
+  String get salaryEarned => 'Hisoblangan oylik';
+
+  @override
+  String get salaryLeft => 'Qoldiq (berilmagan)';
+
+  @override
+  String get workersLabel => 'Ishchilar';
+
+  @override
+  String get piecesLabel => 'Jami dona';
+
+  @override
+  String get salaryNeedsServer =>
+      'Summa serverda ruxsat ochilgach koʻrinadi; hozir dona soni.';
+
+  @override
+  String get noEntriesPeriod => 'Bu davrda yozuv yoʻq';
+
+  @override
+  String get byWorkers => 'Ishchilar boʻyicha';
+
+  @override
   String get mainFabricStore => 'Asosiy ombor (mato)';
 
   @override
@@ -985,6 +1028,9 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get pieceRates => 'Ishbay narxlar';
+
+  @override
+  String get pieceRateAsk => 'Narx?';
 
   @override
   String get pieceRatesHint =>
@@ -1440,7 +1486,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   AppL10nUzCyrl() : super('uz_Cyrl');
 
   @override
-  String get appTitle => 'MINI BOSS';
+  String get appTitle => 'Mini BOSS';
 
   @override
   String get chooseAccount => 'Кириш учун ҳисобингизни танланг';
@@ -2062,6 +2108,49 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get fabricQty => 'Миқдори';
 
   @override
+  String get fabricGeneral => 'Умумий';
+
+  @override
+  String get historySubtitle => '15 кунлик ойлик ва ҳисоб';
+
+  @override
+  String get partPrices => 'Қисм нархи (ҳамма бўлимга)';
+
+  @override
+  String get variesByDept => 'бўлимда ҳар хил';
+
+  @override
+  String get byDepartmentHint =>
+      'Пастда — бўлим бўйича алоҳида нарх (босиб ўзгартиринг).';
+
+  @override
+  String partPriceAll(Object part) {
+    return '$part — 1 дона нархи';
+  }
+
+  @override
+  String get salaryEarned => 'Ҳисобланган ойлик';
+
+  @override
+  String get salaryLeft => 'Қолдиқ (берилмаган)';
+
+  @override
+  String get workersLabel => 'Ишчилар';
+
+  @override
+  String get piecesLabel => 'Жами дона';
+
+  @override
+  String get salaryNeedsServer =>
+      'Сумма серверда рухсат очилгач кўринади; ҳозир дона сони.';
+
+  @override
+  String get noEntriesPeriod => 'Бу даврда ёзув йўқ';
+
+  @override
+  String get byWorkers => 'Ишчилар бўйича';
+
+  @override
   String get mainFabricStore => 'Асосий омбор (мато)';
 
   @override
@@ -2414,6 +2503,9 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get pieceRates => 'Ишбай нархлар';
+
+  @override
+  String get pieceRateAsk => 'Нарх?';
 
   @override
   String get pieceRatesHint => '1 дона учун иш ҳақи. Ўзгартириш учун босинг';

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
+import '../../../core/data/branch_repository.dart';
 import '../../../core/models/catalog.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
@@ -15,6 +16,7 @@ import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../catalog/presentation/models_screen.dart';
+import '../../catalog/data/piece_rate_repository.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/work_repository.dart';
@@ -184,8 +186,40 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       );
     }
     if (name == null || name.trim().length < 2 || !context.mounted) return;
+    final auth = ref.read(authProvider);
+    var branchId = auth is AuthLoggedIn ? auth.user.branch : null;
+    if (auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin)) {
+      try {
+        final branches = await ref.read(branchesProvider.future);
+        if (!context.mounted || branches.isEmpty) return;
+        branchId = await showCupertinoModalPopup<int>(
+          context: context,
+          builder: (ctx) => CupertinoActionSheet(
+            title: Text(ctx.l10n.branchLabel),
+            actions: [
+              for (final branch in branches)
+                CupertinoActionSheetAction(
+                  onPressed: () => Navigator.pop(ctx, branch.id),
+                  child: Text(branchName(ctx, branch.id, branches)),
+                ),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.l10n.cancel),
+            ),
+          ),
+        );
+        if (branchId == null || !context.mounted) return;
+      } catch (e) {
+        if (context.mounted) context.toastError(e);
+        return;
+      }
+    }
     try {
-      await ref.read(workRepositoryProvider).createDepartment(name);
+      await ref
+          .read(workRepositoryProvider)
+          .createDepartment(name, branchId: branchId);
     } catch (e) {
       if (context.mounted) context.toastError(e);
     }
@@ -276,6 +310,71 @@ class _WorkerDay extends ConsumerWidget {
   Department? _dept(List<Department> all) =>
       all.where((d) => d.id == worker.departmentId).firstOrNull;
 
+  Future<bool> _askMissingPieceRates(
+    BuildContext context,
+    WidgetRef ref,
+    Catalog catalog,
+    int modelId,
+    Department? department,
+    List<int> typeIds,
+  ) async {
+    if (department == null) return true;
+    bool allowed;
+    try {
+      allowed = await ref.read(ratesAllowedProvider.future);
+    } on Object {
+      // Narx tekshiruvi vaqtincha ishlamasa, ish yozish davom etadi.
+      return true;
+    }
+    if (!allowed || !context.mounted) return true;
+
+    List<PieceRate> rates;
+    try {
+      rates = await ref.read(pieceRatesProvider(modelId).future);
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+      return false;
+    }
+    for (final typeId in typeIds.toSet()) {
+      if (rates.any(
+        (r) => r.typeId == typeId && r.departmentId == department.id,
+      )) {
+        continue;
+      }
+      if (!context.mounted) return false;
+      final raw = await askText(
+        context,
+        title: context.l10n.pieceRateAsk,
+        label: '${context.tr(catalog.type(typeId))} · ${context.tr(department.displayName)} · ${context.l10n.som}',
+        keyboardType: TextInputType.number,
+        digitsOnly: true,
+      );
+      if (raw == null || raw.trim().isEmpty) continue;
+      final price = int.tryParse(raw.trim());
+      if (price == null) continue;
+      try {
+        await setPieceRate(
+          ref,
+          modelId: modelId,
+          typeId: typeId,
+          departmentId: department.id,
+          price: price,
+        );
+        rates.add(
+          PieceRate(
+            typeId: typeId,
+            departmentId: department.id,
+            price: Decimal.fromInt(price),
+          ),
+        );
+      } catch (e) {
+        if (context.mounted) context.toastError(e);
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Bichuv bosqichidagi bo'limda model rasmi ham ko'rsatiladi.
   bool _isCutting(WidgetRef ref) {
     final all = _departments(ref);
@@ -298,6 +397,16 @@ class _WorkerDay extends ConsumerWidget {
       department: _dept(_departments(ref)),
     );
     if (r == null || !context.mounted) return;
+    final department = _dept(_departments(ref));
+    final ratesReady = await _askMissingPieceRates(
+      context,
+      ref,
+      c,
+      modelId,
+      department,
+      [r.typeId, ...r.extraTypeIds],
+    );
+    if (!ratesReady || !context.mounted) return;
     await _run(context, ref, (repo) async {
       WorkDraft draft(int typeId, {CutDetails? cut}) => WorkDraft(
         workerId: worker.id,

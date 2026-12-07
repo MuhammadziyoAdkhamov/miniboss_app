@@ -62,7 +62,7 @@ class _MiniBossAppState extends ConsumerState<MiniBossApp>
         : settings.theme;
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: 'MINI BOSS',
+      title: 'Mini BOSS',
       theme: buildTheme(theme),
       themeMode: ThemeMode.light,
       locale: settings.locale,

@@ -59,11 +59,9 @@ class HomeScreen extends ConsumerWidget {
           ...switch (user.role) {
             Role.bos => [const _BossDashboard(), const _BossActions()],
             Role.admin => [
-              if (user.branch != null) _BranchBadge(branch: user.branch!),
-              const _ChainGrid(),
-              // Asosiy boshqaruvchi har filial (boshqaruvchi) ishini ko'radi.
+              // Admin ham asosiy boshqaruvchi kabi filiallar kesimini ko'radi.
               // Oylik serverda adminga yopiq (403) — tugmasiz.
-              if (user.branch == null) const _BossDashboard(salary: false),
+              const _BossDashboard(salary: false),
               const _ManagerList(admin: true),
             ],
             Role.boshqaruvchi => [
@@ -421,7 +419,8 @@ GroupRow _ordersRow(BuildContext context, WidgetRef ref) {
     iconColor: AppColors.blue,
     title: l.orders,
     subtitle: overdue > 0 ? l.overdueOrders(overdue) : null,
-    value: active.isEmpty ? null : l.activeCount(active.length),
+    // Faol zakazlar soni — belgi burchagida qizil raqam.
+    badge: active.length,
     valueColor: overdue > 0
         ? context.appPalette.danger
         : context.appPalette.text,
@@ -466,10 +465,17 @@ Future<void> _addStep(
   if (!await confirmDialog(context, l.addDepartmentNamed(context.tr(name)))) {
     return;
   }
+  if (!context.mounted) return;
+  final branchId = await _departmentBranch(context, ref);
+  if (branchId == null || !context.mounted) return;
   try {
     await ref
         .read(workRepositoryProvider)
-        .createDepartment(name, isFinal: step == ChainStep.packaging);
+        .createDepartment(
+          name,
+          isFinal: step == ChainStep.packaging,
+          branchId: branchId,
+        );
   } catch (e) {
     if (context.mounted) context.toastError(e);
   }
@@ -479,6 +485,9 @@ Future<void> _addStep(
 /// bilan yaratadi (Upakovka — yakuniy: sotuv qoldig'i shundan).
 Future<void> _createChain(BuildContext context, WidgetRef ref) async {
   if (!await confirmDialog(context, context.l10n.createChainAsk)) return;
+  if (!context.mounted) return;
+  final branchId = await _departmentBranch(context, ref);
+  if (branchId == null || !context.mounted) return;
   final repo = ref.read(workRepositoryProvider);
   try {
     for (final step in const [
@@ -492,10 +501,49 @@ Future<void> _createChain(BuildContext context, WidgetRef ref) async {
       await repo.createDepartment(
         chainStepNames[step]!,
         isFinal: step == ChainStep.packaging,
+        branchId: branchId,
       );
     }
   } catch (e) {
     if (context.mounted) context.toastError(e);
+  }
+}
+
+Future<int?> _departmentBranch(BuildContext context, WidgetRef ref) async {
+  final auth = ref.read(authProvider);
+  if (auth is! AuthLoggedIn) return null;
+  if (auth.user.role != Role.bos && auth.user.role != Role.admin) {
+    return auth.user.branch;
+  }
+  try {
+    final branches = await ref.read(branchesProvider.future);
+    if (branches.isEmpty) return null;
+    if (branches.length == 1) return branches.single.id;
+    if (!context.mounted) return null;
+    return await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              ctx.l10n.branchLabel,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            for (final b in branches)
+              ListTile(
+                title: Text(branchName(ctx, b.id, branches)),
+                onTap: () => Navigator.pop(ctx, b.id),
+              ),
+          ],
+        ),
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+    return null;
   }
 }
 
@@ -788,6 +836,13 @@ class _ManagerList extends ConsumerWidget {
           iconColor: AppColors.purple,
           title: l.analytics,
           onTap: () => context.push(Routes.analytics),
+        ),
+        GroupRow(
+          icon: CupertinoIcons.clock_fill,
+          iconColor: AppColors.green,
+          title: l.history,
+          subtitle: l.historySubtitle,
+          onTap: () => context.push(Routes.history),
         ),
         GroupRow(
           icon: Icons.checkroom,
@@ -1386,6 +1441,13 @@ class _BossActions extends ConsumerWidget {
               iconColor: AppColors.green,
               title: l.salary,
               onTap: () => context.go(Routes.salary),
+            ),
+            GroupRow(
+              icon: CupertinoIcons.clock_fill,
+              iconColor: AppColors.green,
+              title: l.history,
+              subtitle: l.historySubtitle,
+              onTap: () => context.push(Routes.history),
             ),
             GroupRow(
               icon: CupertinoIcons.bag_fill,

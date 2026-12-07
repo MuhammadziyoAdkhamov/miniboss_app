@@ -27,14 +27,25 @@ bool _isBoss(WidgetRef ref) => switch (ref.read(authProvider)) {
   _ => false,
 };
 
-class ModelsScreen extends ConsumerWidget {
+class ModelsScreen extends ConsumerStatefulWidget {
   const ModelsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ModelsScreen> createState() => _ModelsScreenState();
+}
+
+class _ModelsScreenState extends ConsumerState<ModelsScreen> {
+  int _branch = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider);
     final boss = _isBoss(ref);
+    final auth = ref.watch(authProvider);
+    final allBranches = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return AppShell(
       title: l.models,
       activePath: Routes.models,
@@ -46,11 +57,27 @@ class ModelsScreen extends ConsumerWidget {
       child: AsyncValueView(
         value: catalog,
         onRetry: () => ref.invalidate(catalogProvider),
-        builder: (c) => PageList(
+        builder: (c) {
+          final models = _branch == 0
+              ? c.models
+              : c.models
+                    .where((m) => m.branchId == null || m.branchId == _branch)
+                    .toList();
+          return PageList(
           withFab: true,
           children: [
-            if (c.models.isEmpty) const EmptyState(),
-            for (final model in c.models)
+            if (allBranches && branches.length > 1)
+              ChoiceGroup<int>(
+                choices: [
+                  Choice(0, l.allBranches),
+                  for (final b in branches)
+                    Choice(b.id, branchName(context, b.id, branches)),
+                ],
+                value: _branch,
+                onChanged: (v) => setState(() => _branch = v),
+              ),
+            if (models.isEmpty) const EmptyState(),
+            for (final model in models)
               GoldCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -94,7 +121,8 @@ class ModelsScreen extends ConsumerWidget {
                 ),
               ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -170,7 +198,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       ref.read(apiModeProvider) &&
       switch (ref.read(authProvider)) {
         AuthLoggedIn(:final user) =>
-          user.role == Role.bos || (user.branch ?? 0) == 0,
+          user.role == Role.bos || user.role == Role.admin,
         _ => false,
       };
 
@@ -377,7 +405,9 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   onChanged: (v) => setState(() => _branch = v),
                 ),
               ],
-              if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
+              if (m != null &&
+                  ref.read(apiModeProvider) &&
+                  (ref.watch(ratesAllowedProvider).value ?? false)) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => showPieceRates(context, m),
@@ -440,7 +470,6 @@ class _PieceRatesSheet extends ConsumerWidget {
         )
         .toList();
     final types = ref.watch(catalogProvider).value?.types ?? const [];
-    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
 
     Future<void> edit(int typeId, int deptId, Decimal? old) async {
       final v = await askNumber(
@@ -471,41 +500,50 @@ class _PieceRatesSheet extends ConsumerWidget {
         value: rates,
         onRetry: () => ref.invalidate(pieceRatesProvider(model.id)),
         builder: (list) {
-          final totals = <int?, Decimal>{};
-          for (final department in depts) {
-            final branchId = model.branchId ?? department.branchId;
-            final total = list
-                .where((rate) => rate.departmentId == department.id)
-                .fold(Decimal.zero, (sum, rate) => sum + rate.price);
-            totals.update(
-              branchId,
-              (current) => current + total,
-              ifAbsent: () => total,
-            );
+          // Qism narxi hamma bo'limda bir xil bo'lsa — o'sha; [mixed] — har xil.
+          ({Decimal? price, bool mixed}) common(int typeId) {
+            final ps = {
+              for (final d in depts)
+                list
+                    .where((x) => x.departmentId == d.id && x.typeId == typeId)
+                    .firstOrNull
+                    ?.price,
+            };
+            return ps.length == 1
+                ? (price: ps.first, mixed: false)
+                : (price: null, mixed: true);
           }
-          Future<void> editSetPrice() async {
-            final value = await askNumber(
+
+          // Qismga bitta narx — filialning hamma bo'limiga yoziladi (eski narx
+          // serverda tarix bo'lib qoladi).
+          Future<void> editPart(int typeId, String name, Decimal? old) async {
+            final v = await askNumber(
               context,
-              title: l.setPrice,
-              initial: totals.values.firstOrNull?.toBigInt().toInt() ?? 0,
+              title: l.partPriceAll(name),
+              initial: old?.toBigInt().toInt() ?? 0,
             );
-            if (value == null || !context.mounted) return;
+            if (v == null || !context.mounted) return;
             try {
-              await setModelSetPrice(
-                ref,
-                modelId: model.id,
-                amount: value,
-                typeIds: [for (final type in types) type.id],
-                departments: allDepartments,
-                selectedBranchId: model.branchId ?? 0,
-                departmentsNeedBranch: l.departmentsNeedBranch,
-                noPriceTargets: l.noPriceTargets,
-              );
+              await Future.wait([
+                for (final d in depts)
+                  setPieceRate(
+                    ref,
+                    modelId: model.id,
+                    typeId: typeId,
+                    departmentId: d.id,
+                    price: v,
+                  ),
+              ]);
               if (context.mounted) context.toast(l.saved);
             } catch (e) {
               if (context.mounted) context.toastError(e);
             }
           }
+
+          final setTotal = types.fold(
+            Decimal.zero,
+            (a, t) => a + (common(t.id).price ?? Decimal.zero),
+          );
 
           return ListView(
             controller: scroll,
@@ -518,23 +556,33 @@ class _PieceRatesSheet extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: editSetPrice,
-                icon: const Icon(CupertinoIcons.money_dollar_circle),
-                label: Text(l.setPriceAction),
+              const SizedBox(height: 8),
+              GroupSection(
+                title: l.partPrices,
+                children: [
+                  for (final t in types)
+                    () {
+                      final c = common(t.id);
+                      return GroupRow(
+                        title: context.tr(t.name),
+                        value: c.price != null
+                            ? '${fmtNum(c.price!)} ${l.som}'
+                            : c.mixed
+                            ? l.variesByDept
+                            : '—',
+                        onTap: () =>
+                            editPart(t.id, context.tr(t.name), c.price),
+                      );
+                    }(),
+                  GroupRow(
+                    title: l.setPrice,
+                    value: '${fmtNum(setTotal)} ${l.som}',
+                  ),
+                ],
               ),
-              for (final entry in totals.entries)
-                GroupRow(
-                  title: entry.key == null
-                      ? l.allBranches
-                      : branchName(context, entry.key!, branches),
-                  subtitle: l.setPrice,
-                  value: somText(context, entry.value),
-                ),
               const SizedBox(height: 4),
               Text(
-                l.pieceRatesHint,
+                l.byDepartmentHint,
                 style: TextStyle(fontSize: 16, color: context.appPalette.muted),
               ),
               for (final d in depts) ...[

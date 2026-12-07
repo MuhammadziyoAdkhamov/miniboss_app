@@ -9,6 +9,8 @@ import '../../../core/network/dio_provider.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/demo/demo_deps.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../../auth/domain/user.dart';
 import '../domain/fabric_models.dart';
 
 abstract class FabricRepository {
@@ -26,7 +28,7 @@ abstract class FabricRepository {
   Future<void> correct(int fabricId, Decimal actual, String note);
 
   /// Yangi mato (nomi + ixtiyoriy rang); yaratilgan id qaytadi.
-  Future<int?> addFabric(String name, {int? colorId});
+  Future<int?> addFabric(String name, {int? colorId, int? branchId});
 }
 
 class DemoFabricRepository implements FabricRepository {
@@ -63,6 +65,7 @@ class DemoFabricRepository implements FabricRepository {
             unit: e.unit,
             stock: incoming ? e.stock + quantity : e.stock - quantity,
             colorId: e.colorId,
+            branchId: e.branchId,
           )
         else
           e,
@@ -81,6 +84,7 @@ class DemoFabricRepository implements FabricRepository {
             unit: e.unit,
             stock: actual,
             colorId: e.colorId,
+            branchId: e.branchId,
           )
         else
           e,
@@ -89,7 +93,7 @@ class DemoFabricRepository implements FabricRepository {
   }
 
   @override
-  Future<int?> addFabric(String name, {int? colorId}) async {
+  Future<int?> addFabric(String name, {int? colorId, int? branchId}) async {
     final id = _d.store.nextId();
     _d.store.fabrics = [
       ..._d.store.fabrics,
@@ -99,6 +103,7 @@ class DemoFabricRepository implements FabricRepository {
         name: name.trim(),
         unit: 'kg',
         stock: Decimal.zero,
+        branchId: branchId,
       ),
     ];
     _d.notify();
@@ -122,13 +127,18 @@ class ApiFabricRepository implements FabricRepository {
           queryParameters: {'faqat_bori': false},
         )).data,
       ))
-        Fabric(
-          id: asInt(j['mato_id']) ?? 0,
-          name: j['nomi']?.toString() ?? '',
-          unit: j['olchov']?.toString() ?? 'kg',
-          stock: dec(j['qoldiq']),
-          colorId: asInt(j['rang_id']),
-        ),
+        if (splitBranchTag(j['nomi']?.toString() ?? '') case (
+          final name,
+          final branch,
+        ))
+          Fabric(
+            id: asInt(j['mato_id']) ?? 0,
+            name: name,
+            unit: j['olchov']?.toString() ?? 'kg',
+            stock: dec(j['qoldiq']),
+            colorId: asInt(j['rang_id']),
+            branchId: branch,
+          ),
     ],
   );
 
@@ -176,10 +186,18 @@ class ApiFabricRepository implements FabricRepository {
       });
 
   @override
-  Future<int?> addFabric(String name, {int? colorId}) => apiCall(() async {
+  Future<int?> addFabric(String name, {int? colorId, int? branchId}) => apiCall(() async {
+    // Filial belgisi nomda: server matoni filialga ajratmaydi.
+    final auth = _ref.read(authProvider);
+    final branch = auth is AuthLoggedIn &&
+            auth.user.role != Role.bos &&
+            auth.user.role != Role.admin
+        ? auth.user.branch
+        : branchId;
+    final nomi = branch == null ? name.trim() : '${name.trim()} [$branch]';
     final r = await _dio.post(
       '/matolar',
-      data: {'nomi': name.trim(), 'olchov': 'kg', 'rang_id': ?colorId},
+      data: {'nomi': nomi, 'olchov': 'kg', 'rang_id': ?colorId},
     );
     _ref.invalidate(fabricsProvider);
     final data = r.data;
@@ -192,6 +210,19 @@ final fabricRepositoryProvider = Provider<FabricRepository>(
       ? ApiFabricRepository(ref)
       : DemoFabricRepository(demoDeps(ref)),
 );
-final fabricsProvider = FutureProvider<List<Fabric>>(
-  (ref) => ref.watch(fabricRepositoryProvider).fabrics(),
-);
+/// Filialli foydalanuvchi faqat o'z filiali matosini (va umumiy eski
+/// matoni) ko'radi; bos/admin — hammasini.
+final fabricsProvider = FutureProvider<List<Fabric>>((ref) async {
+  final all = await ref.watch(fabricRepositoryProvider).fabrics();
+  final auth = ref.watch(authProvider);
+  final branch = auth is AuthLoggedIn ? auth.user.branch : null;
+  final role = auth is AuthLoggedIn ? auth.user.role : null;
+  // Bos/admin barcha filiallarni ko'radi; qolgan filialli foydalanuvchilar
+  // faqat o'z matosi va umumiy (belgisiz) matoni ko'radi.
+  if (role == Role.bos || role == Role.admin || role == null) return all;
+  if (branch == null) return all.where((f) => f.branchId == null).toList();
+  return [
+    for (final f in all)
+      if (f.branchId == null || f.branchId == branch) f,
+  ];
+});

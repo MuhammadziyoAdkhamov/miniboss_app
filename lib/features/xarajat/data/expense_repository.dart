@@ -9,6 +9,8 @@ import '../../../core/network/dio_provider.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/utils/format.dart';
 import '../../../data/demo/demo_deps.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/expense_models.dart';
 
 abstract class ExpenseRepository {
@@ -19,6 +21,7 @@ abstract class ExpenseRepository {
     required String name,
     required Decimal amount,
     String? note,
+    int? branchId,
   });
 
   /// Faqat bos: xato yozilgan xarajatni sabab bilan bekor qiladi.
@@ -49,6 +52,7 @@ class DemoExpenseRepository implements ExpenseRepository {
     required String name,
     required Decimal amount,
     String? note,
+    int? branchId,
   }) async {
     _d.store.expenses.add(
       Expense(
@@ -57,6 +61,7 @@ class DemoExpenseRepository implements ExpenseRepository {
         amount: amount,
         date: tashkentToday(),
         note: note,
+        branchId: branchId,
       ),
     );
     _d.notify();
@@ -73,6 +78,7 @@ class DemoExpenseRepository implements ExpenseRepository {
       amount: e.amount,
       date: e.date,
       note: reason,
+      branchId: e.branchId,
       cancelled: true,
     );
     _d.notify();
@@ -148,6 +154,7 @@ class ApiExpenseRepository implements ExpenseRepository {
     required String name,
     required Decimal amount,
     String? note,
+    int? branchId,
   }) async {
     final r = await _ref.read(offlineWriterProvider).send(
       'POST',
@@ -156,6 +163,7 @@ class ApiExpenseRepository implements ExpenseRepository {
         'uuid': const Uuid().v4(),
         'nomi': name.trim(),
         'summa': amount.toString(),
+        'filial_id': ?branchId,
         if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
       },
     );
@@ -177,5 +185,16 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>(
 );
 
 final expensesProvider = FutureProvider.family<List<Expense>, ExpensePeriod>(
-  (ref, p) => ref.watch(expenseRepositoryProvider).list(p),
+  (ref, p) async {
+    final all = await ref.watch(expenseRepositoryProvider).list(p);
+    final auth = ref.watch(authProvider);
+    final branch = auth is AuthLoggedIn ? auth.user.branch : null;
+    final role = auth is AuthLoggedIn ? auth.user.role : null;
+    if (role == Role.bos || role == Role.admin || role == null) return all;
+    if (branch == null) return all.where((e) => e.branchId == null).toList();
+    return [
+      for (final e in all)
+        if (e.branchId == null || e.branchId == branch) e,
+    ];
+  },
 );

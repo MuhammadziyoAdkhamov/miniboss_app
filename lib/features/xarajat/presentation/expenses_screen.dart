@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../core/theme/app_colors.dart';
@@ -30,12 +31,16 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   var _period = ExpensePeriod.day;
+  int _branch = 0;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final auth = ref.watch(authProvider);
     final isBos = auth is AuthLoggedIn && auth.user.role == Role.bos;
+    final allBranches = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final value = ref.watch(expensesProvider(_period));
     return AppShell(
       title: l.purchases,
@@ -62,9 +67,23 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           AsyncValueView(
             value: value,
             onRetry: () => ref.invalidate(expensesProvider(_period)),
-            builder: (list) => Column(
+            builder: (all) {
+              final list = allBranches && _branch != 0
+                  ? all.where((e) => e.branchId == _branch).toList()
+                  : all;
+              return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (allBranches && branches.length > 1)
+                  ChoiceGroup<int>(
+                    choices: [
+                      Choice(0, l.allBranches),
+                      for (final b in branches)
+                        Choice(b.id, branchName(context, b.id, branches)),
+                    ],
+                    value: _branch,
+                    onChanged: (v) => setState(() => _branch = v),
+                  ),
                 GroupSection(
                   children: [
                     GroupRow(
@@ -110,7 +129,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   ),
                 ],
               ],
-            ),
+            );
+            },
           ),
         ],
       ),
@@ -157,6 +177,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
   bool _busy = false;
+  int? _branch;
 
   @override
   void dispose() {
@@ -169,12 +190,20 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
+      final auth = ref.read(authProvider);
+      final branchId = auth is AuthLoggedIn &&
+              (auth.user.role == Role.bos || auth.user.role == Role.admin)
+          ? _branch
+          : auth is AuthLoggedIn
+          ? auth.user.branch
+          : null;
       await ref
           .read(expenseRepositoryProvider)
           .add(
             name: _name.text,
             amount: _money(_amount.text)!,
             note: _note.text,
+            branchId: branchId,
           );
       if (mounted) Navigator.pop(context, true);
     } on QueuedWrite catch (e) {
@@ -192,6 +221,10 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final auth = ref.watch(authProvider);
+    final canChooseBranch = auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final amount = _money(_amount.text);
     final ready =
         _name.text.trim().length >= 2 &&
@@ -233,6 +266,28 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
                 counterText: '',
               ),
             ),
+            if (canChooseBranch) ...[
+              const SizedBox(height: 12),
+              Text(l.branchLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(l.fabricGeneral),
+                    selected: _branch == null,
+                    onSelected: (_) => setState(() => _branch = null),
+                  ),
+                  for (final b in branches)
+                    ChoiceChip(
+                      label: Text(branchName(context, b.id, branches)),
+                      selected: _branch == b.id,
+                      onSelected: (_) => setState(() => _branch = b.id),
+                    ),
+                ],
+              ),
+            ],
             if (recent.isNotEmpty) ...[
               const SizedBox(height: 10),
               Wrap(

@@ -19,6 +19,7 @@ import '../../features/ish_yozish/presentation/work_screen.dart';
 import '../../features/ombor/presentation/fabric_screen.dart';
 import '../../features/xarajat/presentation/expenses_screen.dart';
 import '../../features/oylik/presentation/my_salary_screen.dart';
+import '../../features/oylik/presentation/history_screen.dart';
 import '../../features/oylik/presentation/salary_screen.dart';
 import '../../features/profil/presentation/profile_screen.dart';
 import '../../features/sync/presentation/outbox_screen.dart';
@@ -51,6 +52,7 @@ const _access = <String, Set<Role>>{
   Routes.fabric: {Role.bos, Role.admin, Role.boshqaruvchi, Role.omborchi},
   Routes.expenses: {Role.bos, Role.admin, Role.boshqaruvchi, Role.omborchi},
   Routes.salary: {Role.bos},
+  Routes.history: {Role.bos, Role.admin, Role.boshqaruvchi},
   Routes.mySalary: {Role.sotuvchi, Role.tikuvchi},
   Routes.orders: {Role.bos, Role.admin, Role.sotuvchi, Role.boshqaruvchi},
   Routes.photos: {Role.bos, Role.admin, Role.boshqaruvchi},
@@ -156,6 +158,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.fabric, builder: (_, _) => const FabricScreen()),
       GoRoute(path: Routes.expenses, builder: (_, _) => const ExpensesScreen()),
       GoRoute(path: Routes.salary, builder: (_, _) => const SalaryScreen()),
+      GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen()),
       GoRoute(path: Routes.mySalary, builder: (_, _) => const MySalaryScreen()),
       GoRoute(path: Routes.orders, builder: (_, _) => const OrdersScreen()),
       GoRoute(

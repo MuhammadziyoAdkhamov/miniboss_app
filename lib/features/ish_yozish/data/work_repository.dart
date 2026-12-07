@@ -27,7 +27,11 @@ abstract class WorkRepository {
   Future<List<Department>> departments();
 
   /// Yangi bo'lim: serverda foydalanuvchining o'z filialiga qo'shiladi.
-  Future<void> createDepartment(String name, {bool isFinal = false});
+  Future<void> createDepartment(
+    String name, {
+    bool isFinal = false,
+    int? branchId,
+  });
   Future<List<Worker>> workers(int departmentId);
   Future<List<Worker>> allWorkers();
   Future<DepartmentDay> departmentDay(int departmentId);
@@ -150,9 +154,18 @@ class DemoWorkRepository implements WorkRepository {
   Future<List<Department>> departments() async => _d.store.departments;
 
   @override
-  Future<void> createDepartment(String name, {bool isFinal = false}) async {
+  Future<void> createDepartment(
+    String name, {
+    bool isFinal = false,
+    int? branchId,
+  }) async {
     _d.store.departments.add(
-      Department(_d.store.nextId(), name.trim(), isFinal: isFinal),
+      Department(
+        _d.store.nextId(),
+        name.trim(),
+        isFinal: isFinal,
+        branchId: branchId,
+      ),
     );
     _d.notify();
   }
@@ -602,7 +615,11 @@ class ApiWorkRepository implements WorkRepository {
   }
 
   @override
-  Future<void> createDepartment(String name, {bool isFinal = false}) async {
+  Future<void> createDepartment(
+    String name, {
+    bool isFinal = false,
+    int? branchId,
+  }) async {
     final list = await departments();
     final order = asRows((await _dio.get('/bolimlar')).data)
         .map((j) => asInt(j['tartib']) ?? 0)
@@ -614,7 +631,9 @@ class ApiWorkRepository implements WorkRepository {
           'nomi': name.trim(),
           'tartib': order + 1,
           if (isFinal) 'yakuniy_bosqich': true,
-          'filial_id': ?_user?.branch,
+          'filial_id': ?(_user?.role == Role.bos || _user?.role == Role.admin
+              ? branchId
+              : _user?.branch),
         },
       ),
     );

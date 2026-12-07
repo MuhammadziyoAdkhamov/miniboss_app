@@ -1,6 +1,6 @@
 {
-    "name": "mini BOSS",
-    "short_name": "mini BOSS",
+    "name": "Mini BOSS",
+    "short_name": "Mini BOSS",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#101012",
