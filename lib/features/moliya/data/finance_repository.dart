@@ -88,7 +88,8 @@ typedef FinanceRange = ({DateTime from, DateTime to});
   FinanceRange r,
 ) => switch (p) {
   FinancePeriod.today ||
-  FinancePeriod.yesterday => (period: ExpensePeriod.day, day: r.from),
+  FinancePeriod.yesterday ||
+  FinancePeriod.specificDate => (period: ExpensePeriod.day, day: r.from),
   FinancePeriod.week => (period: ExpensePeriod.week, day: r.to),
   FinancePeriod.month => (period: ExpensePeriod.month, day: r.to),
   FinancePeriod.year => (period: ExpensePeriod.year, day: r.to),
@@ -222,7 +223,7 @@ class FinanceRepository {
 
 final financeRepositoryProvider = Provider((ref) => FinanceRepository(ref));
 
-enum FinancePeriod { today, yesterday, week, month, year }
+enum FinancePeriod { today, yesterday, specificDate, week, month, year }
 
 class FinancePeriodNotifier extends Notifier<FinancePeriod> {
   @override
@@ -235,14 +236,29 @@ final financePeriodProvider =
       FinancePeriodNotifier.new,
     );
 
-FinanceRange financeRange(FinancePeriod p) {
+class FinanceSelectedDateNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() => tashkentToday();
+
+  void set(DateTime date) => state = DateTime(date.year, date.month, date.day);
+}
+
+final financeSelectedDateProvider =
+    NotifierProvider<FinanceSelectedDateNotifier, DateTime>(
+      FinanceSelectedDateNotifier.new,
+    );
+
+FinanceRange financeRange(FinancePeriod p, {DateTime? selectedDate}) {
   final today = tashkentToday();
+  final selected = selectedDate ?? today;
+  final selectedDay = DateTime(selected.year, selected.month, selected.day);
   return switch (p) {
     FinancePeriod.today => (from: today, to: today),
     FinancePeriod.yesterday => (
       from: today.subtract(const Duration(days: 1)),
       to: today.subtract(const Duration(days: 1)),
     ),
+    FinancePeriod.specificDate => (from: selectedDay, to: selectedDay),
     FinancePeriod.week => (
       from: today.subtract(const Duration(days: 6)),
       to: today,
@@ -255,6 +271,7 @@ FinanceRange financeRange(FinancePeriod p) {
 final financeProvider = FutureProvider.autoDispose<FinanceSummary>((ref) async {
   if (!ref.watch(apiModeProvider)) return FinanceSummary();
   final period = ref.watch(financePeriodProvider);
-  final r = financeRange(period);
+  final selectedDate = ref.watch(financeSelectedDateProvider);
+  final r = financeRange(period, selectedDate: selectedDate);
   return ref.watch(financeRepositoryProvider).load(r, period);
 });

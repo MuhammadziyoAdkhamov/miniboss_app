@@ -19,13 +19,19 @@ abstract class FabricRepository {
     FabricAction action,
     int fabricId,
     Decimal quantity, {
+    int? branchId,
     Decimal? price,
     int? orderId,
     String? note,
   });
 
   /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi (farqni server yozadi).
-  Future<void> correct(int fabricId, Decimal actual, String note);
+  Future<void> correct(
+    int fabricId,
+    Decimal actual,
+    String note, {
+    int? branchId,
+  });
 
   /// Yangi mato (nomi + ixtiyoriy rang); yaratilgan id qaytadi.
   Future<int?> addFabric(String name, {int? colorId, int? branchId});
@@ -43,6 +49,7 @@ class DemoFabricRepository implements FabricRepository {
     FabricAction action,
     int fabricId,
     Decimal quantity, {
+    int? branchId,
     Decimal? price,
     int? orderId,
     String? note,
@@ -74,7 +81,12 @@ class DemoFabricRepository implements FabricRepository {
   }
 
   @override
-  Future<void> correct(int fabricId, Decimal actual, String note) async {
+  Future<void> correct(
+    int fabricId,
+    Decimal actual,
+    String note, {
+    int? branchId,
+  }) async {
     _d.store.fabrics = [
       for (final e in _d.store.fabrics)
         if (e.id == fabricId)
@@ -147,10 +159,26 @@ class ApiFabricRepository implements FabricRepository {
     FabricAction action,
     int fabricId,
     Decimal quantity, {
+    int? branchId,
     Decimal? price,
     int? orderId,
     String? note,
   }) => apiCall(() async {
+    final auth = _ref.read(authProvider);
+    final requiresSelection =
+        auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final effectiveBranch = requiresSelection
+        ? branchId
+        : auth is AuthLoggedIn
+        ? auth.user.branch
+        : branchId;
+    if (effectiveBranch == null || effectiveBranch <= 0) {
+      throw const ApiException(
+        status: 400,
+        detail: 'Filial tanlanmagan (filial_id)',
+      );
+    }
     final path = switch (action) {
       FabricAction.receive => '/ombor/mato-kirim',
       FabricAction.toCutting => '/ombor/bichuvga',
@@ -160,6 +188,7 @@ class ApiFabricRepository implements FabricRepository {
     // qayta yuboriladi — mato ikki marta yozilmaydi; internetsiz navbatga tushadi.
     final r = await _ref.read(offlineWriterProvider).send('POST', path, {
       'uuid': const Uuid().v4(),
+      'filial_id': effectiveBranch,
       'mato_id': fabricId,
       'miqdor': quantity.toString(),
       if (action == FabricAction.receive && price != null)
@@ -172,37 +201,59 @@ class ApiFabricRepository implements FabricRepository {
   });
 
   @override
-  Future<void> correct(int fabricId, Decimal actual, String note) =>
-      apiCall(() async {
-        await _dio.post(
-          '/ombor/tuzatish',
-          data: {
-            'mato_id': fabricId,
-            'haqiqiy_qoldiq': actual.toString(),
-            'izoh': note.trim(),
-          },
-        );
-        _ref.invalidate(fabricsProvider);
-      });
-
-  @override
-  Future<int?> addFabric(String name, {int? colorId, int? branchId}) => apiCall(() async {
-    // Filial belgisi nomda: server matoni filialga ajratmaydi.
+  Future<void> correct(
+    int fabricId,
+    Decimal actual,
+    String note, {
+    int? branchId,
+  }) => apiCall(() async {
     final auth = _ref.read(authProvider);
-    final branch = auth is AuthLoggedIn &&
-            auth.user.role != Role.bos &&
-            auth.user.role != Role.admin
+    final requiresSelection =
+        auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final effectiveBranch = requiresSelection
+        ? branchId
+        : auth is AuthLoggedIn
         ? auth.user.branch
         : branchId;
-    final nomi = branch == null ? name.trim() : '${name.trim()} [$branch]';
-    final r = await _dio.post(
-      '/matolar',
-      data: {'nomi': nomi, 'olchov': 'kg', 'rang_id': ?colorId},
+    if (effectiveBranch == null || effectiveBranch <= 0) {
+      throw const ApiException(
+        status: 400,
+        detail: 'Filial tanlanmagan (filial_id)',
+      );
+    }
+    await _dio.post(
+      '/ombor/tuzatish',
+      data: {
+        'filial_id': effectiveBranch,
+        'mato_id': fabricId,
+        'haqiqiy_qoldiq': actual.toString(),
+        'izoh': note.trim(),
+      },
     );
     _ref.invalidate(fabricsProvider);
-    final data = r.data;
-    return data is Map ? (data['id'] as num?)?.toInt() : null;
   });
+
+  @override
+  Future<int?> addFabric(String name, {int? colorId, int? branchId}) =>
+      apiCall(() async {
+        // Filial belgisi nomda: server matoni filialga ajratmaydi.
+        final auth = _ref.read(authProvider);
+        final branch =
+            auth is AuthLoggedIn &&
+                auth.user.role != Role.bos &&
+                auth.user.role != Role.admin
+            ? auth.user.branch
+            : branchId;
+        final nomi = branch == null ? name.trim() : '${name.trim()} [$branch]';
+        final r = await _dio.post(
+          '/matolar',
+          data: {'nomi': nomi, 'olchov': 'kg', 'rang_id': ?colorId},
+        );
+        _ref.invalidate(fabricsProvider);
+        final data = r.data;
+        return data is Map ? (data['id'] as num?)?.toInt() : null;
+      });
 }
 
 final fabricRepositoryProvider = Provider<FabricRepository>(
@@ -210,6 +261,7 @@ final fabricRepositoryProvider = Provider<FabricRepository>(
       ? ApiFabricRepository(ref)
       : DemoFabricRepository(demoDeps(ref)),
 );
+
 /// Filialli foydalanuvchi faqat o'z filiali matosini (va umumiy eski
 /// matoni) ko'radi; bos/admin — hammasini.
 final fabricsProvider = FutureProvider<List<Fabric>>((ref) async {

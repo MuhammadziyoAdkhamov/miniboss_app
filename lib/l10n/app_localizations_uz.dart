@@ -578,7 +578,7 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get setPriceHint =>
-      'Jami narx filialdagi barcha qismlar va bo‘limlarga teng taqsimlanadi. Keyin har birini alohida o‘zgartirish mumkin.';
+      'Har bir bosqich ishchisi 1 komplekt (ishton + kofta + kostyum) uchun shu narxni oladi. Narx qismlarga o‘zi bo‘linadi.';
 
   @override
   String get departmentsNeedBranch =>
@@ -631,6 +631,24 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get fabricQty => 'Miqdori';
+
+  @override
+  String get branchRequired => 'Saqlashdan oldin filialni tanlang';
+
+  @override
+  String get branchNotAssigned => 'Akkauntga filial biriktirilmagan';
+
+  @override
+  String get branchUnavailable => 'Filiallar ro‘yxati topilmadi';
+
+  @override
+  String get specificDate => 'Aniq sana';
+
+  @override
+  String get previousDay => 'Oldingi kun';
+
+  @override
+  String get nextDay => 'Keyingi kun';
 
   @override
   String get fabricGeneral => 'Umumiy';
@@ -2053,7 +2071,7 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get setPriceHint =>
-      'Жами нарх филиалдаги барча қисм ва бўлимларга тенг тақсимланади. Кейин ҳар бирини алоҳида ўзгартириш мумкин.';
+      'Ҳар бир босқич ишчиси 1 комплект (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.';
 
   @override
   String get departmentsNeedBranch =>
@@ -2106,6 +2124,24 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get fabricQty => 'Миқдори';
+
+  @override
+  String get branchRequired => 'Сақлашдан олдин филиални танланг';
+
+  @override
+  String get branchNotAssigned => 'Аккаунтга филиал бириктирилмаган';
+
+  @override
+  String get branchUnavailable => 'Филиаллар рўйхати топилмади';
+
+  @override
+  String get specificDate => 'Аниқ сана';
+
+  @override
+  String get previousDay => 'Олдинги кун';
+
+  @override
+  String get nextDay => 'Кейинги кун';
 
   @override
   String get fabricGeneral => 'Умумий';

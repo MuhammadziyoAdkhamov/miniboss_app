@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sync/offline_writer.dart';
+import '../../../core/data/branch_repository.dart';
 
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/router/routes.dart';
@@ -36,6 +37,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   int? _color;
   int? _size;
   int? _customer;
+  int? _branch;
 
   /// Sotuvchi avtomatik tanlangan zakazni olib tashlagan.
   bool _noOrder = false;
@@ -148,7 +150,19 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     _price.clear();
   }
 
-  Future<void> _save(StockRow row) async {
+  Future<void> _save(StockRow row, int? branchId) async {
+    final auth = ref.read(authProvider);
+    final canChooseBranch =
+        auth is AuthLoggedIn &&
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    if (branchId == null || branchId <= 0) {
+      context.toast(
+        canChooseBranch
+            ? context.l10n.branchRequired
+            : context.l10n.branchNotAssigned,
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref
@@ -164,6 +178,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               orderId: _orderFor(_customerName)?.id,
               price: _priceValue,
             ),
+            branchId: branchId,
           );
       if (!mounted) return;
       context.toast(context.l10n.saved);
@@ -206,6 +221,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     final canEdit =
         state is AuthLoggedIn &&
         (state.user.role == Role.bos || state.user.role == Role.admin);
+    final canChooseBranch = canEdit;
+    final branchesState = canChooseBranch ? ref.watch(branchesProvider) : null;
+    final selectedBranchId = canChooseBranch
+        ? _branch
+        : state is AuthLoggedIn
+        ? state.user.branch
+        : null;
+    final branchIsReady = selectedBranchId != null && selectedBranchId > 0;
     final stock = ref.watch(stockProvider);
     final catalog = ref.watch(catalogProvider);
     final rowsNow = stock.value;
@@ -215,8 +238,12 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       icon: CupertinoIcons.checkmark,
       busy: _busy,
       onPressed:
-          row != null && _qty > 0 && row.quantity >= _qty && _customer != null
-          ? () => _save(row)
+          row != null &&
+              _qty > 0 &&
+              row.quantity >= _qty &&
+              _customer != null &&
+              branchIsReady
+          ? () => _save(row, selectedBranchId)
           : null,
     );
 
@@ -234,8 +261,46 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         l.size,
       if (_qty <= 0) l.quantityQuestion,
       if (_customer == null) l.pickCustomerFirst,
+      if (!branchIsReady) l.branchLabel,
     ];
     final missing = needs.isEmpty ? null : MissingHint(needs);
+
+    final branchPicker = canChooseBranch
+        ? SectionCard(
+            title: l.branchLabel,
+            child: branchesState!.when(
+              data: (branches) => branches.isEmpty
+                  ? Text(l.branchUnavailable)
+                  : ChoiceGroup<int>(
+                      choices: [
+                        for (final branch in branches)
+                          Choice(
+                            branch.id,
+                            branchName(context, branch.id, branches),
+                          ),
+                      ],
+                      value: _branch,
+                      onChanged: (value) => setState(() => _branch = value),
+                    ),
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+              error: (_, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.branchUnavailable),
+                  TextButton(
+                    onPressed: () => ref.invalidate(branchesProvider),
+                    child: Text(l.retry),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
 
     final product = SectionCard(
       child: AsyncValueView(
@@ -505,6 +570,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
+                  if (canChooseBranch) ...[
+                    branchPicker,
+                    const SizedBox(height: 16),
+                  ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -522,7 +591,15 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 ],
               ),
             )
-          : PageList(children: [customers, product, saveBtn, ?missing]),
+          : PageList(
+              children: [
+                if (canChooseBranch) branchPicker,
+                customers,
+                product,
+                saveBtn,
+                ?missing,
+              ],
+            ),
     );
   }
 

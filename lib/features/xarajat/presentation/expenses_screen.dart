@@ -38,7 +38,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final l = context.l10n;
     final auth = ref.watch(authProvider);
     final isBos = auth is AuthLoggedIn && auth.user.role == Role.bos;
-    final allBranches = auth is AuthLoggedIn &&
+    final allBranches =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final value = ref.watch(expensesProvider(_period));
@@ -72,64 +73,64 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   ? all.where((e) => e.branchId == _branch).toList()
                   : all;
               return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (allBranches && branches.length > 1)
-                  ChoiceGroup<int>(
-                    choices: [
-                      Choice(0, l.allBranches),
-                      for (final b in branches)
-                        Choice(b.id, branchName(context, b.id, branches)),
-                    ],
-                    value: _branch,
-                    onChanged: (v) => setState(() => _branch = v),
-                  ),
-                GroupSection(
-                  children: [
-                    GroupRow(
-                      icon: CupertinoIcons.cart_fill,
-                      iconColor: AppColors.orange,
-                      title: l.spentTotal,
-                      value: somText(context, expenseTotal(list)),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (allBranches && branches.length > 1)
+                    ChoiceGroup<int>(
+                      choices: [
+                        Choice(0, l.allBranches),
+                        for (final b in branches)
+                          Choice(b.id, branchName(context, b.id, branches)),
+                      ],
+                      value: _branch,
+                      onChanged: (v) => setState(() => _branch = v),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (list.isEmpty)
-                  const EmptyState(icon: CupertinoIcons.cart)
-                else
                   GroupSection(
                     children: [
-                      for (final e in list)
-                        GroupRow(
-                          title: e.name,
-                          subtitle: [
-                            shortDate(e.date),
-                            if (e.cancelled) l.cancelledMark,
-                            if (e.note case final n? when n.isNotEmpty) n,
-                          ].join(' · '),
-                          value: somText(context, e.amount),
-                          valueColor: e.cancelled
-                              ? context.appPalette.muted
-                              : null,
-                          onLongPress: isBos && !e.cancelled && e.id > 0
-                              ? () => _cancel(e)
-                              : null,
-                        ),
+                      GroupRow(
+                        icon: CupertinoIcons.cart_fill,
+                        iconColor: AppColors.orange,
+                        title: l.spentTotal,
+                        value: somText(context, expenseTotal(list)),
+                      ),
                     ],
                   ),
-                if (isBos && list.any((e) => !e.cancelled)) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    l.longPressCancel,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: context.appPalette.muted,
+                  const SizedBox(height: 14),
+                  if (list.isEmpty)
+                    const EmptyState(icon: CupertinoIcons.cart)
+                  else
+                    GroupSection(
+                      children: [
+                        for (final e in list)
+                          GroupRow(
+                            title: e.name,
+                            subtitle: [
+                              shortDate(e.date),
+                              if (e.cancelled) l.cancelledMark,
+                              if (e.note case final n? when n.isNotEmpty) n,
+                            ].join(' · '),
+                            value: somText(context, e.amount),
+                            valueColor: e.cancelled
+                                ? context.appPalette.muted
+                                : null,
+                            onLongPress: isBos && !e.cancelled && e.id > 0
+                                ? () => _cancel(e)
+                                : null,
+                          ),
+                      ],
                     ),
-                  ),
+                  if (isBos && list.any((e) => !e.cancelled)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l.longPressCancel,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.appPalette.muted,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            );
+              );
             },
           ),
         ],
@@ -191,12 +192,24 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
     setState(() => _busy = true);
     try {
       final auth = ref.read(authProvider);
-      final branchId = auth is AuthLoggedIn &&
-              (auth.user.role == Role.bos || auth.user.role == Role.admin)
-          ? _branch
-          : auth is AuthLoggedIn
-          ? auth.user.branch
-          : null;
+      if (auth is! AuthLoggedIn) return;
+      final mustChoose =
+          auth.user.role == Role.bos || auth.user.role == Role.admin;
+      int? branchId;
+      if (mustChoose) {
+        final branches = await ref.read(branchesProvider.future);
+        if (_branch == null || !branches.any((b) => b.id == _branch)) {
+          if (mounted) context.toast(context.l10n.branchRequired);
+          return;
+        }
+        branchId = _branch;
+      } else {
+        branchId = auth.user.branch;
+        if (branchId == null || branchId == 0) {
+          if (mounted) context.toast(context.l10n.branchNotAssigned);
+          return;
+        }
+      }
       await ref
           .read(expenseRepositoryProvider)
           .add(
@@ -222,9 +235,20 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final auth = ref.watch(authProvider);
-    final canChooseBranch = auth is AuthLoggedIn &&
+    final canChooseBranch =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
-    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    final branchesState = ref.watch(branchesProvider);
+    final branches = branchesState.value ?? const <Branch>[];
+    final branchId = canChooseBranch
+        ? _branch
+        : auth is AuthLoggedIn
+        ? auth.user.branch
+        : null;
+    final branchReady =
+        branchId != null &&
+        branchId > 0 &&
+        (!canChooseBranch || branches.any((b) => b.id == branchId));
     final amount = _money(_amount.text);
     final ready =
         _name.text.trim().length >= 2 &&
@@ -268,25 +292,37 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
             ),
             if (canChooseBranch) ...[
               const SizedBox(height: 12),
-              Text(l.branchLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: Text(l.fabricGeneral),
-                    selected: _branch == null,
-                    onSelected: (_) => setState(() => _branch = null),
-                  ),
-                  for (final b in branches)
-                    ChoiceChip(
-                      label: Text(branchName(context, b.id, branches)),
-                      selected: _branch == b.id,
-                      onSelected: (_) => setState(() => _branch = b.id),
-                    ),
-                ],
+              Text(
+                l.branchLabel,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 8),
+              branchesState.when(
+                data: (loaded) => loaded.isEmpty
+                    ? Text(l.branchUnavailable)
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final b in loaded)
+                            ChoiceChip(
+                              label: Text(branchName(context, b.id, loaded)),
+                              selected: _branch == b.id,
+                              onSelected: (_) => setState(() => _branch = b.id),
+                            ),
+                        ],
+                      ),
+                error: (_, _) => TextButton.icon(
+                  onPressed: () => ref.invalidate(branchesProvider),
+                  icon: const Icon(CupertinoIcons.refresh),
+                  label: Text(l.retry),
+                ),
+                loading: () => const LinearProgressIndicator(),
+              ),
+            ],
+            if (!canChooseBranch && !branchReady) ...[
+              const SizedBox(height: 8),
+              Text(l.branchNotAssigned),
             ],
             if (recent.isNotEmpty) ...[
               const SizedBox(height: 10),
@@ -341,7 +377,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               label: l.save,
               icon: CupertinoIcons.checkmark,
               busy: _busy,
-              onPressed: ready && !_busy ? _save : null,
+              onPressed: ready && branchReady && !_busy ? _save : null,
             ),
           ],
         ),

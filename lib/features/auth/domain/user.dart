@@ -22,6 +22,13 @@ enum Role {
       Role.values.firstWhere((r) => r.name == s, orElse: () => Role.tikuvchi);
 }
 
+int? _readInt(Object? value) => switch (value) {
+  int n => n,
+  num n => n.toInt(),
+  String s => int.tryParse(s),
+  _ => null,
+};
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -60,11 +67,11 @@ class AuthUser {
       firstName?.isNotEmpty == true ? firstName! : fio.split(' ').first;
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
-    id: j['id'] as int,
+    id: _readInt(j['id']) ?? 0,
     fio: j['fio'] as String,
     role: Role.parse(j['rol'] as String),
     phone: j['telefon']?.toString() ?? '',
-    departmentId: j['bolim_id'] as int?,
+    departmentId: _readInt(j['bolim_id']),
     photoUrl: j['rasm_url'] as String?,
     photoSmallUrl: j['rasm_kichik_url'] as String?,
     monthlySalary: j['belgilangan_oylik'] as String?,
@@ -73,6 +80,6 @@ class AuthUser {
     birthDate: j['tugilgan_sana'] as String?,
     address: j['manzil'] as String?,
     extraPhone: j['qoshimcha_telefon'] as String?,
-    branch: j['filial_id'] as int?,
+    branch: _readInt(j['filial_id']),
   );
 }

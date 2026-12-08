@@ -54,7 +54,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final l = context.l10n;
     final state = ref.watch(authProvider);
     final canManage = state is AuthLoggedIn && state.user.role.managesOrders;
-    final canSeeAllBranches = state is AuthLoggedIn &&
+    final canSeeAllBranches =
+        state is AuthLoggedIn &&
         (state.user.role == Role.bos || state.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final orders = ref.watch(ordersProvider);
@@ -292,12 +293,11 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     return b == null || b == 0 ? null : b;
   }
 
-  bool get _pickBranch {
+  bool get _canPickBranch {
     final auth = ref.read(authProvider);
     return ref.read(apiModeProvider) &&
         auth is AuthLoggedIn &&
-        (auth.user.role == Role.bos || auth.user.role == Role.admin) &&
-        (ref.read(branchesProvider).value?.isNotEmpty ?? false);
+        (auth.user.role == Role.bos || auth.user.role == Role.admin);
   }
 
   final _modelName = TextEditingController();
@@ -345,8 +345,9 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     final name = _modelName.text.trim();
     final repo = ref.read(catalogRepositoryProvider);
     final models = (ref.read(catalogProvider).value?.models ?? const [])
-        .where((m) =>
-            m.branchId == null || _branch == null || m.branchId == _branch)
+        .where(
+          (m) => m.branchId == null || _branch == null || m.branchId == _branch,
+        )
         .toList();
     int? id = models
         .where((m) => m.name.trim().toLowerCase() == name.toLowerCase())
@@ -383,6 +384,21 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     setState(() => _busy = true);
     _photoError = null;
     try {
+      if (_canPickBranch) {
+        final branches = await ref.read(branchesProvider.future);
+        if (_branch == null || !branches.any((b) => b.id == _branch)) {
+          if (mounted) context.toast(context.l10n.branchRequired);
+          return;
+        }
+      }
+      final auth = ref.read(authProvider);
+      if (auth is AuthLoggedIn &&
+          auth.user.role != Role.bos &&
+          auth.user.role != Role.admin &&
+          auth.user.branch == null) {
+        if (mounted) context.toast(context.l10n.branchNotAssigned);
+        return;
+      }
       final modelId = await _resolveModel();
       // Zakaz formasida tur tanlanmaydi: server har qatorga tur talab qiladi,
       // shuning uchun katalogdagi birinchi tur olinadi. Katalog yuklanmaguncha
@@ -436,7 +452,11 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     final l = context.l10n;
     final plan = _planValue;
     final catalog = ref.watch(catalogProvider).value;
+    final branchState = ref.watch(branchesProvider);
     final colors = catalog?.colors ?? const [];
+    final selectedBranchValid =
+        !_canPickBranch ||
+        (branchState.value?.any((b) => b.id == _branch) ?? false);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -558,7 +578,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 label: Text(l.addColor),
               ),
             ),
-            if (_pickBranch) ...[
+            if (_canPickBranch) ...[
               const SizedBox(height: 12),
               Text(
                 l.branchLabel,
@@ -568,21 +588,23 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 ),
               ),
               const SizedBox(height: 10),
-              ChoiceGroup<int>(
-                choices: [
-                  for (final b
-                      in ref.watch(branchesProvider).value ?? const <Branch>[])
-                    Choice(
-                      b.id,
-                      branchName(
-                        context,
-                        b.id,
-                        ref.watch(branchesProvider).value,
+              branchState.when(
+                data: (branches) => branches.isEmpty
+                    ? Text(l.branchUnavailable)
+                    : ChoiceGroup<int>(
+                        choices: [
+                          for (final b in branches)
+                            Choice(b.id, branchName(context, b.id, branches)),
+                        ],
+                        value: _branch,
+                        onChanged: (v) => setState(() => _branch = v),
                       ),
-                    ),
-                ],
-                value: _branch,
-                onChanged: (v) => setState(() => _branch = v),
+                error: (_, _) => TextButton.icon(
+                  onPressed: () => ref.invalidate(branchesProvider),
+                  icon: const Icon(CupertinoIcons.refresh),
+                  label: Text(l.retry),
+                ),
+                loading: () => const LinearProgressIndicator(),
               ),
             ],
             const SizedBox(height: 12),
@@ -642,7 +664,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                   _modelName.text.trim().isNotEmpty &&
                       plan != null &&
                       plan > 0 &&
-                      (!_pickBranch || _branch != null) &&
+                      selectedBranchValid &&
                       catalog != null
                   ? _save
                   : null,

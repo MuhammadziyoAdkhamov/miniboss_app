@@ -51,7 +51,10 @@ final productionProvider = FutureProvider.autoDispose<ProductionReport>((
   ref,
 ) async {
   if (!ref.watch(apiModeProvider)) return const ProductionReport();
-  final r = financeRange(ref.watch(financePeriodProvider));
+  final r = financeRange(
+    ref.watch(financePeriodProvider),
+    selectedDate: ref.watch(financeSelectedDateProvider),
+  );
   final dio = ref.watch(dioProvider);
   return apiCall(() async {
     final j =

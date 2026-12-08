@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/branch_repository.dart';
@@ -16,9 +17,7 @@ import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/production_repository.dart';
 
-/// Boshliqning yagona "Hisobotlar" ekrani: davr tanlanadi (bugun, kecha,
-/// 7 kun, oy, yil) va hammasi shu davr bo'yicha: foyda, tushum, chiqim, sotuv,
-/// ishlab chiqarish, Excel fayllar.
+/// Bos uchun "Hisobotlar": davr yoki istalgan aniq kun tanlanadi.
 class FinanceScreen extends ConsumerWidget {
   const FinanceScreen({super.key});
 
@@ -26,7 +25,8 @@ class FinanceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final period = ref.watch(financePeriodProvider);
-    final range = financeRange(period);
+    final selectedDate = ref.watch(financeSelectedDateProvider);
+    final range = financeRange(period, selectedDate: selectedDate);
     void refresh() {
       ref.invalidate(financeProvider);
       ref.invalidate(productionProvider);
@@ -42,6 +42,7 @@ class FinanceScreen extends ConsumerWidget {
             choices: [
               Choice(FinancePeriod.today, l.today),
               Choice(FinancePeriod.yesterday, l.yesterday),
+              Choice(FinancePeriod.specificDate, l.specificDate),
               Choice(FinancePeriod.week, l.last7Days),
               Choice(FinancePeriod.month, l.thisMonth),
               Choice(FinancePeriod.year, l.thisYear),
@@ -49,6 +50,48 @@ class FinanceScreen extends ConsumerWidget {
             value: period,
             onChanged: ref.read(financePeriodProvider.notifier).set,
           ),
+          if (period == FinancePeriod.specificDate)
+            Row(
+              children: [
+                IconButton(
+                  tooltip: l.previousDay,
+                  onPressed: selectedDate.isAfter(DateTime(2000, 1, 1))
+                      ? () => ref
+                            .read(financeSelectedDateProvider.notifier)
+                            .set(selectedDate.subtract(const Duration(days: 1)))
+                      : null,
+                  icon: const Icon(CupertinoIcons.chevron_left),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final day = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2000, 1, 1),
+                        lastDate: tashkentToday(),
+                      );
+                      if (day != null) {
+                        ref.read(financeSelectedDateProvider.notifier).set(day);
+                      }
+                    },
+                    icon: const Icon(CupertinoIcons.calendar),
+                    label: Text(
+                      rangeLabel(context, selectedDate, selectedDate),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.nextDay,
+                  onPressed: selectedDate.isBefore(tashkentToday())
+                      ? () => ref
+                            .read(financeSelectedDateProvider.notifier)
+                            .set(selectedDate.add(const Duration(days: 1)))
+                      : null,
+                  icon: const Icon(CupertinoIcons.chevron_right),
+                ),
+              ],
+            ),
           AsyncValueView(
             value: ref.watch(financeProvider),
             onRetry: refresh,

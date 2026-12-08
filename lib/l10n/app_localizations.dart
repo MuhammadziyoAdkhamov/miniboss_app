@@ -1113,7 +1113,7 @@ abstract class AppL10n {
   /// No description provided for @setPriceHint.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Жами нарх филиалдаги барча қисм ва бўлимларга тенг тақсимланади. Кейин ҳар бирини алоҳида ўзгартириш мумкин.'**
+  /// **'Ҳар бир босқич ишчиси 1 комплект (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.'**
   String get setPriceHint;
 
   /// No description provided for @departmentsNeedBranch.
@@ -1199,6 +1199,42 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Миқдори'**
   String get fabricQty;
+
+  /// No description provided for @branchRequired.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сақлашдан олдин филиални танланг'**
+  String get branchRequired;
+
+  /// No description provided for @branchNotAssigned.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Аккаунтга филиал бириктирилмаган'**
+  String get branchNotAssigned;
+
+  /// No description provided for @branchUnavailable.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Филиаллар рўйхати топилмади'**
+  String get branchUnavailable;
+
+  /// No description provided for @specificDate.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Аниқ сана'**
+  String get specificDate;
+
+  /// No description provided for @previousDay.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Олдинги кун'**
+  String get previousDay;
+
+  /// No description provided for @nextDay.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кейинги кун'**
+  String get nextDay;
 
   /// No description provided for @fabricGeneral.
   ///

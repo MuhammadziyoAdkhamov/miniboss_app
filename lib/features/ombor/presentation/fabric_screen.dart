@@ -97,7 +97,8 @@ class _StockCard extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final canCorrect = auth is AuthLoggedIn && auth.user.role == Role.bos;
     // Filialsiz (bos/admin) — mato qaysi filialniki ekani ko'rinadi.
-    final showBranch = auth is AuthLoggedIn &&
+    final showBranch =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return SectionCard(
@@ -185,6 +186,45 @@ class _StockCard extends ConsumerWidget {
 /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi: haqiqiy miqdor va sabab so'raladi.
 Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
   final l = context.l10n;
+  final auth = ref.read(authProvider);
+  final canChooseBranch =
+      auth is AuthLoggedIn &&
+      (auth.user.role == Role.bos || auth.user.role == Role.admin);
+  var branchId = canChooseBranch
+      ? f.branchId
+      : auth is AuthLoggedIn
+      ? auth.user.branch
+      : null;
+  if (canChooseBranch && branchId == null) {
+    try {
+      final branches = await ref.read(branchesProvider.future);
+      if (!context.mounted || branches.isEmpty) return;
+      branchId = await showModalBottomSheet<int>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final b in branches)
+                ListTile(
+                  title: Text(branchName(ctx, b.id, branches)),
+                  onTap: () => Navigator.pop(ctx, b.id),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!context.mounted) return;
+    } catch (e) {
+      if (context.mounted) context.toastError(e);
+      return;
+    }
+  }
+  if (branchId == null || branchId <= 0) {
+    context.toast(canChooseBranch ? l.branchRequired : l.branchNotAssigned);
+    return;
+  }
   final raw = await askText(
     context,
     title: '${context.tr(f.name)}: ${l.actualStock}',
@@ -204,7 +244,9 @@ Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
     return;
   }
   try {
-    await ref.read(fabricRepositoryProvider).correct(f.id, actual, reason);
+    await ref
+        .read(fabricRepositoryProvider)
+        .correct(f.id, actual, reason, branchId: branchId);
     if (context.mounted) context.toast(l.saved);
   } catch (e) {
     if (context.mounted) context.toastError(e);
@@ -216,9 +258,16 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
   final name = TextEditingController();
   int? color;
   final auth = ref.read(authProvider);
-  final canChooseBranch = auth is AuthLoggedIn &&
+  final canChooseBranch =
+      auth is AuthLoggedIn &&
       (auth.user.role == Role.bos || auth.user.role == Role.admin);
   var branchId = auth is AuthLoggedIn ? auth.user.branch : null;
+  if (auth is AuthLoggedIn &&
+      !canChooseBranch &&
+      (branchId == null || branchId == 0)) {
+    if (context.mounted) context.toast(context.l10n.branchNotAssigned);
+    return null;
+  }
   var branches = const <Branch>[];
   if (canChooseBranch) {
     try {
@@ -343,6 +392,7 @@ class _FabricForm extends ConsumerStatefulWidget {
 class _FabricFormState extends ConsumerState<_FabricForm>
     with AutomaticKeepAliveClientMixin {
   int? _fabric;
+  int? _branch;
   int? _order;
   bool _busy = false;
   final _note = TextEditingController();
@@ -390,11 +440,43 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     _width.clear();
     _count.clear();
     _order = null;
+    _branch = null;
   });
 
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
+      final auth = ref.read(authProvider);
+      final canChooseBranch =
+          auth is AuthLoggedIn &&
+          (auth.user.role == Role.bos || auth.user.role == Role.admin);
+      final fabric = ref
+          .read(fabricsProvider)
+          .value
+          ?.where((f) => f.id == _fabric)
+          .firstOrNull;
+      final branchId = canChooseBranch
+          ? fabric?.branchId ?? _branch
+          : auth is AuthLoggedIn
+          ? auth.user.branch
+          : null;
+      if (branchId == null || branchId <= 0) {
+        if (mounted) {
+          context.toast(
+            canChooseBranch
+                ? context.l10n.branchRequired
+                : context.l10n.branchNotAssigned,
+          );
+        }
+        return;
+      }
+      if (canChooseBranch) {
+        final branches = await ref.read(branchesProvider.future);
+        if (!branches.any((b) => b.id == branchId)) {
+          if (mounted) context.toast(context.l10n.branchRequired);
+          return;
+        }
+      }
       final withPrice =
           widget.action == FabricAction.receive &&
           _price.text.trim().isNotEmpty;
@@ -404,6 +486,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
             widget.action,
             _fabric!,
             parseQty(_qty.text)!,
+            branchId: branchId,
             price: withPrice ? _num(_price) : null,
             orderId: widget.action == FabricAction.toCutting ? _order : null,
             note: [
@@ -431,6 +514,11 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     super.build(context);
     final l = context.l10n;
     final state = ref.watch(authProvider);
+    final canChooseBranch =
+        state is AuthLoggedIn &&
+        (state.user.role == Role.bos || state.user.role == Role.admin);
+    final branchesState = ref.watch(branchesProvider);
+    final branches = branchesState.value ?? const <Branch>[];
     // Narxni bozordan olib kelgan omborchi ham, bos ham yozadi.
     final canPrice =
         state is AuthLoggedIn &&
@@ -438,6 +526,15 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     final showPrice = widget.action == FabricAction.receive && canPrice;
     final fabrics = ref.watch(fabricsProvider);
     final fabric = fabrics.value?.where((f) => f.id == _fabric).firstOrNull;
+    final branchId = canChooseBranch
+        ? fabric?.branchId ?? _branch
+        : state is AuthLoggedIn
+        ? state.user.branch
+        : null;
+    final branchReady =
+        branchId != null &&
+        branchId > 0 &&
+        (!canChooseBranch || branches.any((b) => b.id == branchId));
     final qty = parseQty(_qty.text);
     final price = _num(_price);
     final unit = fabric == null ? '' : _unit(context, fabric.unit);
@@ -454,7 +551,11 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     ];
     final catalog = ref.watch(catalogProvider).value;
     final ready =
-        fabric != null && qty != null && qty > Decimal.zero && !overStock;
+        fabric != null &&
+        qty != null &&
+        qty > Decimal.zero &&
+        !overStock &&
+        branchReady;
 
     final decimalFormatter = FilteringTextInputFormatter.allow(
       RegExp(r'[0-9., ]'),
@@ -484,7 +585,13 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                       ),
                   ],
                   value: _fabric,
-                  onChanged: (v) => setState(() => _fabric = v),
+                  onChanged: (v) => setState(() {
+                    _fabric = v;
+                    _branch = list
+                        .where((f) => f.id == v)
+                        .firstOrNull
+                        ?.branchId;
+                  }),
                 ),
               ),
               if (widget.action == FabricAction.receive) ...[
@@ -499,6 +606,51 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
               ],
               if (fabric != null) ...[
+                if (canChooseBranch) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    l.branchLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  if (fabric.branchId != null)
+                    ChoiceChip(
+                      label: Text(
+                        branchName(context, fabric.branchId!, branches),
+                      ),
+                      selected: true,
+                      onSelected: null,
+                    )
+                  else
+                    branchesState.when(
+                      data: (loaded) => loaded.isEmpty
+                          ? Text(l.branchUnavailable)
+                          : Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final b in loaded)
+                                  ChoiceChip(
+                                    label: Text(
+                                      branchName(context, b.id, loaded),
+                                    ),
+                                    selected: branchId == b.id,
+                                    onSelected: (_) =>
+                                        setState(() => _branch = b.id),
+                                  ),
+                              ],
+                            ),
+                      error: (_, _) => TextButton.icon(
+                        onPressed: () => ref.invalidate(branchesProvider),
+                        icon: const Icon(CupertinoIcons.refresh),
+                        label: Text(l.retry),
+                      ),
+                      loading: () => const LinearProgressIndicator(),
+                    ),
+                ] else if (!branchReady) ...[
+                  const SizedBox(height: 8),
+                  Text(l.branchNotAssigned),
+                ],
                 const SizedBox(height: 20),
                 Text(
                   l.fabricStep2(unit),

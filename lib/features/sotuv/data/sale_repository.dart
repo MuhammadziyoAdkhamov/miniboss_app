@@ -15,6 +15,7 @@ import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
 import '../../buyurtma/data/order_repository.dart';
 import '../../../data/demo/demo_deps.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/sale_models.dart';
 
 abstract class SaleRepository {
@@ -23,7 +24,7 @@ abstract class SaleRepository {
   Future<Customer> addCustomer(String name);
   Future<void> renameCustomer(int id, String name);
   Future<void> deleteCustomer(int id);
-  Future<void> addSale(SaleDraft draft);
+  Future<void> addSale(SaleDraft draft, {int? branchId});
   Future<List<SaleRecord>> sales();
   Future<void> updateSale(
     int id, {
@@ -89,7 +90,7 @@ class DemoSaleRepository implements SaleRepository {
   }
 
   @override
-  Future<void> addSale(SaleDraft d) async {
+  Future<void> addSale(SaleDraft d, {int? branchId}) async {
     if (d.quantity <= 0) {
       throw const ApiException(
         status: 400,
@@ -277,10 +278,20 @@ class ApiSaleRepository implements SaleRepository {
   });
 
   @override
-  Future<void> addSale(SaleDraft d) async {
+  Future<void> addSale(SaleDraft d, {int? branchId}) async {
+    final auth = _ref.read(authProvider);
+    final effectiveBranchId =
+        branchId ?? (auth is AuthLoggedIn ? auth.user.branch : null);
+    if (effectiveBranchId == null || effectiveBranchId <= 0) {
+      throw const ApiException(
+        status: 400,
+        detail: 'Akkauntga filial biriktirilmagan (filial_id)',
+      );
+    }
     // Internet bo'lmasa navbatga tushadi (uuid bor — takror yozilmaydi).
     final r = await _ref.read(offlineWriterProvider).send('POST', '/sotuvlar', {
       'uuid': const Uuid().v4(),
+      'filial_id': effectiveBranchId,
       'model_id': d.modelId,
       'tur_id': d.typeId,
       'rang_id': ?d.colorId,
