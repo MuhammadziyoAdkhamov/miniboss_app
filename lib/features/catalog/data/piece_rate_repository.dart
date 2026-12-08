@@ -54,22 +54,22 @@ List<SetPriceAllocation> distributeSetPrice({
   }
 
   final allocations = <SetPriceAllocation>[];
-  for (final group in groups.values) {
-    final combinations = [
-      for (final department in group)
-        for (final typeId in typeIds)
-          (departmentId: department.id, typeId: typeId),
-    ];
-    if (combinations.isEmpty) continue;
-    final each = amount ~/ combinations.length;
-    final remainder = amount % combinations.length;
-    for (var i = 0; i < combinations.length; i++) {
-      final item = combinations[i];
-      allocations.add((
-        typeId: item.typeId,
-        departmentId: item.departmentId,
-        price: each + (i < remainder ? 1 : 0),
-      ));
+  // Komplekt narxi HAR BOSQICHGA to'liq: bo'lim ichida qismlarga bo'linadi
+  // (3500 → 1167 + 1167 + 1166). Ishchi 1 komplekt (hamma qism) qilsa —
+  // aynan 3500 oladi; bosqichlar o'rtasida bo'linmaydi.
+  if (typeIds.isNotEmpty) {
+    final each = amount ~/ typeIds.length;
+    final remainder = amount % typeIds.length;
+    for (final group in groups.values) {
+      for (final department in group) {
+        for (var i = 0; i < typeIds.length; i++) {
+          allocations.add((
+            typeId: typeIds[i],
+            departmentId: department.id,
+            price: each + (i < remainder ? 1 : 0),
+          ));
+        }
+      }
     }
   }
   if (allocations.isEmpty) {

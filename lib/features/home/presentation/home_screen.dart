@@ -1083,6 +1083,11 @@ class _BranchDashboardCard extends StatelessWidget {
                     count: byStage[kind]!.isEmpty
                         ? null
                         : byStage[kind]!.first.total,
+                    onTap: byStage[kind]!.isEmpty
+                        ? null
+                        : () => context.push(
+                            Routes.stage(byStage[kind]!.first.department.id),
+                          ),
                   ),
                 ),
               ],
@@ -1143,46 +1148,51 @@ class _BranchDashboardCard extends StatelessWidget {
 
 /// Bosqich katakchasi: belgi, nomi va bugungi soni (bo'lim yo'q — "—").
 class _StageTile extends StatelessWidget {
-  const _StageTile({required this.kind, required this.count});
+  const _StageTile({required this.kind, required this.count, this.onTap});
   final StageKind kind;
   final int? count;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final (icon, color) = _chainStyle(_stageStep[kind]!);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              count == null ? '—' : fmtNum(count),
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: context.appPalette.text,
+    return Material(
+      color: color.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  count == null ? '—' : fmtNum(count),
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: context.appPalette.text,
+                  ),
+                ),
               ),
-            ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              _stageTitle(context, kind),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: context.appPalette.muted,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _stageTitle(context, kind),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: context.appPalette.muted,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1232,6 +1242,11 @@ class _BranchReportSheet extends StatelessWidget {
                         GroupRow(
                           title: context.tr(row.department.baseName),
                           value: row.stale ? '—' : l.pcsShort(row.total),
+                          onTap: () {
+                            final router = GoRouter.of(context);
+                            Navigator.of(context).pop();
+                            router.push(Routes.stage(row.department.id));
+                          },
                         ),
                     ],
                   ),
