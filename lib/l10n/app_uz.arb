@@ -1,4 +1,18 @@
 {
+  "defectShort": "Brak",
+  "fabricInShort": "Keldi",
+  "chainTaken": "Keyingi bo‘lim bundan {n} tasini olgan: undan kam qilib bo‘lmaydi",
+  "@chainTaken": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "onlyBossEdits": "Faqat bos yoki admin o‘zgartiradi",
+  "fabricReturned": "Qaytdi",
+  "fabricTaken": "Olingan mato",
+  "fabricName": "Mato nomi",
   "appTitle": "Mini BOSS",
   "chooseAccount": "Kirish uchun hisobingizni tanlang",
   "addAccount": "Boshqa hisob",
@@ -165,11 +179,11 @@
   "stockEmpty": "Omborda yoʻq",
   "notEnough": "Omborda yetarli emas",
   "unitPrice": "Narxi (1 dona)",
-  "setPrice": "1 komplekt ish haqi",
-  "setPriceAction": "Komplekt narxini belgilash",
-  "priceMustBePositive": "Komplekt ish haqi 0 dan katta bo‘lishi kerak.",
-  "setPriceHint": "Har bir bosqich ishchisi 1 komplekt (ishton + kofta + kostyum) uchun shu narxni oladi. Narx qismlarga o‘zi bo‘linadi.",
-  "departmentsNeedBranch": "Avval har bir bo‘limni o‘z filialiga biriktiring, keyin komplekt narxini kiriting.",
+  "setPrice": "1 ta mahsulot ish haqi",
+  "setPriceAction": "Mahsulot narxini belgilash",
+  "priceMustBePositive": "Ish haqi 0 dan katta bo‘lishi kerak.",
+  "setPriceHint": "Har bir bosqich ishchisi 1 ta mahsulot (ishton + kofta + kostyum) uchun shu narxni oladi. Narx qismlarga o‘zi bo‘linadi.",
+  "departmentsNeedBranch": "Avval har bir bo‘limni o‘z filialiga biriktiring, keyin narxni kiriting.",
   "noPriceTargets": "Narxni taqsimlash uchun bo‘lim va mahsulot qismlari kerak.",
   "totalSum": "Jami: {sum} soʻm",
   "customers": "Mijozlar",
@@ -182,6 +196,18 @@
   "fabricStep2": "2. Necha {unit}?",
   "fabricStep3": "3. 1 {unit} narxi:",
   "fabricCalc": "{qty} {unit} × {price} = {sum} soʻm",
+  "stateInProgress": "Jarayonda",
+  "stateDone": "Qabul qilindi",
+  "fabricPerPiece": "1 donaga: {kg} kg mato",
+  "@fabricPerPiece": {
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "changeQty": "Sonini o‘zgartirish",
+  "noteOptional": "Nomi yoki izoh (ixtiyoriy)",
   "fabricQty": "Miqdori",
   "branchRequired": "Saqlashdan oldin filialni tanlang",
   "branchNotAssigned": "Akkauntga filial biriktirilmagan",
@@ -430,7 +456,7 @@
   "excelSales": "Excel: sotuv",
   "excelFabric": "Excel: mato",
   "unpricedSalesWarn": "{n} ta sotuvda narx yoʻq — tushumga qoʻshilmadi",
-  "profitHint": "Tushum − chiqim (mato, toʻlangan oylik, bozorlik)",
+  "profitHint": "Tushum − chiqim (mato, qilingan ish haqi, bozorlik)",
   "debtNow": "Mijozlar qarzi (hozirgi holat)",
   "ledgerSale": "Sotuv: {n} ta",
   "salaryPayment": "Oylik toʻlovi",
@@ -446,5 +472,119 @@
   "whColPrice": "Narxi",
   "whNewFabric": "Yangi mato",
   "whFabricName": "Mato nomi",
-  "whColor": "Rangi"
+  "whColor": "Rangi",
+  "kpiSold": "Sotildi",
+  "salaryDue": "Oylik berilishi kerak",
+  "attention": "Diqqat",
+  "productionByBranch": "Filiallar boʻyicha ish",
+  "branch": "Filial",
+  "tapBranchHint": "Filialni bossangiz — hamma boʻlimlari chiqadi",
+  "laborCost": "Ish haqi (qilingan ish)",
+  "topModels": "Eng koʻp sotilgan modellar",
+  "vsPrevious": "{change} oldingi davrga nisbatan",
+  "menuMain": "Asosiy oyna",
+  "menuSales": "Sotuv tarixi",
+  "menuFinance": "Moliya",
+  "menuProduction": "Ishlab chiqarish",
+  "menuSettings": "Sozlamalar",
+  "financeReport": "Hisobot: foyda, tushum, chiqim",
+  "expensesTitle": "Xarajatlar",
+  "overall": "Umumiy",
+  "usdRate": "Dollar kursi",
+  "usdRateValue": "1 $ = {rate} soʻm",
+  "usdRateCbu": "Markaziy bank kursi, {date}",
+  "usdRateManual": "Qoʻlda kiritilgan, {date}",
+  "usdRateMissing": "Kurs olinmadi: internetni tekshiring yoki qoʻlda kiriting",
+  "usdRateEdit": "Kursni oʻzgartirish",
+  "profitHintExact": "Tushum − sotilganlar tannarxi − xarajatlar",
+  "cashFlow": "Pul oqimi",
+  "cashFlowHint": "Tushum − mato xarid − toʻlangan oylik − xarajatlar",
+  "costOfSales": "Sotilganlar tannarxi",
+  "defectsCost": "Brak mato",
+  "processTitle": "Jarayon (hozir)",
+  "processInWork": "ishda {n}",
+  "processDone": "tayyor {n}",
+  "processEmpty": "Hozir ishda hech narsa yoʻq",
+  "cuttingNow": "Bichilyapti",
+  "uncostedWarn": "{n} ta sotuvda tannarx nomaʼlum (mato narxi yoki bichuv yozilmagan)",
+  "expenseKind": "Turi",
+  "expenseKindRent": "Ijara",
+  "expenseKindUtilities": "Svet, gaz, suv",
+  "expenseKindMarket": "Bozorlik",
+  "expenseKindOther": "Boshqa",
+  "currencySom": "soʻm",
+  "currencyUsd": "$",
+  "inUsd": "{usd} $",
+  "materialPerPiece": "Mato (1 donaga)",
+  "laborPerPiece": "Ish haqi (1 donaga)",
+  "overheadPerPiece": "Umumiy xarajat (1 donaga, oʻtgan oy)",
+  "costPrice": "Tannarx (1 dona)",
+  "setCostPrice": "Komplekt tannarxi ({n} qism)",
+  "estimated": "taxminiy",
+  "costNotReady": "Tannarx hali hisoblanmadi: mato narxi va bichuv kerak",
+  "modelProfitTitle": "Modellar boʻyicha foyda",
+  "soldPcs": "sotildi {n}",
+  "stockValue": "Ombordagi tayyor mahsulot qiymati",
+  "fabricValue": "Ombordagi mato qiymati",
+  "rawMaterials": "Xomashyo (mato)",
+  "productsTitle": "Mahsulotlar",
+  "whereWhat": "Nima qayerda",
+  "belowCostWarn": "Tannarxdan arzon: {cost} dan kam",
+  "nastelKg": "1 nastel, kg",
+  "nastelPcs": "1 nastelda dona",
+  "nastelHint": "Bichuv hali yoʻq boʻlsa — tannarx shu boʻyicha taxminan",
+  "extraService": "Qoʻshimcha xizmat",
+  "modelCode": "Model kodi",
+  "overheadInfoHint": "Maʼlumot uchun: oʻtgan oy xarajati ÷ qadoqlangan dona. Tannarxga qoʻshilmaydi — foydadan alohida ayiriladi.",
+  "costPriceIs": "Tannarx: {cost} soʻm",
+  "costAndProfit": "Tannarx: {cost} soʻm · foyda: {profit} soʻm",
+  "kitPriceEdit": "Komplekt narxi",
+  "defectsQuestion": "Brak bormi?",
+  "defectsPcs": "Brak (dona)",
+  "defectsTooMany": "Brak {n} donadan kam boʻlishi kerak",
+  "extraServicePrice": "Xizmat narxi",
+  "nastelFabric": "Nastel matosi",
+  "notSelected": "Tanlanmagan",
+  "stageBusyCaption": "Jarayonda",
+  "acceptedTodayCaption": "bugun qabul: {n}",
+  "branchTodayTotalCaption": "bugun, barcha boʻlimlar jami",
+  "branchTableHint": "Raqam — tanlangan davrda shu bosqichda qabul qilingan komplekt soni.",
+  "modelInfo": "Model maʼlumoti",
+  "noPricesYet": "Narxlar hali belgilanmagan",
+  "defectsTitle": "Braklar",
+  "defectsOpenTab": "Tuzatilmagan",
+  "defectsFixedTab": "To‘g‘irlangan",
+  "defectsNone": "Brak yo‘q",
+  "defectsFixedNone": "To‘g‘irlangan brak hali yo‘q",
+  "markDefect": "Brak deb belgilash",
+  "markDefectAsk": "Nechta dona brak?",
+  "markFixed": "To‘g‘irlandi",
+  "markFixedAsk": "Nechta dona to‘g‘irlandi?",
+  "defectMarkedToast": "Brak belgilandi",
+  "defectFixedToast": "To‘g‘irlandi: dona yaroqli bo‘ldi",
+  "fixedNoPayNote": "To‘g‘irlangan donaga ish haqi yozilmaydi",
+  "defectOpenCount": "Tuzatilmagan brak: {n} dona",
+  "@defectOpenCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "defectFixedCount": "To‘g‘irlangan: {n} dona",
+  "@defectFixedCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "defectMax": "Eng ko‘pi {n} dona",
+  "@defectMax": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

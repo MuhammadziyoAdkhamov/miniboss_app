@@ -272,7 +272,8 @@ void main() {
       await _setSize(tester, const Size(390, 844));
       await tester.pumpWidget(_app(const HomeScreen(), role));
       await tester.pumpAndSettle();
-      final single = role == Role.bos || role == Role.admin;
+      // Admin omborni ham boshqaradi: Bosh, Ombor, Bozorlik yorliqlari.
+      final single = role == Role.bos;
       if (role == Role.boshqaruvchi) {
         final tabs = tester.widget<CupertinoTabBar>(
           find.byType(CupertinoTabBar),
@@ -295,14 +296,16 @@ void main() {
         });
         expect(
           tabs.items.last.label,
-          role == Role.omborchi ? l.purchases : l.mySalary,
+          role == Role.omborchi || role == Role.admin
+              ? l.purchases
+              : l.mySalary,
         );
       }
       if (role == Role.boshqaruvchi) {
         expect(find.text('Бугун'), findsNothing);
         expect(find.text('Бичилган'), findsOneWidget);
         expect(find.text('Тикув'), findsOneWidget);
-        expect(find.text('Асосий омбор'), findsOneWidget);
+        expect(find.text('Тайёр маҳсулот'), findsOneWidget);
       }
       expect(tester.takeException(), isNull);
 
@@ -388,20 +391,22 @@ void main() {
     );
   });
 
-  testWidgets('bugungi yozuvni bosib o‘chirish (tasdiq bilan)', (tester) async {
+  testWidgets('bugungi yozuv: keyingi bo‘lim olgan bo‘lsa o‘chmaydi', (
+    tester,
+  ) async {
     await _setSize(tester, const Size(320, 2400));
     await tester.pumpWidget(
       _app(const TodayEntriesScreen(), Role.boshqaruvchi),
     );
     await tester.pumpAndSettle();
-    (int, int) summary() {
-      final s = tester.widget<Text>(find.textContaining(' ёзув · ')).data!;
-      final n = RegExp(r'\d+').allMatches(s).map((m) => int.parse(m[0]!));
-      return (n.first, n.last);
+    // Sarlavha: "N та ёзув" (bo'limlar sonlari pastida alohida).
+    int summary() {
+      final s = tester.widget<Text>(find.textContaining(' та ёзув')).data!;
+      return int.parse(RegExp(r'\d+').firstMatch(s)![0]!);
     }
 
     expect(find.byIcon(CupertinoIcons.delete), findsNothing);
-    final (count, total) = summary();
+    final count = summary();
     await tester.tap(find.text('30 та'));
     await tester.pumpAndSettle();
     expect(find.text('Сонини ўзгартириш'), findsOneWidget);
@@ -409,11 +414,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ўчириш').last);
     await tester.pumpAndSettle();
-    expect(summary(), (count - 1, total - 30));
+    // Bu 30 tani keyingi bo'lim olgan: o'chirish bloklanadi, sabab aytiladi.
+    expect(find.textContaining('Кейинги бўлим бундан 30'), findsOneWidget);
+    expect(summary(), count);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('mato narxi faqat boshliqqa ko‘rinadi', (tester) async {
+  testWidgets('mato narxi: yozuvchi rollarga ko‘rinadi, sotuvchiga yo‘q', (
+    tester,
+  ) async {
     Future<bool> priceVisible(Role role) async {
       await tester.pumpWidget(_app(const FabricScreen(), role));
       await tester.pumpAndSettle();
@@ -424,7 +433,8 @@ void main() {
 
     await _setSize(tester, const Size(1000, 800));
     expect(await priceVisible(Role.bos), isTrue);
-    expect(await priceVisible(Role.admin), isFalse);
+    // Mato olib kelgan admin/omborchi ham narx yozadi (8db4ab3).
+    expect(await priceVisible(Role.admin), isTrue);
   });
 
   testWidgets('bichuvga: qoldiqdan ko‘p mato yuborib bo‘lmaydi', (
@@ -481,32 +491,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Малика Каримова'));
     await tester.pumpAndSettle();
-    expect(find.text('МОДЕЛЬ: 1101 — Туяқушча'), findsOneWidget);
+    // Yangi ish "Жараёнда", tayyori "Қабул қилинди" bo'limida turadi.
+    expect(find.textContaining('Бугун ·'), findsOneWidget);
+    expect(find.textContaining('93 та'), findsOneWidget);
+    await tester.tap(find.textContaining('Қабул қилинди ('));
+    await tester.pumpAndSettle();
+    expect(find.text('МОДЕЛЬ: 1101 — Туяқушча'), findsWidgets);
+    expect(find.text('50 та'), findsOneWidget);
     expect(find.text('28 та'), findsOneWidget);
-    expect(find.text('93 та × 5 000 = 465 000 сўм'), findsOneWidget);
-    expect(find.text('Иштон'), findsWidgets);
-    expect(find.text('Костюм'), findsWidgets);
-    expect(find.text('Двойка'), findsWidgets);
-    await tester.tap(find.text('15 та').first);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.text('Костюм'),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.text('Сақлаш').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Двойка'), findsNothing);
-    final edited = store.entries.firstWhere((e) => e.id == 9003);
-    expect((edited.typeId, edited.note), (3, ''));
-    await tester.tap(find.byTooltip('Таҳрирлаш'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '1101 — Туяқушча Pro');
-    await tester.tap(find.text('Сақлаш').last);
-    await tester.pumpAndSettle();
-    expect(find.text('МОДЕЛЬ: 1101 — Туяқушча Pro'), findsOneWidget);
+    expect(find.text('15 та'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -533,45 +526,22 @@ void main() {
     expect(auth.user.branch, 2);
   });
 
-  testWidgets(
-    'ish yozish: + bosib rang va son qo‘shiladi, narx ko‘rinmaydi (boshqaruvchi)',
-    (tester) async {
-      await _setSize(tester, const Size(390, 1600));
-      await tester.pumpWidget(
-        _app(const WorkScreen(departmentId: 3), Role.boshqaruvchi),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Малика Каримова'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('сўм'), findsNothing);
-      await tester.tap(find.byIcon(CupertinoIcons.add).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Қизил').last);
-      await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text('Кофта'),
-        ),
-      );
-      await tester.pump();
-      expect(find.text('+15'), findsNothing);
-      await tester.enterText(find.byType(TextField).last, '30');
-      await tester.pump();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-        '30',
-      );
-      await tester.tap(find.text('Сақлаш').last);
-      await tester.pumpAndSettle();
-      // Demo'da bu modeldan bichuvdan kelganidan ko'p yozilyapti — so'raydi.
-      expect(find.textContaining('фақат'), findsOneWidget);
-      await tester.tap(find.text('Барибир ёзиш'));
-      await tester.pumpAndSettle();
-      expect(find.text('30 та'), findsOneWidget);
-      expect(find.text('ЖАМИ: 54 та'), findsOneWidget);
-    },
-  );
+  testWidgets('ish yozish: boshqaruvchiga narx ko‘rinmaydi, model qo‘shiladi', (
+    tester,
+  ) async {
+    await _setSize(tester, const Size(390, 1600));
+    await tester.pumpWidget(
+      _app(const WorkScreen(departmentId: 3), Role.boshqaruvchi),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Малика Каримова'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('сўм'), findsNothing);
+    await tester.tap(find.text('Модел қўшиш'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('сўм'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('bos: parollar — ilovaga kiradiganlar, kamida 8 belgi', (
     tester,

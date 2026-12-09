@@ -130,7 +130,12 @@ class _SmallStoreScreenState extends ConsumerState<SmallStoreScreen> {
             list,
             branch: widget.department.branchId,
           );
-          final total = lots.fold<int>(0, (a, x) => a + x.left);
+          final perProduct = <(int, int?), int>{};
+          for (final x in lots) {
+            final key = (x.modelId, x.colorId);
+            if (x.left > (perProduct[key] ?? 0)) perProduct[key] = x.left;
+          }
+          final total = perProduct.values.fold<int>(0, (a, b) => a + b);
           String nameOf(TransferLot x) => catalog == null
               ? '#${x.modelId}'
               : [

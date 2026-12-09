@@ -105,7 +105,7 @@ class _WorkerHistoryScreenState extends ConsumerState<WorkerHistoryScreen> {
 Decimal _sum(Iterable<WorkEntry> es) =>
     es.fold(Decimal.zero, (a, e) => a + (e.amount ?? Decimal.zero));
 
-int _qty(Iterable<WorkEntry> es) => es.fold(0, (a, e) => a + e.quantity);
+int _qty(Iterable<WorkEntry> es) => setCount(es);
 
 class _MonthBar extends StatelessWidget {
   const _MonthBar({required this.title, required this.onPrev, this.onNext});

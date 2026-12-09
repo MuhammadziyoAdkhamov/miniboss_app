@@ -22,6 +22,9 @@ abstract class ExpenseRepository {
     required Decimal amount,
     String? note,
     int? branchId,
+    ExpenseKind kind = ExpenseKind.other,
+    Decimal? usd,
+    Decimal? rate,
   });
 
   /// Faqat bos: xato yozilgan xarajatni sabab bilan bekor qiladi.
@@ -53,6 +56,9 @@ class DemoExpenseRepository implements ExpenseRepository {
     required Decimal amount,
     String? note,
     int? branchId,
+    ExpenseKind kind = ExpenseKind.other,
+    Decimal? usd,
+    Decimal? rate,
   }) async {
     _d.store.expenses.add(
       Expense(
@@ -62,6 +68,10 @@ class DemoExpenseRepository implements ExpenseRepository {
         date: tashkentToday(),
         note: note,
         branchId: branchId,
+        kind: kind,
+        currency: usd == null ? 'UZS' : 'USD',
+        originalAmount: usd,
+        rate: rate,
       ),
     );
     _d.notify();
@@ -119,12 +129,26 @@ class ApiExpenseRepository implements ExpenseRepository {
     ExpensePeriod period,
     DateTime day,
   ) async {
-    final res = await dio.get(
-      '/xarajatlar',
-      queryParameters: {'davr_turi': period.api, 'sana': apiDate(day)},
-    );
+    // Server bir so'rovda ko'pi bilan 500 ta beradi (sukut 100): oy/yil
+    // xarajati kesilib qolmasligi uchun sahifalab olinadi.
+    const page = 500;
+    final rows = <Map<String, dynamic>>[];
+    for (var offset = 0; ; offset += page) {
+      final res = await dio.get(
+        '/xarajatlar',
+        queryParameters: {
+          'davr_turi': period.api,
+          'sana': apiDate(day),
+          'limit': page,
+          'offset': offset,
+        },
+      );
+      final batch = _rows(res.data);
+      rows.addAll(batch);
+      if (batch.length < page) break;
+    }
     return [
-      for (final j in _rows(res.data))
+      for (final j in rows)
         Expense(
           id: asInt(j['id']) ?? 0,
           name: j['nomi']?.toString() ?? '',
@@ -132,6 +156,10 @@ class ApiExpenseRepository implements ExpenseRepository {
           date: _date(j),
           note: j['izoh']?.toString(),
           branchId: asInt(j['filial_id']),
+          kind: ExpenseKind.parse(j['tur']),
+          currency: j['valyuta']?.toString() ?? 'UZS',
+          originalAmount: j['summa_asl'] == null ? null : dec(j['summa_asl']),
+          rate: j['kurs'] == null ? null : dec(j['kurs']),
           qty: switch (j['miqdor']) {
             null => null,
             final m => '$m ${j['olchov'] ?? ''}'.trim(),
@@ -155,6 +183,9 @@ class ApiExpenseRepository implements ExpenseRepository {
     required Decimal amount,
     String? note,
     int? branchId,
+    ExpenseKind kind = ExpenseKind.other,
+    Decimal? usd,
+    Decimal? rate,
   }) async {
     final r = await _ref.read(offlineWriterProvider).send(
       'POST',
@@ -164,6 +195,13 @@ class ApiExpenseRepository implements ExpenseRepository {
         'nomi': name.trim(),
         'summa': amount.toString(),
         'filial_id': ?branchId,
+        'tur': kind.api,
+        // Dollarda kiritilsa: server summa = summa_asl × kurs (so'm) qiladi.
+        if (usd != null && rate != null) ...{
+          'valyuta': 'USD',
+          'summa_asl': usd.toString(),
+          'kurs': rate.toString(),
+        },
         if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
       },
     );

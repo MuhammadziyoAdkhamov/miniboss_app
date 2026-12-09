@@ -21,6 +21,7 @@ import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
 import '../../catalog/presentation/edit_sheets.dart';
 import '../../catalog/presentation/models_screen.dart';
+import '../../moliya/data/cost_repository.dart';
 import '../data/sale_repository.dart';
 import '../domain/sale_models.dart';
 
@@ -77,6 +78,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   /// Rangsiz / razmersiz qoldiq qatori uchun tanlov qiymati (id lar musbat).
   static const _none = -1;
 
+  /// Qism tanlovida "Kofta + Ishton": hamma qismdan bir xil son sotiladi.
+  static const _set = -2;
+
+  /// Tanlangan qism qatorlarimi ([_set] — modelning hamma qismi).
+  bool _ofType(StockRow r) => _type == _set || r.typeId == _type;
+
+  /// Modelning qoldiqdagi qismlari.
+  List<int> _parts(List<StockRow> rows) =>
+      _distinct(rows.where((r) => r.modelId == _model).map((r) => r.typeId))
+          .toList()
+        ..sort();
+
   /// Rang/razmer tanlovlari: rangli qatorlar bilan birga rangsiz qator ham
   /// bo'lsa, "Rangsiz" ([_none]) ham tanlanadigan bo'ladi.
   Iterable<int> _options(Iterable<int?> v) => {for (final id in v) id ?? _none};
@@ -94,6 +107,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   ];
 
   StockRow? _row(List<StockRow> rows) {
+    if (_type == _set) return _setRow(rows);
     final matches = rows
         .where((r) => r.modelId == _model && r.typeId == _type)
         .toList();
@@ -113,14 +127,46 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     return null;
   }
 
+  /// Komplekt qatori: har qismning tanlangan rang/razmerdagi qoldig'i, eng
+  /// kami — nechta komplekt sotsa bo'ladi.
+  StockRow? _setRow(List<StockRow> rows) {
+    final all = rows.where((r) => r.modelId == _model).toList();
+    if (all.isEmpty) return null;
+    if ((all.any((r) => r.colorId != null) && _color == null) ||
+        (all.any((r) => r.sizeId != null) && _size == null)) {
+      return null;
+    }
+    var n = -1;
+    for (final t in _parts(rows)) {
+      final q = all
+          .where(
+            (r) =>
+                r.typeId == t &&
+                _same(r.colorId, _color) &&
+                _same(r.sizeId, _size),
+          )
+          .fold(0, (a, r) => a + r.quantity);
+      n = n < 0 ? q : (q < n ? q : n);
+    }
+    return StockRow(
+      modelId: _model!,
+      typeId: _set,
+      colorId: _color == _none ? null : _color,
+      sizeId: _size == _none ? null : _size,
+      quantity: n < 0 ? 0 : n,
+    );
+  }
+
   /// Tanlov bitta bo'lsa o'zi tanlanadi: model → qism → rang → razmer.
   void _autoPick(List<StockRow> rows) {
     final m = rows.where((r) => r.modelId == _model);
     if (_model == null) return;
     final types = _distinct(m.map((r) => r.typeId));
     if (_type == null && types.length == 1) _type = types.first;
+    // Bir nechta qism: odatda hammasi birga sotiladi (tez sotish).
+    if (_type == null && types.length > 1) _type = _set;
     if (_type == null) return;
-    final t = m.where((r) => r.typeId == _type);
+    final t = m.where(_ofType);
     // Faqat bitta variant bo'lsa tanlanadi; rangsiz/rangli aralash bo'lsa —
     // foydalanuvchi o'zi tanlaydi. Yagona variant "rangsiz" bo'lsa null qoladi.
     final colors = _options(t.map((r) => r.colorId));
@@ -135,6 +181,20 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     if (_size == null && sizes.length == 1 && sizes.first != _none) {
       _size = sizes.first;
     }
+  }
+
+  /// 1 dona (komplekt bo'lsa — hamma qism) tannarxi; noma'lum bo'lsa null.
+  Decimal? _unitCost(StockRow row, List<StockRow> rows) {
+    final c = ref.watch(modelCostsProvider).value?[row.modelId];
+    if (c == null) return null;
+    final types = row.typeId == _set ? _parts(rows) : [row.typeId];
+    var sum = Decimal.zero;
+    for (final t in types) {
+      final u = c.partCost(t);
+      if (u == null) return null;
+      sum += u;
+    }
+    return sum;
   }
 
   Decimal? get _priceValue =>
@@ -165,21 +225,27 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     }
     setState(() => _busy = true);
     try {
-      await ref
-          .read(saleRepositoryProvider)
-          .addSale(
-            SaleDraft(
-              modelId: row.modelId,
-              typeId: row.typeId,
-              colorId: row.colorId,
-              sizeId: row.sizeId,
-              quantity: _qty,
-              customerId: _customer,
-              orderId: _orderFor(_customerName)?.id,
-              price: _priceValue,
-            ),
-            branchId: branchId,
-          );
+      // Komplekt: hamma qism bitta so'rovda (server qoldig'i qism bo'yicha
+      // yuritiladi, narxni qismlarga tannarx ulushi bo'yicha bo'ladi).
+      final types = row.typeId == _set
+          ? _parts(ref.read(stockProvider).value ?? const [])
+          : [row.typeId];
+      final draft = SaleDraft(
+        modelId: row.modelId,
+        typeId: types.first,
+        colorId: row.colorId,
+        sizeId: row.sizeId,
+        quantity: _qty,
+        customerId: _customer,
+        orderId: _orderFor(_customerName)?.id,
+        price: _priceValue,
+      );
+      final repo = ref.read(saleRepositoryProvider);
+      if (types.length > 1) {
+        await repo.addKitSale(draft, types, branchId: branchId);
+      } else {
+        await repo.addSale(draft, branchId: branchId);
+      }
       if (!mounted) return;
       context.toast(context.l10n.saved);
       _clearForm();
@@ -233,6 +299,15 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     final catalog = ref.watch(catalogProvider);
     final rowsNow = stock.value;
     final row = rowsNow == null ? null : _row(rowsNow);
+    // Bos: 1 dona (komplekt) tannarxi — narx undan past bo'lsa saqlanmaydi.
+    final unitCost = isBos && row != null && rowsNow != null
+        ? _unitCost(row, rowsNow)
+        : null;
+    final belowCost =
+        unitCost != null &&
+        _priceValue != null &&
+        _priceValue! > Decimal.zero &&
+        _priceValue! < unitCost;
     final saveBtn = GoldButton(
       label: l.save,
       icon: CupertinoIcons.checkmark,
@@ -242,13 +317,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               _qty > 0 &&
               row.quantity >= _qty &&
               _customer != null &&
-              branchIsReady
+              branchIsReady &&
+              !belowCost
           ? () => _save(row, selectedBranchId)
           : null,
     );
 
     final matches = (rowsNow ?? const <StockRow>[]).where(
-      (r) => r.modelId == _model && r.typeId == _type,
+      (r) => r.modelId == _model && _ofType(r),
     );
     final needs = [
       if (_model == null) l.model,
@@ -311,7 +387,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           onRetry: () => ref.invalidate(catalogProvider),
           builder: (c) {
             final typeRows = rows.where((r) => r.modelId == _model);
-            final colorRows = typeRows.where((r) => r.typeId == _type);
+            final colorRows = typeRows.where(_ofType);
             final sizeRows = colorRows.where(
               (r) => _color == null || _same(r.colorId, _color),
             );
@@ -344,10 +420,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 if (_model != null) ...[
                   _label(l.itemType),
                   ChoiceGroup<int>(
-                    choices: _choices(
-                      _distinct(typeRows.map((r) => r.typeId)),
-                      c.type,
-                    ),
+                    choices: [
+                      // Bir nechta qism bo'lsa: hammasi birga (Kofta + Ishton).
+                      if (_parts(rows) case final ps when ps.length > 1)
+                        Choice(
+                          _set,
+                          ps.map((t) => _named(c.type(t), t)).join(' + '),
+                        ),
+                      ..._choices(
+                        _distinct(typeRows.map((r) => r.typeId)),
+                        c.type,
+                      ),
+                    ],
                     value: _type,
                     onChanged: (v) => setState(() {
                       _type = v;
@@ -464,6 +548,33 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       suffixText: l.som,
                     ),
                   ),
+                  if (unitCost != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        belowCost
+                            ? l.belowCostWarn(fmtNum(unitCost.round()))
+                            : _priceValue == null
+                            ? l.costPriceIs(fmtNum(unitCost.round()))
+                            : l.costAndProfit(
+                                fmtNum(unitCost.round()),
+                                fmtNum(
+                                  ((_priceValue! - unitCost) *
+                                          Decimal.fromInt(_qty))
+                                      .round(),
+                                ),
+                              ),
+                        style: TextStyle(
+                          color: belowCost
+                              ? context.appPalette.danger
+                              : context.appPalette.muted,
+                          fontWeight: belowCost
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
                   if (_priceValue != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),

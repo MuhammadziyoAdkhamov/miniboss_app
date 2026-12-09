@@ -2,6 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:decimal/decimal.dart';
+
+import '../../../core/data/branch_repository.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,8 +14,20 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../moliya/data/cost_repository.dart';
 import '../data/sale_repository.dart';
 import '../domain/sale_models.dart';
+
+/// Sotuv tarixi filtri (bos): 0 — hamma filial.
+class _SalesBranch extends Notifier<int> {
+  @override
+  int build() => 0;
+  void set(int v) => state = v;
+}
+
+final _salesBranchProvider = NotifierProvider<_SalesBranch, int>(
+  _SalesBranch.new,
+);
 
 class SalesScreen extends ConsumerWidget {
   const SalesScreen({super.key});
@@ -20,9 +35,11 @@ class SalesScreen extends ConsumerWidget {
   Future<void> _manage(
     BuildContext context,
     WidgetRef ref,
-    SaleRecord s,
-  ) async {
+    _SaleView v, {
+    required bool isBos,
+  }) async {
     final l = context.l10n;
+    final s = v.first;
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -30,14 +47,25 @@ class SalesScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: Icon(
-                CupertinoIcons.pencil,
-                color: context.appPalette.accent,
+            // Komplekt soni o'zgarmaydi: o'chirib, qayta sotiladi.
+            if (!v.isKit)
+              ListTile(
+                leading: Icon(
+                  CupertinoIcons.pencil,
+                  color: context.appPalette.accent,
+                ),
+                title: Text(l.editQuantity),
+                onTap: () => Navigator.pop(ctx, 'edit'),
               ),
-              title: Text(l.editQuantity),
-              onTap: () => Navigator.pop(ctx, 'edit'),
-            ),
+            if (isBos)
+              ListTile(
+                leading: Icon(
+                  CupertinoIcons.money_dollar,
+                  color: context.appPalette.accent,
+                ),
+                title: Text(v.isKit ? l.kitPriceEdit : l.unitPrice),
+                onTap: () => Navigator.pop(ctx, 'price'),
+              ),
             ListTile(
               leading: Icon(
                 CupertinoIcons.person,
@@ -68,6 +96,23 @@ class SalesScreen extends ConsumerWidget {
           initial: s.quantity,
         );
         if (q != null && q > 0) await repo.updateSale(s.id, quantity: q);
+      } else if (action == 'price') {
+        final text = await askText(
+          context,
+          title: v.isKit ? l.kitPriceEdit : l.unitPrice,
+          label: l.som,
+          initial: v.unitPrice?.toString() ?? '',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        );
+        final p = Decimal.tryParse(
+          (text ?? '').replaceAll(' ', '').replaceAll(',', '.'),
+        );
+        if (p == null || p < Decimal.zero) return;
+        if (v.isKit) {
+          await repo.setKitPrice(v.rows, p);
+        } else {
+          await repo.updateSale(s.id, price: p);
+        }
       } else if (action == 'customer') {
         final list = await ref.read(customersProvider('').future);
         if (!context.mounted) return;
@@ -92,7 +137,11 @@ class SalesScreen extends ConsumerWidget {
             ),
           ),
         );
-        if (id != null) await repo.updateSale(s.id, customerId: id);
+        if (id != null) {
+          for (final r in v.rows) {
+            await repo.updateSale(r.id, customerId: id);
+          }
+        }
       } else if (await confirmDialog(
         context,
         l.deleteQuestion,
@@ -115,6 +164,26 @@ class SalesScreen extends ConsumerWidget {
         (state.user.role == Role.bos || state.user.role == Role.sotuvchi);
     final sales = ref.watch(salesProvider);
     final catalog = ref.watch(catalogProvider).value;
+    final branches = isBos
+        ? ref.watch(branchesProvider).value ?? const <Branch>[]
+        : const <Branch>[];
+    final branch = ref.watch(_salesBranchProvider);
+    // Bos: har sotuvda foyda — sotuv paytidagi tannarx bilan (komplekt
+    // sotuvida server yozadi), bo'lmasa joriy tannarx.
+    final costs = isBos ? ref.watch(modelCostsProvider).value : null;
+    Decimal? profitOf(_SaleView v) {
+      if (costs == null) return null;
+      var sum = Decimal.zero;
+      for (final s in v.rows) {
+        final snap = s.costSnapshot;
+        final unit = snap != null && snap > Decimal.zero
+            ? snap
+            : costs[s.modelId]?.partCost(s.typeId);
+        if (unit == null || s.total == null) return null;
+        sum += s.total! - unit * Decimal.fromInt(s.quantity);
+      }
+      return sum;
+    }
     final names = {
       for (final c
           in ref.watch(customersProvider('')).value ?? const <Customer>[])
@@ -130,15 +199,45 @@ class SalesScreen extends ConsumerWidget {
       child: AsyncValueView(
         value: sales,
         onRetry: () => ref.invalidate(salesProvider),
-        builder: (list) {
+        builder: (all) {
+          final list = [
+            for (final s in all)
+              if (branch == 0 || s.branchId == branch) s,
+          ];
           final byDay = <DateTime, List<SaleRecord>>{};
           for (final s in list) {
             byDay.putIfAbsent(s.date, () => []).add(s);
+          }
+          // Komplekt qatorlari — bitta qator.
+          List<_SaleView> views(List<SaleRecord> day) {
+            final kits = <String, _SaleView>{};
+            final out = <_SaleView>[];
+            for (final s in day) {
+              final k = s.kitId;
+              if (k == null) {
+                out.add(_SaleView([s]));
+              } else if (kits[k] case final v?) {
+                v.rows.add(s);
+              } else {
+                out.add(kits[k] = _SaleView([s]));
+              }
+            }
+            return out;
           }
           final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
           return PageList(
             onRefresh: () => ref.invalidate(salesProvider),
             children: [
+              if (branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.overall),
+                    for (final b in branches)
+                      Choice(b.id, branchName(context, b.id, branches)),
+                  ],
+                  value: branch,
+                  onChanged: ref.read(_salesBranchProvider.notifier).set,
+                ),
               if (days.isEmpty) const EmptyState(),
               if (days.isNotEmpty && canManage)
                 Text(
@@ -152,7 +251,7 @@ class SalesScreen extends ConsumerWidget {
                 SectionCard(
                   title: dayHeading(context, d),
                   trailing: Text(
-                    l.pcs(byDay[d]!.fold<int>(0, (a, s) => a + s.quantity)),
+                    l.pcs(saleSetCount(byDay[d]!)),
                     style: TextStyle(
                       color: context.appPalette.text,
                       fontWeight: FontWeight.w700,
@@ -160,10 +259,10 @@ class SalesScreen extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      for (final s in byDay[d]!)
+                      for (final v in views(byDay[d]!))
                         InkWell(
                           onLongPress: canManage
-                              ? () => _manage(context, ref, s)
+                              ? () => _manage(context, ref, v, isBos: isBos)
                               : null,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -180,16 +279,27 @@ class SalesScreen extends ConsumerWidget {
                                             : productLabel(
                                                 context,
                                                 catalog,
-                                                modelId: s.modelId,
-                                                typeId: s.typeId,
-                                                colorId: s.colorId,
-                                                sizeId: s.sizeId,
+                                                modelId: v.first.modelId,
+                                                part: v.isKit
+                                                    ? v.rows
+                                                          .map(
+                                                            (r) => catalog.type(
+                                                              r.typeId,
+                                                            ),
+                                                          )
+                                                          .join(' + ')
+                                                    : null,
+                                                typeId: v.first.typeId,
+                                                colorId: v.first.colorId,
+                                                sizeId: v.first.sizeId,
                                               ),
                                       ),
-                                      if (s.customerId != null &&
-                                          names[s.customerId] != null)
+                                      if (v.first.customerId != null &&
+                                          names[v.first.customerId] != null)
                                         Text(
-                                          context.tr(names[s.customerId]!),
+                                          context.tr(
+                                            names[v.first.customerId]!,
+                                          ),
                                           style: TextStyle(
                                             color: context.appPalette.muted,
                                             fontSize: 16,
@@ -202,17 +312,28 @@ class SalesScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      l.pcsShort(s.quantity),
+                                      l.pcsShort(v.first.quantity),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    if (isBos && s.total != null)
+                                    if (isBos && v.total != null)
                                       Text(
-                                        somText(context, s.total),
+                                        somText(context, v.total),
                                         style: TextStyle(
                                           color: context.appPalette.accent,
                                           fontSize: 16,
+                                        ),
+                                      ),
+                                    if (profitOf(v) case final pr?)
+                                      Text(
+                                        '${l.profit}: ${somText(context, pr.round())}',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: pr < Decimal.zero
+                                              ? context.appPalette.danger
+                                              : context.appPalette.success,
                                         ),
                                       ),
                                   ],
@@ -229,5 +350,34 @@ class SalesScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+}
+
+/// Sotuv tarixidagi bitta qator: oddiy sotuv yoki komplekt (hamma qismi).
+class _SaleView {
+  _SaleView(this.rows);
+  final List<SaleRecord> rows;
+  SaleRecord get first => rows.first;
+  bool get isKit => first.kitId != null;
+
+  /// Jami summa; biror qism narxsiz bo'lsa null.
+  Decimal? get total {
+    var sum = Decimal.zero;
+    for (final r in rows) {
+      final t = r.total;
+      if (t == null) return null;
+      sum += t;
+    }
+    return sum;
+  }
+
+  /// 1 dona (komplekt bo'lsa — 1 komplekt) narxi.
+  Decimal? get unitPrice {
+    var sum = Decimal.zero;
+    for (final r in rows) {
+      if (r.price == null) return null;
+      sum += r.price!;
+    }
+    return sum;
   }
 }

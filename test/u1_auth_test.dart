@@ -29,7 +29,11 @@ void main() {
 
     final l = AppL10n.of(tester.element(find.byType(ProfileScreen)));
     final btn = find.text(l.logout);
-    await tester.scrollUntilVisible(btn, 200);
+    await tester.scrollUntilVisible(
+      btn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(btn);
     await tester.pumpAndSettle();
     expect(find.text(l.logoutUnsent(1)), findsOneWidget);
@@ -58,6 +62,11 @@ void main() {
     await tester.pumpAndSettle();
     final l = AppL10n.of(tester.element(find.byType(ProfileScreen)));
     // Demo rejimida server yo'q: parol qatori ko'rinmaydi, navbat ko'rinadi.
+    await tester.scrollUntilVisible(
+      find.text(l.unsent),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text(l.unsent), findsOneWidget);
     expect(find.text(l.changePassword), findsNothing);
   });

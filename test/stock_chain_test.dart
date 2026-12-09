@@ -147,6 +147,30 @@ void main() {
     expect(c.available(tikuv2, 1), (from: bichuv2, left: -80));
   });
 
+  test('komplekt: qismlar turli kunda — bir marta, eng kam qism', () {
+    WorkEntry w(Department d, int qty, int type, DateTime day) => WorkEntry(
+      id: ++_id,
+      date: day,
+      workerId: 1,
+      departmentId: d.id,
+      modelId: 1,
+      typeId: type,
+      quantity: qty,
+    );
+    final c = StockChain.from(servers, [
+      w(bichuv, 70, 1, yesterday), // kofta kecha
+      w(bichuv, 70, 2, today), // ishton bugun
+    ], today);
+    // 140 emas: 70 ta komplekt.
+    expect(c.available(tikuv, 1)!.left, 70);
+    final d = StockChain.from(servers, [
+      w(bichuv, 70, 1, today),
+      w(bichuv, 50, 2, today),
+    ], today);
+    // Kofta 70, Ishton 50 → to'liq komplekt 50.
+    expect(d.available(tikuv, 1)!.left, 50);
+  });
+
   test('qoldiq qism va rang boyicha hisoblanadi', () {
     WorkEntry w(Department d, int qty, int type, {int? color}) => WorkEntry(
       id: ++_id,
@@ -178,9 +202,10 @@ void main() {
     a = c.availableFor(tikuv, 1, typeId: 2, colorId: 7)!;
     expect((a.left, a.byPart, a.byColor), (50, true, false));
 
-    // Qism berilmasa — butun model: 100 + 60 + 50 − 40.
+    // Qism berilmasa — to'liq komplekt: Kofta 160, Ishton 50 → 50 ta;
+    // Tikuv hali bitta ham to'liq komplekt (Ishtonsiz) tikmagan.
     a = c.availableFor(tikuv, 1)!;
-    expect((a.left, a.byPart), (170, false));
+    expect((a.left, a.byPart), (50, false));
 
     // Bichuv — birinchi bosqich, tekshirilmaydi.
     expect(c.availableFor(bichuv, 1, typeId: 1), isNull);
@@ -199,25 +224,27 @@ void main() {
       expect(c.available(chistka, 1), (from: tikuv, left: 300));
       // Chistka yozmagan: dazmolga 0 ta kelgan (o'tkazish avtomatik).
       expect(c.available(dazmol, 1), (from: chistka, left: 0));
-      // Kichik omborda yozuv bo'lsa, chistka undan oladi.
+      // Kichik ombor zanjirdan tashqarida: yozuv bo'lsa ham chistka
+      // tikuvdan oladi (qolib ketgani kichik omborda turadi).
       c = StockChain.from(
         [...servers, kichik],
         [e(tikuv, 1, 300, yesterday), e(kichik, 1, 120, today)],
         today,
       );
-      expect(c.available(chistka, 1), (from: kichik, left: 120));
-      expect(c.available(kichik, 1), (from: tikuv, left: 180));
+      expect(c.available(chistka, 1)?.from, tikuv);
     },
   );
 
   test('boʼlimi yoʼq bosqichlar missing roʼyxatida', () {
     final c = StockChain.from([bichuv, tikuv], [], today);
+    // Kichik ombor ham ro'yxatda, lekin bosh sahifa uni "+" qilib ko'rsatmaydi.
     expect(c.missing, [
+      ChainStep.smallStore,
       ChainStep.cleaning,
       ChainStep.ironing,
       ChainStep.packaging,
     ]);
-    expect(StockChain.from(servers, [], today).missing, isEmpty);
+    expect(StockChain.from(servers, [], today).missing, [ChainStep.smallStore]);
   });
 
   test('keyingi bosqich qabul qilgan qism eng eskidan boshlab otadi', () {

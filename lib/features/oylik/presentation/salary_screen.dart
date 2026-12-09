@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_text.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/excel_button.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../ish_yozish/presentation/model_work_card.dart';
+import '../../xodimlar/data/staff_repository.dart';
 import '../data/salary_repository.dart';
 import '../domain/salary_models.dart';
 
@@ -25,6 +27,9 @@ class SalaryScreen extends ConsumerStatefulWidget {
 class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   int? _periodId;
   bool _closing = false;
+
+  /// Filial filtri: 0 — hamma filial.
+  int _branch = 0;
 
   /// Davrni yopish/qayta ochish: avval tasdiq, xato bo'lsa ko'rsatiladi.
   Future<void> _toggleClosed(SalaryPeriod period) async {
@@ -72,6 +77,23 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             orElse: () => list.first,
           );
           final report = ref.watch(salaryReportProvider(period.id));
+          final branches =
+              ref.watch(branchesProvider).value ?? const <Branch>[];
+          // Xodim → filial (oylik qatorida filial yo'q, xodimlar ro'yxatidan).
+          final staffBranch = {
+            for (final m in ref.watch(staffProvider).value ?? const [])
+              m.id: m.branch,
+          };
+          SalaryReport scoped(SalaryReport r) => _branch == 0
+              ? r
+              : SalaryReport(
+                  period: r.period,
+                  unpriced: r.unpriced,
+                  rows: [
+                    for (final row in r.rows)
+                      if (staffBranch[row.workerId] == _branch) row,
+                  ],
+                );
           return PageList(
             onRefresh: () => ref.invalidate(periodsProvider),
             children: [
@@ -83,8 +105,18 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 value: period.id,
                 onChanged: (v) => setState(() => _periodId = v),
               ),
+              if (branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.overall),
+                    for (final b in branches)
+                      Choice(b.id, branchName(context, b.id, branches)),
+                  ],
+                  value: branches.any((b) => b.id == _branch) ? _branch : 0,
+                  onChanged: (v) => setState(() => _branch = v),
+                ),
               AsyncValueView(
-                value: report,
+                value: report.whenData(scoped),
                 onRetry: () => ref.invalidate(salaryReportProvider(period.id)),
                 builder: (r) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

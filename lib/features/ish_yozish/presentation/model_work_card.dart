@@ -14,11 +14,14 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../catalog/presentation/edit_sheets.dart';
+import '../../catalog/presentation/model_info_sheet.dart';
 import '../../catalog/presentation/model_photo.dart';
 import '../../catalog/presentation/models_screen.dart';
 import '../../../core/utils/date_text.dart';
 import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
+import '../../ombor/data/fabric_repository.dart';
+import '../../ombor/domain/fabric_models.dart';
 import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
@@ -81,6 +84,7 @@ class ModelWorkCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                ModelInfoButton(modelId: work.modelId),
                 if (onEditModel != null)
                   IconButton(
                     tooltip: l.edit,
@@ -164,7 +168,9 @@ class ModelWorkCard extends StatelessWidget {
 /// qism (bichuvning "20×25=500" qavat izohi nom emas).
 String _partName(Catalog c, ColorQty item) {
   final note = item.componentName?.trim() ?? '';
-  return note.isNotEmpty && LayerCalc.parse(note) == null
+  return note.isNotEmpty &&
+          !note.startsWith(userNoteMark) &&
+          LayerCalc.parse(note) == null
       ? note
       : c.type(item.typeId);
 }
@@ -379,6 +385,13 @@ typedef WorkItemResult = ({
   /// Bichuvda bir nechta qism tanlansa (ishton, kostyum...) — [typeId]dan
   /// tashqari qolganlari: har biriga xuddi shu son va rang bilan yozuv.
   List<int> extraTypeIds,
+
+  /// Bir nechta rang tanlansa — [colorId]dan tashqari ranglar va har birining
+  /// soni.
+  List<({int colorId, int quantity})> extraColors,
+
+  /// Bichuvda tanlangan mato: [CutDetails.kg] shu matodan ombordan ayriladi.
+  int? fabricId,
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
@@ -440,12 +453,36 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
   bool get _multi => widget.initial == null;
   late final Set<int> _picked = {?_type};
 
+  /// Yangi yozuvda bir nechta rang: [_color] — birinchisi. Rang soni bo'sh
+  /// qolsa, umumiy son olinadi.
+  late final Set<int> _colors = {?_color};
+  final _colorQty = <int, TextEditingController>{};
+
+  TextEditingController _colorCtl(int id) =>
+      _colorQty.putIfAbsent(id, TextEditingController.new);
+
+  int _qtyOf(int? colorId) =>
+      (_colors.length > 1 && colorId != null
+          ? int.tryParse(_colorQty[colorId]?.text ?? '')
+          : null) ??
+      _n;
+
+  void _toggleColor(int id) => setState(() {
+    if (!_multi) {
+      _color = _color == id ? null : id;
+      return;
+    }
+    if (!_colors.remove(id)) _colors.add(id);
+    _color = _colors.firstOrNull;
+  });
+
   late final _oldLayers = LayerCalc.parse(widget.initial?.componentName);
   late final _qty = TextEditingController(
     text: widget.initial == null ? '' : '${widget.initial!.quantity}',
   );
 
   final _focus = FocusNode();
+  final _userNote = TextEditingController();
 
   /// Bichuv tafsiloti: qavat, bir qavatdagi dona, mato kg/metr/eni.
   final _layers = TextEditingController();
@@ -508,6 +545,9 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     }
   }
 
+  /// Bichuvda olingan mato (ombordan avtomatik ayriladi).
+  int? _fabric;
+
   /// Tanlangan zakaz (null — zakazsiz). Boshida eng yaqin muddatlisi.
   int? _order;
   bool _orderPicked = false;
@@ -516,7 +556,15 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
   void dispose() {
     _qty.dispose();
     _focus.dispose();
-    for (final c in [_layers, _perLayer, _kg, _meters, _width]) {
+    _userNote.dispose();
+    for (final c in [
+      ..._colorQty.values,
+      _layers,
+      _perLayer,
+      _kg,
+      _meters,
+      _width,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -621,15 +669,43 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     );
     final a = avail(typeId: type, colorId: _color);
     final limit = a == null ? null : math.max(0, a.left + _own(a));
-    // Bir nechta qism tanlansa — har birining qoldig'i yetishi kerak.
-    final multiOver =
-        _multi &&
-        _picked.length > 1 &&
-        _picked.any((t) {
-          final x = avail(typeId: t, colorId: _color);
-          return x != null && _n > math.max(0, x.left);
-        });
-    final over = (limit != null && _n > limit) || multiOver;
+    final colorList = _colors.isEmpty ? <int?>[null] : <int?>[..._colors];
+    final total = _multi ? colorList.fold(0, (s, id) => s + _qtyOf(id)) : _n;
+    // Har qism × rang qoldig'i yetishi kerak; oldingi bosqich rang yozmagan
+    // bo'lsa, ranglar yig'indisi qism qoldig'idan oshmasin.
+    bool multiOver() => _picked.any((t) {
+      var noColor = 0;
+      int? partLeft;
+      for (final id in colorList) {
+        final x = avail(typeId: t, colorId: id);
+        if (x == null) return false;
+        if (x.byColor) {
+          if (_qtyOf(id) > math.max(0, x.left)) return true;
+        } else {
+          noColor += _qtyOf(id);
+          partLeft = math.max(0, x.left);
+        }
+      }
+      return partLeft != null && noColor > partLeft;
+    });
+    // Mato: filial matolari; kg qoldiqdan oshmasin.
+    final fabrics = widget.cutting && widget.initial == null
+        ? [
+            for (final f
+                in ref.watch(fabricsProvider).value ?? const <Fabric>[])
+              if (f.branchId == null ||
+                  dept?.branchId == null ||
+                  f.branchId == dept!.branchId)
+                f,
+          ]
+        : const <Fabric>[];
+    final fabric = fabrics.where((f) => f.id == _fabric).firstOrNull;
+    final usedKg = _posDec(_kg);
+    final fabricOver =
+        fabric != null && usedKg != null && usedKg > fabric.stock;
+    final over =
+        (_multi ? multiOver() : (limit != null && _n > limit)) || fabricOver;
+    final qtyReady = _multi ? colorList.every((id) => _qtyOf(id) > 0) : _n > 0;
     String? partLeft(int typeId) => switch (avail(typeId: typeId)) {
       final x? when x.byPart => l.leftPcs(math.max(0, x.left)),
       _ => null,
@@ -779,13 +855,10 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                       item: col,
                       dot: true,
                       count: colorLeft(col.id),
-                      selected: _color == col.id,
-                      onTap: () {
-                        setState(
-                          () => _color = _color == col.id ? null : col.id,
-                        );
-                        _focus.requestFocus();
-                      },
+                      selected: _multi
+                          ? _colors.contains(col.id)
+                          : _color == col.id,
+                      onTap: () => _toggleColor(col.id),
                       onLongPress: () => editColor(context, col),
                     ),
                   ActionChip(
@@ -848,6 +921,39 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ),
                 onChanged: (_) => setState(() {}),
               ),
+              if (_multi && _colors.length > 1) ...[
+                for (final id in _colors)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: label(context.tr(c.color(id)))),
+                        SizedBox(
+                          width: 130,
+                          child: TextField(
+                            controller: _colorCtl(id),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(5),
+                            ],
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: _n > 0 ? '$_n' : '0',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                label(l.pcsShort(total)),
+              ],
               if (a != null && limit != null)
                 _ChainInfo(
                   from: context.tr(a.from.displayName),
@@ -860,6 +966,64 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   left: limit,
                   over: over,
                 ),
+              if (fabrics.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                label(l.fabricTaken),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final f in fabrics)
+                      ChoiceChip(
+                        label: Text(
+                          '${context.tr(f.name)} · ${fmtNum(f.stock)} ${l.kg}',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        selected: _fabric == f.id,
+                        onSelected: (_) => setState(
+                          () => _fabric = _fabric == f.id ? null : f.id,
+                        ),
+                      ),
+                  ],
+                ),
+                if (fabric != null) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _kg,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      LengthLimitingTextInputFormatter(8),
+                    ],
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l.fabricKg,
+                      suffixText: l.kg,
+                      errorText: fabricOver ? l.notEnough : null,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  if (usedKg != null && total > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l.fabricPerPiece(
+                          (usedKg.toDouble() / total).toStringAsFixed(3),
+                        ),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ],
               if (widget.cutting && widget.initial == null) ...[
                 const SizedBox(height: 12),
                 _CutFields(
@@ -868,11 +1032,17 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   kg: _kg,
                   meters: _meters,
                   width: _width,
-                  actual: _n,
+                  actual: total,
+                  fabricKg: _posDec(_kg),
                   estimate: _cut?.estimate,
                   onChanged: () => setState(() {}),
                 ),
               ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _userNote,
+                decoration: InputDecoration(labelText: l.noteOptional),
+              ),
               if (widget.cutting) ...[
                 const SizedBox(height: 12),
                 label(l.markerPhoto),
@@ -912,15 +1082,25 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
               ],
               const SizedBox(height: 20),
               GoldButton(
-                label: l.save,
-                icon: CupertinoIcons.checkmark,
-                onPressed: type == null || _n <= 0 || over
+                // Bichuvda: "Bichilyapti" (keyin "Bichilgan").
+                label: widget.cutting ? l.cuttingNow : l.stateInProgress,
+                icon: CupertinoIcons.gear,
+                onPressed: type == null || !qtyReady || over
                     ? null
                     : () => Navigator.pop<WorkItemResult>(context, (
                         typeId: type,
                         colorId: _color,
-                        quantity: _n,
-                        note: _note,
+                        quantity: _multi ? _qtyOf(_color) : _n,
+                        fabricId: _fabric,
+                        extraColors: [
+                          if (_multi)
+                            for (final id in _colors)
+                              if (id != _color)
+                                (colorId: id, quantity: _qtyOf(id)),
+                        ],
+                        note: _userNote.text.trim().isEmpty
+                            ? _note
+                            : '$userNoteMark ${_userNote.text.trim()}',
                         delete: false,
                         orderId: _order,
                         cut: _cut,
@@ -933,28 +1113,6 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                             : const [],
                       )),
               ),
-              if (widget.initial != null) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: context.appPalette.danger,
-                    side: BorderSide(color: context.appPalette.danger),
-                  ),
-                  onPressed: () => Navigator.pop<WorkItemResult>(context, (
-                    typeId: type ?? 0,
-                    colorId: _color,
-                    quantity: 0,
-                    note: null,
-                    delete: true,
-                    orderId: null,
-                    cut: null,
-                    markerPath: null,
-                    extraTypeIds: const [],
-                  )),
-                  icon: const Icon(CupertinoIcons.delete),
-                  label: Text(l.delete),
-                ),
-              ],
             ],
           ),
         ),
@@ -1282,6 +1440,7 @@ class _CutFields extends StatelessWidget {
     required this.meters,
     required this.width,
     required this.actual,
+    required this.fabricKg,
     required this.estimate,
     required this.onChanged,
   });
@@ -1291,6 +1450,9 @@ class _CutFields extends StatelessWidget {
   final TextEditingController meters;
   final TextEditingController width;
   final int actual;
+
+  /// Ketgan mato (kg): 1 donaga sarf shundan.
+  final Decimal? fabricKg;
   final int? estimate;
   final VoidCallback onChanged;
 
@@ -1336,7 +1498,6 @@ class _CutFields extends StatelessWidget {
           children: [
             _field(context, layers, l.layersCount),
             _field(context, perLayer, l.perLayerCount),
-            _field(context, kg, l.fabricKg, decimal: true, suffix: l.kg),
             _field(
               context,
               meters,

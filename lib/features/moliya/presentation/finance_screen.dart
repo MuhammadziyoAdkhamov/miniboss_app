@@ -97,6 +97,7 @@ class FinanceScreen extends ConsumerWidget {
             onRetry: refresh,
             builder: (s) => _Money(
               s: s,
+              prev: ref.watch(previousSalesProvider).value,
               range: range,
               yearly: period == FinancePeriod.year,
             ),
@@ -132,8 +133,16 @@ class FinanceScreen extends ConsumerWidget {
 }
 
 class _Money extends StatelessWidget {
-  const _Money({required this.s, required this.range, required this.yearly});
+  const _Money({
+    required this.s,
+    required this.range,
+    required this.yearly,
+    this.prev,
+  });
   final FinanceSummary s;
+
+  /// Oldingi davr sotuvi — "+12%" uchun.
+  final ({Decimal income, int pieces})? prev;
   final FinanceRange range;
   final bool yearly;
 
@@ -155,7 +164,18 @@ class _Money extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _Tile(label: l.income, value: s.income, color: p.success),
+              child: _Tile(
+                label: l.income,
+                value: s.income,
+                color: p.success,
+                note: switch (prev) {
+                  final v? => percentChange(
+                    s.income.toDouble(),
+                    v.income.toDouble(),
+                  ),
+                  null => null,
+                },
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -170,7 +190,12 @@ class _Money extends StatelessWidget {
         const SizedBox(height: 18),
         _Title(l.sales),
         SectionCard(
-          title: l.soldPieces(s.salesPieces),
+          title: [
+            l.soldPieces(s.salesPieces),
+            if (prev case final v?)
+              if (percentChange(s.salesPieces, v.pieces) case final c?)
+                l.vsPrevious(c),
+          ].join(' · '),
           child: _Bars(
             buckets: _bucketize(
               {for (final d in s.salesDaily) d.date: d.pieces},
@@ -180,6 +205,20 @@ class _Money extends StatelessWidget {
             color: p.accent,
           ),
         ),
+        if (s.topModels.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          GroupSection(
+            title: l.topModels,
+            children: [
+              for (final m in s.topModels.take(5))
+                GroupRow(
+                  title: context.tr(m.name),
+                  subtitle: somText(context, m.sum),
+                  value: l.pcs(m.pieces),
+                ),
+            ],
+          ),
+        ],
         if (s.topCustomers.isNotEmpty) ...[
           const SizedBox(height: 14),
           GroupSection(
@@ -203,8 +242,8 @@ class _Money extends StatelessWidget {
               value: somText(context, s.fabricCost),
             ),
             GroupRow(
-              title: l.salaryPaid,
-              value: somText(context, s.salaryPaid),
+              title: s.labor == null ? l.salaryPaid : l.laborCost,
+              value: somText(context, s.laborCost),
             ),
             GroupRow(title: l.purchases, value: somText(context, s.purchases)),
             GroupRow(
@@ -269,11 +308,30 @@ class _Production extends ConsumerWidget {
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final byId = {for (final d in r.departments) d.id: d};
     final known = {for (final d in order) d.id};
+    // Bosh sahifa bilan bir xil hisob: tarkib (kostyum+kofta) bitta,
+    // "Jarayonda" ish sanalmaydi. Yozuvlar bo'lmasa — server soni.
+    final range = financeRange(
+      ref.watch(financePeriodProvider),
+      selectedDate: ref.watch(financeSelectedDateProvider),
+    );
+    final all = ref.watch(allEntriesProvider).value;
+    final done = all == null
+        ? null
+        : [
+            for (final e in all)
+              if (!e.inProgress &&
+                  !e.date.isBefore(range.from) &&
+                  !e.date.isAfter(range.to))
+                e,
+          ];
+    int countOf(Department d) => done == null
+        ? byId[d.id]?.pieces ?? 0
+        : setCount(done.where((e) => e.departmentId == d.id));
     final groups = <int?, List<(String, int)>>{};
     for (final d in order) {
-      final t = byId[d.id];
-      if (t == null || t.pieces == 0) continue;
-      (groups[d.branchId] ??= []).add((context.tr(d.baseName), t.pieces));
+      final n = countOf(d);
+      if (n == 0) continue;
+      (groups[d.branchId] ??= []).add((context.tr(d.baseName), n));
     }
     final other = [
       for (final t in r.departments)
@@ -447,10 +505,18 @@ class _Hero extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.value, required this.color});
+  const _Tile({
+    required this.label,
+    required this.value,
+    required this.color,
+    this.note,
+  });
   final String label;
   final Decimal value;
   final Color color;
+
+  /// O'tgan davrga nisbatan o'zgarish ("+12%").
+  final String? note;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -478,6 +544,17 @@ class _Tile extends StatelessWidget {
             ),
           ),
         ),
+        if (note != null)
+          Text(
+            context.l10n.vsPrevious(note!),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: note!.startsWith('+')
+                  ? context.appPalette.success
+                  : context.appPalette.danger,
+            ),
+          ),
       ],
     ),
   );

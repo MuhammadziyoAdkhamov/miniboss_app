@@ -6,8 +6,12 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/utils/format.dart';
+import '../../ish_yozish/data/work_repository.dart';
+import '../../ish_yozish/domain/work_models.dart';
 import '../../xarajat/data/expense_repository.dart';
 import '../../xarajat/domain/expense_models.dart';
+import '../domain/cost_engine.dart';
+import 'profit_provider.dart';
 
 enum FinanceKind { sale, fabric, salary, purchase }
 
@@ -55,7 +59,10 @@ class FinanceSummary {
     this.salesPieces = 0,
     this.salesDaily = const [],
     this.topCustomers = const [],
+    this.topModels = const [],
     this.unpricedSales = 0,
+    this.labor,
+    this.report,
   }) : income = income ?? Decimal.zero,
        fabricCost = fabricCost ?? Decimal.zero,
        salaryPaid = salaryPaid ?? Decimal.zero,
@@ -73,11 +80,68 @@ class FinanceSummary {
   final List<SaleDay> salesDaily;
   final List<NamedTotal> topCustomers;
 
+  /// Davrda eng ko'p sotilgan modellar (summa bo'yicha).
+  final List<NamedTotal> topModels;
+
   /// Narxi qo'yilmagan sotuvlar soni — tushumga kirmagan.
   final int unpricedSales;
 
-  Decimal get expense => fabricCost + salaryPaid + purchases;
-  Decimal get profit => income - expense;
+  /// Shu davrda qilingan ish haqi (har yozuvning server summasi, "Jarayonda"
+  /// ishsiz). Oylik qachon to'lanishidan qat'i nazar, ish qilingan kunga
+  /// tushadi — foyda shunda aniq bo'ladi. Null — hisoblab bo'lmadi.
+  final Decimal? labor;
+
+  /// Chiqimdagi ish haqi: qilingan ish, bo'lmasa to'langan oylik.
+  Decimal get laborCost => labor ?? salaryPaid;
+
+  /// Aniq hisob (sotilganlar tannarxi bilan). Bo'lmasa — eski taxminiy usul.
+  final ProfitReport? report;
+
+  /// Foydadan ayriladigan chiqim: sotilganlar tannarxi + xarajatlar + brak.
+  /// Mato xaridi va oylik to'lovi bu yerga emas, pul oqimiga kiradi.
+  Decimal get expense => switch (report) {
+    final r? => r.costOfSales + r.expenses + r.defects,
+    null => fabricCost + laborCost + purchases,
+  };
+
+  /// Kassadan chiqqan pul: mato xaridi + to'langan oylik + xarajatlar.
+  Decimal get cashOut => fabricCost + salaryPaid + purchases;
+
+  /// Pul oqimi: tushum − kassadan chiqqan pul.
+  Decimal get cashNet => income - cashOut;
+
+  FinanceSummary withReport(ProfitReport? report) => FinanceSummary(
+    income: income,
+    fabricCost: fabricCost,
+    salaryPaid: salaryPaid,
+    purchases: purchases,
+    debt: debt,
+    entries: entries,
+    salesPieces: salesPieces,
+    salesDaily: salesDaily,
+    topCustomers: topCustomers,
+    topModels: topModels,
+    unpricedSales: unpricedSales,
+    labor: labor,
+    report: report,
+  );
+
+  FinanceSummary withLabor(Decimal? labor) => FinanceSummary(
+    income: income,
+    fabricCost: fabricCost,
+    salaryPaid: salaryPaid,
+    purchases: purchases,
+    debt: debt,
+    entries: entries,
+    salesPieces: salesPieces,
+    salesDaily: salesDaily,
+    topCustomers: topCustomers,
+    topModels: topModels,
+    unpricedSales: unpricedSales,
+    labor: labor,
+    report: report,
+  );
+  Decimal get profit => report?.profit ?? income - expense;
 }
 
 typedef FinanceRange = ({DateTime from, DateTime to});
@@ -216,9 +280,30 @@ class FinanceRepository {
               dec(c['summa']),
             ),
         ]..sort((a, b) => b.sum.compareTo(a.sum)),
+        topModels: [
+          for (final m in asRows(sales['modellar']))
+            NamedTotal(
+              m['nomi']?.toString() ?? '',
+              asInt(m['dona']) ?? 0,
+              dec(m['summa']),
+            ),
+        ]..sort((a, b) => b.pieces.compareTo(a.pieces)),
       );
     },
   );
+
+  /// Faqat sotuv jami (o'tgan davr bilan solishtirish uchun).
+  Future<({Decimal income, int pieces})> salesTotals(
+    FinanceRange r,
+  ) => apiCall(() async {
+    final j =
+        (await _dio.get(
+              '/hisobotlar/sotuv',
+              queryParameters: {'dan': apiDate(r.from), 'gacha': apiDate(r.to)},
+            )).data
+            as Map<String, dynamic>;
+    return (income: dec(j['jami_summa']), pieces: asInt(j['jami_dona']) ?? 0);
+  });
 }
 
 final financeRepositoryProvider = Provider((ref) => FinanceRepository(ref));
@@ -227,7 +312,7 @@ enum FinancePeriod { today, yesterday, specificDate, week, month, year }
 
 class FinancePeriodNotifier extends Notifier<FinancePeriod> {
   @override
-  FinancePeriod build() => FinancePeriod.week;
+  FinancePeriod build() => FinancePeriod.today;
   void set(FinancePeriod p) => state = p;
 }
 
@@ -268,10 +353,89 @@ FinanceRange financeRange(FinancePeriod p, {DateTime? selectedDate}) {
   };
 }
 
+/// Xuddi shuncha uzunlikdagi oldingi davr: bugun → kecha, 7 kun → undan
+/// oldingi 7 kun, shu oy (1..N) → o'tgan oyning 1..N kuni.
+FinanceRange previousRange(FinancePeriod p, FinanceRange r) {
+  if (p == FinancePeriod.month) {
+    final from = DateTime(r.from.year, r.from.month - 1);
+    final last = DateTime(r.from.year, r.from.month, 0).day;
+    return (
+      from: from,
+      to: DateTime(from.year, from.month, r.to.day > last ? last : r.to.day),
+    );
+  }
+  if (p == FinancePeriod.year) {
+    return (
+      from: DateTime(r.from.year - 1),
+      to: DateTime(r.to.year - 1, r.to.month, r.to.day),
+    );
+  }
+  final days = r.to.difference(r.from).inDays + 1;
+  return (
+    from: DateTime(r.from.year, r.from.month, r.from.day - days),
+    to: DateTime(r.to.year, r.to.month, r.to.day - days),
+  );
+}
+
+/// Oldingi davr sotuvi (foiz o'zgarishi uchun). Xato bo'lsa — null.
+final previousSalesProvider =
+    FutureProvider.autoDispose<({Decimal income, int pieces})?>((ref) async {
+      if (!ref.watch(apiModeProvider)) return null;
+      final period = ref.watch(financePeriodProvider);
+      final r = financeRange(
+        period,
+        selectedDate: ref.watch(financeSelectedDateProvider),
+      );
+      try {
+        return await ref
+            .watch(financeRepositoryProvider)
+            .salesTotals(previousRange(period, r));
+      } on Object {
+        return null;
+      }
+    });
+
+/// "+12%" / "−5%"; oldingi 0 bo'lsa — null (foiz ma'nosiz).
+String? percentChange(num now, num before) {
+  if (before == 0) return null;
+  final pct = ((now - before) * 100 / before).round();
+  return pct >= 0 ? '+$pct%' : '−${-pct}%';
+}
+
 final financeProvider = FutureProvider.autoDispose<FinanceSummary>((ref) async {
   if (!ref.watch(apiModeProvider)) return FinanceSummary();
   final period = ref.watch(financePeriodProvider);
   final selectedDate = ref.watch(financeSelectedDateProvider);
   final r = financeRange(period, selectedDate: selectedDate);
-  return ref.watch(financeRepositoryProvider).load(r, period);
+  final entries = ref.watch(allEntriesProvider.future);
+  var summary = await ref.watch(financeRepositoryProvider).load(r, period);
+  try {
+    summary = summary.withLabor(laborCost(await entries, r));
+  } on Object {
+    // Yozuvlar olinmasa — to'langan oylik bilan.
+  }
+  try {
+    summary = summary.withReport(
+      await ref.watch(profitReportProvider(null).future),
+    );
+  } on Object {
+    // Tannarx hisoblanmasa — eski usul (xarid + ish haqi) ko'rinadi.
+  }
+  return summary;
 });
+
+/// Davrdagi tugagan ish yozuvlari summasi. Summa kelmagan bo'lsa — null.
+Decimal? laborCost(List<WorkEntry> entries, FinanceRange r) {
+  var sum = Decimal.zero;
+  var any = false;
+  for (final e in entries) {
+    if (e.inProgress || e.date.isBefore(r.from) || e.date.isAfter(r.to)) {
+      continue;
+    }
+    final a = e.amount;
+    if (a == null) return null;
+    sum += a;
+    any = true;
+  }
+  return any ? sum : Decimal.zero;
+}

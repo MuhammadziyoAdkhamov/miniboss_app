@@ -8,7 +8,16 @@ class Fabric {
     required this.stock,
     this.colorId,
     this.branchId,
+    this.received,
+    this.toCutting,
+    this.defect,
   });
+
+  /// Balans (server /ombor/mato-qoldigi): kelgan (qaytgani ham), bichuvga
+  /// berilgan, brak. Qoldiq = kelgan − bichuvga − brak ± tuzatish.
+  final Decimal? received;
+  final Decimal? toCutting;
+  final Decimal? defect;
   final int id;
   final String name;
   final String unit;
@@ -31,4 +40,14 @@ final _branchTag = RegExp(r'\s*\[(\d+)\]\s*$');
   return (raw.substring(0, m.start), int.parse(m.group(1)!));
 }
 
-enum FabricAction { receive, toCutting, defect }
+enum FabricAction {
+  receive,
+  toCutting,
+  defect,
+
+  /// Bichuvdan ortib qolgan mato omborga qaytdi (qoldiqqa qo'shiladi).
+  returned;
+
+  /// Qoldiqqa qo'shiladimi (kirim yoki qaytish).
+  bool get incoming => this == receive || this == returned;
+}

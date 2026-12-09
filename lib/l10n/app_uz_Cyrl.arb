@@ -1,4 +1,18 @@
 {
+  "defectShort": "Брак",
+  "fabricInShort": "Келди",
+  "chainTaken": "Кейинги бўлим бундан {n} тасини олган: ундан кам қилиб бўлмайди",
+  "@chainTaken": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "onlyBossEdits": "Фақат бос ёки админ ўзгартиради",
+  "fabricReturned": "Қайтди",
+  "fabricTaken": "Олинган мато",
+  "fabricName": "Мато номи",
   "appTitle": "Mini BOSS",
   "chooseAccount": "Кириш учун ҳисобингизни танланг",
   "addAccount": "Бошқа ҳисоб",
@@ -180,11 +194,11 @@
   "stockEmpty": "Омборда йўқ",
   "notEnough": "Омборда етарли эмас",
   "unitPrice": "Нархи (1 дона)",
-  "setPrice": "1 комплект иш ҳақи",
-  "setPriceAction": "Комплект нархини белгилаш",
-  "priceMustBePositive": "Комплект иш ҳақи 0 дан катта бўлиши керак.",
-  "setPriceHint": "Ҳар бир босқич ишчиси 1 комплект (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.",
-  "departmentsNeedBranch": "Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин комплект нархини киритинг.",
+  "setPrice": "1 та маҳсулот иш ҳақи",
+  "setPriceAction": "Маҳсулот нархини белгилаш",
+  "priceMustBePositive": "Иш ҳақи 0 дан катта бўлиши керак.",
+  "setPriceHint": "Ҳар бир босқич ишчиси 1 та маҳсулот (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.",
+  "departmentsNeedBranch": "Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин нархни киритинг.",
   "noPriceTargets": "Нархни тақсимлаш учун бўлим ва маҳсулот қисмлари керак.",
   "totalSum": "Жами: {sum} сўм",
   "customers": "Мижозлар",
@@ -197,6 +211,18 @@
   "fabricStep2": "2. Неча {unit}?",
   "fabricStep3": "3. 1 {unit} нархи:",
   "fabricCalc": "{qty} {unit} × {price} = {sum} сўм",
+  "stateInProgress": "Жараёнда",
+  "stateDone": "Қабул қилинди",
+  "fabricPerPiece": "1 донага: {kg} кг мато",
+  "@fabricPerPiece": {
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "changeQty": "Сонини ўзгартириш",
+  "noteOptional": "Номи ёки изоҳ (ихтиёрий)",
   "fabricQty": "Миқдори",
   "branchRequired": "Сақлашдан олдин филиални танланг",
   "branchNotAssigned": "Аккаунтга филиал бириктирилмаган",
@@ -466,7 +492,7 @@
   "excelSales": "Excel: сотув",
   "excelFabric": "Excel: мато",
   "unpricedSalesWarn": "{n} та сотувда нарх йўқ — тушумга қўшилмади",
-  "profitHint": "Тушум − чиқим (мато, тўланган ойлик, бозорлик)",
+  "profitHint": "Тушум − чиқим (мато, қилинган иш ҳақи, бозорлик)",
   "debtNow": "Мижозлар қарзи (ҳозирги ҳолат)",
   "ledgerSale": "Сотув: {n} та",
   "salaryPayment": "Ойлик тўлови",
@@ -482,5 +508,150 @@
   "whColPrice": "Нархи",
   "whNewFabric": "Янги мато",
   "whFabricName": "Мато номи",
-  "whColor": "Ранги"
+  "whColor": "Ранги",
+  "kpiSold": "Сотилди",
+  "salaryDue": "Ойлик берилиши керак",
+  "attention": "Диққат",
+  "productionByBranch": "Филиаллар бўйича иш",
+  "branch": "Филиал",
+  "tapBranchHint": "Филиални боссангиз — ҳамма бўлимлари чиқади",
+  "laborCost": "Иш ҳақи (қилинган иш)",
+  "topModels": "Энг кўп сотилган моделлар",
+  "vsPrevious": "{change} олдинги даврга нисбатан",
+  "menuMain": "Асосий ойна",
+  "menuSales": "Сотув тарихи",
+  "menuFinance": "Молия",
+  "menuProduction": "Ишлаб чиқариш",
+  "menuSettings": "Созламалар",
+  "financeReport": "Ҳисобот: фойда, тушум, чиқим",
+  "expensesTitle": "Харажатлар",
+  "overall": "Умумий",
+  "usdRate": "Доллар курси",
+  "usdRateValue": "1 $ = {rate} сўм",
+  "usdRateCbu": "Марказий банк курси, {date}",
+  "usdRateManual": "Қўлда киритилган, {date}",
+  "usdRateMissing": "Курс олинмади: интернетни текширинг ёки қўлда киритинг",
+  "usdRateEdit": "Курсни ўзгартириш",
+  "profitHintExact": "Тушум − сотилганлар таннархи − харажатлар",
+  "cashFlow": "Пул оқими",
+  "cashFlowHint": "Тушум − мато харид − тўланган ойлик − харажатлар",
+  "costOfSales": "Сотилганлар таннархи",
+  "defectsCost": "Брак мато",
+  "processTitle": "Жараён (ҳозир)",
+  "processInWork": "ишда {n}",
+  "processDone": "тайёр {n}",
+  "processEmpty": "Ҳозир ишда ҳеч нарса йўқ",
+  "cuttingNow": "Бичиляпти",
+  "uncostedWarn": "{n} та сотувда таннарх номаълум (мато нархи ёки бичув ёзилмаган)",
+  "expenseKind": "Тури",
+  "expenseKindRent": "Ижара",
+  "expenseKindUtilities": "Свет, газ, сув",
+  "expenseKindMarket": "Бозорлик",
+  "expenseKindOther": "Бошқа",
+  "currencySom": "сўм",
+  "currencyUsd": "$",
+  "inUsd": "{usd} $",
+  "materialPerPiece": "Мато (1 донага)",
+  "laborPerPiece": "Иш ҳақи (1 донага)",
+  "overheadPerPiece": "Умумий харажат (1 донага, ўтган ой)",
+  "costPrice": "Таннарх (1 дона)",
+  "setCostPrice": "Комплект таннархи ({n} қисм)",
+  "estimated": "тахминий",
+  "costNotReady": "Таннарх ҳали ҳисобланмади: мато нархи ва бичув керак",
+  "modelProfitTitle": "Моделлар бўйича фойда",
+  "soldPcs": "сотилди {n}",
+  "stockValue": "Омбордаги тайёр маҳсулот қиймати",
+  "fabricValue": "Омбордаги мато қиймати",
+  "rawMaterials": "Хомашё (мато)",
+  "productsTitle": "Маҳсулотлар",
+  "whereWhat": "Нима қаерда",
+  "belowCostWarn": "Таннархдан арзон: {cost} дан кам",
+  "nastelKg": "1 настел, кг",
+  "nastelPcs": "1 настелда дона",
+  "nastelHint": "Бичув ҳали йўқ бўлса — таннарх шу бўйича тахминан",
+  "extraService": "Қўшимча хизмат",
+  "modelCode": "Модел коди",
+  "overheadInfoHint": "Маълумот учун: ўтган ой харажати ÷ қадоқланган дона. Таннархга қўшилмайди — фойдадан алоҳида айирилади.",
+  "costPriceIs": "Таннарх: {cost} сўм",
+  "@costPriceIs": {
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
+  "costAndProfit": "Таннарх: {cost} сўм · фойда: {profit} сўм",
+  "@costAndProfit": {
+    "placeholders": {
+      "cost": {
+        "type": "String"
+      },
+      "profit": {
+        "type": "String"
+      }
+    }
+  },
+  "kitPriceEdit": "Комплект нархи",
+  "defectsQuestion": "Брак борми?",
+  "defectsPcs": "Брак (дона)",
+  "defectsTooMany": "Брак {n} донадан кам бўлиши керак",
+  "@defectsTooMany": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "extraServicePrice": "Хизмат нархи",
+  "nastelFabric": "Настел матоси",
+  "notSelected": "Танланмаган",
+  "stageBusyCaption": "Жараёнда",
+  "acceptedTodayCaption": "бугун қабул: {n}",
+  "@acceptedTodayCaption": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "branchTodayTotalCaption": "бугун, барча бўлимлар жами",
+  "branchTableHint": "Рақам — танланган даврда шу босқичда қабул қилинган комплект сони.",
+  "modelInfo": "Модел маълумоти",
+  "noPricesYet": "Нархлар ҳали белгиланмаган",
+  "defectsTitle": "Браклар",
+  "defectsOpenTab": "Тузатилмаган",
+  "defectsFixedTab": "Тузатилган",
+  "defectsNone": "Брак йўқ",
+  "defectsFixedNone": "Тузатилган брак ҳали йўқ",
+  "markDefect": "Брак деб белгилаш",
+  "markDefectAsk": "Нечта дона брак?",
+  "markFixed": "Тузатилди",
+  "markFixedAsk": "Нечта дона тузатилди?",
+  "defectMarkedToast": "Брак белгиланди",
+  "defectFixedToast": "Тузатилди: дона яроқли бўлди",
+  "fixedNoPayNote": "Тузатилган донага иш ҳақи ёзилмайди",
+  "defectOpenCount": "Тузатилмаган брак: {n} дона",
+  "@defectOpenCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "defectFixedCount": "Тузатилган: {n} дона",
+  "@defectFixedCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "defectMax": "Энг кўпи {n} дона",
+  "@defectMax": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

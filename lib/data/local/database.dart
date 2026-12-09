@@ -104,6 +104,9 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<OutboxData>> watchOutbox() =>
       (select(outbox)..orderBy([(o) => OrderingTerm.asc(o.seq)])).watch();
 
+  /// Navbatdagi hamma amal soni (kutayotgan + rad etilgan), bir martalik.
+  Future<int> outboxCount() async => (await select(outbox).get()).length;
+
   Future<List<OutboxData>> pendingOutbox() =>
       (select(outbox)
             ..where((o) => o.status.equals('kutmoqda'))

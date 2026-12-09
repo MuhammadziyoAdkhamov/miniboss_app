@@ -59,7 +59,7 @@ class MyWorkScreen extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        l.pcs(byDay[d]!.fold<int>(0, (a, e) => a + e.quantity)),
+                        l.pcs(setCount(byDay[d]!)),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -75,9 +75,7 @@ class MyWorkScreen extends ConsumerWidget {
                         const Spacer(),
                         Text(
                           l.pcsShort(
-                            byDay[d]!
-                                .where((e) => e.pending)
-                                .fold<int>(0, (a, e) => a + e.quantity),
+                            setCount(byDay[d]!.where((e) => e.pending)),
                           ),
                           style: const TextStyle(
                             fontSize: 15,

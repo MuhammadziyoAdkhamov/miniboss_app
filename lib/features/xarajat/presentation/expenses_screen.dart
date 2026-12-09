@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/finance/currency_rate.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
@@ -32,6 +33,9 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   var _period = ExpensePeriod.day;
   int _branch = 0;
+
+  /// Tur filtri: -1 — hammasi, aks holda [ExpenseKind.index].
+  int _kind = -1;
 
   @override
   Widget build(BuildContext context) {
@@ -69,9 +73,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             value: value,
             onRetry: () => ref.invalidate(expensesProvider(_period)),
             builder: (all) {
-              final list = allBranches && _branch != 0
-                  ? all.where((e) => e.branchId == _branch).toList()
-                  : all;
+              final list = [
+                for (final e in all)
+                  if ((!allBranches || _branch == 0 || e.branchId == _branch) &&
+                      (_kind < 0 || e.kind.index == _kind))
+                    e,
+              ];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -85,6 +92,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       value: _branch,
                       onChanged: (v) => setState(() => _branch = v),
                     ),
+                  ChoiceGroup<int>(
+                    choices: [
+                      Choice(-1, l.all),
+                      for (final k in ExpenseKind.values)
+                        Choice(k.index, expenseKindLabel(context, k)),
+                    ],
+                    value: _kind,
+                    onChanged: (v) => setState(() => _kind = v),
+                  ),
                   GroupSection(
                     children: [
                       GroupRow(
@@ -106,10 +122,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             title: e.name,
                             subtitle: [
                               shortDate(e.date),
+                              expenseKindLabel(context, e.kind),
                               if (e.cancelled) l.cancelledMark,
                               if (e.note case final n? when n.isNotEmpty) n,
                             ].join(' · '),
-                            value: somText(context, e.amount),
+                            value: _amountText(context, e),
                             valueColor: e.cancelled
                                 ? context.appPalette.muted
                                 : null,
@@ -155,6 +172,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 }
 
+/// "50 $ (605 000 so'm)" — dollarda kiritilgan bo'lsa, aks holda so'm.
+String _amountText(BuildContext context, Expense e) {
+  final usd = e.originalAmount;
+  if (e.currency == 'USD' && usd != null) {
+    return '${fmtNum(usd)} \$ (${somText(context, e.amount)})';
+  }
+  return somText(context, e.amount);
+}
+
 /// Xarajat yozish oynasi (Bozorlik sahifasi va bosh sahifadan).
 Future<void> openExpenseForm(BuildContext context) async {
   final saved = await showModalBottomSheet<bool>(
@@ -179,6 +205,10 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   final _note = TextEditingController();
   bool _busy = false;
   int? _branch;
+  ExpenseKind _kind = ExpenseKind.market;
+
+  /// Summa dollarda kiritilyaptimi (kurs avtomatik).
+  bool _usd = false;
 
   @override
   void dispose() {
@@ -193,8 +223,8 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
     try {
       final auth = ref.read(authProvider);
       if (auth is! AuthLoggedIn) return;
-      final mustChoose =
-          auth.user.role == Role.bos || auth.user.role == Role.admin;
+      // Filialsiz omborchi ham filialni o'zi tanlaydi.
+      final mustChoose = auth.user.picksBranch;
       int? branchId;
       if (mustChoose) {
         final branches = await ref.read(branchesProvider.future);
@@ -210,13 +240,22 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
           return;
         }
       }
+      final entered = _money(_amount.text)!;
+      final rate = _usd ? ref.read(usdRateProvider).value : null;
+      if (_usd && rate == null) {
+        if (mounted) context.toast(context.l10n.usdRateMissing);
+        return;
+      }
       await ref
           .read(expenseRepositoryProvider)
           .add(
             name: _name.text,
-            amount: _money(_amount.text)!,
+            amount: rate == null ? entered : rate.toSom(entered),
             note: _note.text,
             branchId: branchId,
+            kind: _kind,
+            usd: rate == null ? null : entered,
+            rate: rate?.rate,
           );
       if (mounted) Navigator.pop(context, true);
     } on QueuedWrite catch (e) {
@@ -235,9 +274,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final auth = ref.watch(authProvider);
-    final canChooseBranch =
-        auth is AuthLoggedIn &&
-        (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    final canChooseBranch = auth is AuthLoggedIn && auth.user.picksBranch;
     final branchesState = ref.watch(branchesProvider);
     final branches = branchesState.value ?? const <Branch>[];
     final branchId = canChooseBranch
@@ -277,7 +314,34 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               l.addPurchase,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            Text(l.expenseKind, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final k in ExpenseKind.values)
+                  ChoiceChip(
+                    label: Text(expenseKindLabel(context, k)),
+                    selected: _kind == k,
+                    onSelected: (_) => setState(() {
+                      // Ijara, svet kabi turlarda nom o'zi yoziladi.
+                      if (_name.text.trim().isEmpty ||
+                          ExpenseKind.values.any(
+                            (x) => expenseKindLabel(context, x) == _name.text,
+                          )) {
+                        _name.text = k == ExpenseKind.market ||
+                                k == ExpenseKind.other
+                            ? ''
+                            : expenseKindLabel(context, k);
+                      }
+                      _kind = k;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _name,
               autofocus: true,
@@ -339,6 +403,12 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               ),
             ],
             const SizedBox(height: 16),
+            ChoiceGroup<bool>(
+              choices: [Choice(false, l.currencySom), Choice(true, l.currencyUsd)],
+              value: _usd,
+              onChanged: (v) => setState(() => _usd = v),
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(
@@ -351,14 +421,24 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               style: TextStyle(fontSize: 28, color: context.appPalette.text),
               decoration: InputDecoration(
                 labelText: l.purchaseAmount,
-                suffixText: l.som,
+                suffixText: _usd ? l.currencyUsd : l.som,
+                helperText: !_usd
+                    ? null
+                    : switch (ref.watch(usdRateProvider).value) {
+                        final r? => l.usdRateValue(fmtNum(r.rate)),
+                        null => l.usdRateMissing,
+                      },
               ),
             ),
             if (amount != null && amount > Decimal.zero)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  somText(context, amount),
+                  switch ((_usd, ref.watch(usdRateProvider).value)) {
+                    (true, final r?) =>
+                      '${fmtNum(amount)} \$ = ${somText(context, r.toSom(amount).round())}',
+                    _ => somText(context, amount),
+                  },
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -384,4 +464,15 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
       ),
     );
   }
+}
+
+/// Xarajat turi nomi.
+String expenseKindLabel(BuildContext context, ExpenseKind k) {
+  final l = context.l10n;
+  return switch (k) {
+    ExpenseKind.rent => l.expenseKindRent,
+    ExpenseKind.utilities => l.expenseKindUtilities,
+    ExpenseKind.market => l.expenseKindMarket,
+    ExpenseKind.other => l.expenseKindOther,
+  };
 }

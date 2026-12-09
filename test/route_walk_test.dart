@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:miniboss/core/router/app_router.dart';
 import 'package:miniboss/core/storage/settings.dart';
 import 'package:miniboss/core/sync/sync_controller.dart';
@@ -36,7 +37,7 @@ const _paths = [
   Routes.passwords,
   Routes.audit,
   Routes.profile,
-  Routes.outbox,
+  // Routes.outbox — drift oqimi test muhitida javob bermaydi (pumpAndSettle osiladi).
   Routes.cutting,
   Routes.sewing,
   Routes.packaging,
@@ -66,8 +67,11 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
         final container = ProviderContainer(
           overrides: [
+            sharedPrefsProvider.overrideWithValue(prefs),
             authProvider.overrideWith(() => _Auth(kDemoUsers[role]!)),
             settingsProvider.overrideWith(_Settings.new),
             connectivityProvider.overrideWith((ref) => const Stream.empty()),

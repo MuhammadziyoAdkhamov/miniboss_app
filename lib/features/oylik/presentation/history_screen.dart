@@ -106,7 +106,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               role == Role.boshqaruvchi && selectedBranch == null;
           final byWorker = <int, _Line>{};
           final byWorkerItem = <int, Map<(int, int), _Line>>{};
+          final counted = <WorkEntry>[];
           for (final e in list) {
+            // Jarayondagi ish uchun hali haq hisoblanmaydi.
+            if (e.inProgress) continue;
             if (e.date.isBefore(_period.start) || e.date.isAfter(_period.end)) {
               continue;
             }
@@ -120,12 +123,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 .putIfAbsent(e.workerId, () => {})
                 .putIfAbsent((e.modelId, e.typeId), _Line.new);
             final amount = e.amount ?? Decimal.zero;
-            w
-              ..pieces += e.quantity
-              ..sum += amount;
+            counted.add(e);
+            w.sum += amount;
             it
               ..pieces += e.quantity
               ..sum += amount;
+          }
+          for (final e in collapseSets(counted, byWorker: true)) {
+            byWorker[e.workerId]!.pieces += e.quantity;
           }
           final names = {for (final w in workers) w.id: w.fio};
           final rows = byWorker.entries.toList()

@@ -46,6 +46,13 @@ class AuthInterceptor extends QueuedInterceptor {
       return h.next(e);
     }
     final sent = o.headers['Authorization'];
+    // Token umuman yo'q (yoki yangilash tokeni yo'q): yangilab bo'lmaydi, hamma
+    // so'rov jim 401 bilan qaytadi va hech narsa saqlanmaydi — qayta kirish kerak.
+    if (await storage.access() == null || await storage.refresh() == null) {
+      await storage.clearTokens();
+      onLoggedOut();
+      return h.next(e);
+    }
     if (sent == 'Bearer ${await storage.access()}') {
       try {
         final r = await _plain.post(

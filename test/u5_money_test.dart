@@ -118,6 +118,16 @@ void main() {
     expect(find.text('Қолдиқни тузатиш учун матони босинг'), findsOneWidget);
     await tester.tap(find.text('Рибана'));
     await tester.pumpAndSettle();
+    // Bos avval filialni tanlaydi (mato filial bo'yicha).
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(ListTile),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '55');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -143,6 +153,9 @@ void main() {
       find.widgetWithText(TextField, 'Тўланган пул'),
       '1.000,5',
     );
+    await tester.pumpAndSettle();
+    // Filialsiz omborchi filialni o'zi tanlaydi.
+    await tester.tap(find.byType(ChoiceChip).first);
     await tester.pumpAndSettle();
     expect(find.textContaining('1 000.5'), findsWidgets);
     await tester.tap(find.text('Сақлаш'));

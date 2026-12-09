@@ -1,8 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show IconButton, OutlinedButton;
+import 'package:flutter/material.dart'
+    show
+        Divider,
+        FilledButton,
+        IconButton,
+        InkWell,
+        Material,
+        OutlinedButton,
+        showModalBottomSheet;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/data/branch_repository.dart';
@@ -19,7 +30,11 @@ import '../../catalog/presentation/models_screen.dart';
 import '../../catalog/data/piece_rate_repository.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../ombor/data/fabric_repository.dart';
+import '../../ombor/domain/fabric_models.dart';
+import '../data/fabric_link.dart';
 import '../data/work_repository.dart';
+import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
 
@@ -98,18 +113,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// Katta bosqich ichidagi qo'shimcha bo'limlar ishchilari ham shu yerda:
   /// tikuvda — raspad, chok, averlok; upakovkada — dazmol, piston, chistka,
   /// vishivka, ombor va boshqalar (bo'lim nomi bo'yicha, [stageGroupOf]).
-  List<Department> _extraDepartments(List<Department> all) {
-    final stages = mainStages(all);
-    final kind = stages.entries
-        .where((e) => e.value.id == widget.departmentId)
-        .firstOrNull
-        ?.key;
-    if (kind == null) return const [];
-    return [
-      for (final d in all)
-        if (d.id != widget.departmentId && stageGroupOf(d, stages) == kind) d,
-    ];
-  }
+  // Har bo'limning bosh sahifada o'z kartasi bor: ekran faqat o'z
+  // ishchilarini ko'rsatadi (boshqa bo'lim takrorlanmasin).
+  List<Department> _extraDepartments(List<Department> all) => const [];
 
   Widget _deptWorkers(BuildContext context, int dept, {String? title}) {
     final l = context.l10n;
@@ -120,10 +126,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if (workers.isEmpty) {
           return title != null ? const SizedBox.shrink() : const EmptyState();
         }
-        final day = ref.watch(departmentDayProvider(dept)).value;
+        final today =
+            ref.watch(departmentEntriesProvider(dept)).value ??
+            const <WorkEntry>[];
         final done = {
-          for (final w in day?.workers ?? const <WorkerDay>[])
-            w.worker.id: w.quantity,
+          for (final w in workers)
+            w.id: setCount(
+              today.where((e) => e.workerId == w.id && !e.inProgress),
+            ),
         };
         return GroupSection(
           title: title,
@@ -227,9 +237,15 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   /// Bo'limlar oddiy ro'yxatda (filial bo'yicha bo'limlarga ajratilgan).
   Widget _departmentList(BuildContext context, List<Department> list) {
-    final days = ref.watch(allDepartmentDaysProvider).value;
+    final all = ref.watch(allEntriesProvider).value ?? const <WorkEntry>[];
+    final date = tashkentToday();
     final totals = {
-      for (final d in days ?? const <DepartmentDay>[]) d.department.id: d.total,
+      for (final d in list)
+        d.id: setCount(
+          all.where(
+            (e) => e.departmentId == d.id && e.date == date && !e.inProgress,
+          ),
+        ),
     };
     final l = context.l10n;
     final groups = <String?, List<Department>>{};
@@ -245,7 +261,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             children: [
               for (final d in value)
                 GroupRow(
-                  title: context.tr(d.displayName),
+                  // Filial sarlavhada bor — nomda takrorlanmaydi.
+                  title: context.tr(key == null ? d.displayName : d.baseName),
                   value: (totals[d.id] ?? 0) > 0
                       ? l.todayPcs(totals[d.id]!)
                       : null,
@@ -282,14 +299,37 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 }
 
-class _WorkerDay extends ConsumerWidget {
+class _WorkerDay extends ConsumerStatefulWidget {
   const _WorkerDay({required this.worker, required this.showMoney});
   final Worker worker;
   final bool showMoney;
 
+  @override
+  ConsumerState<_WorkerDay> createState() => _WorkerDayState();
+}
+
+/// Bitta karta: bir model, bir rang — tarkib birga, soni bitta.
+class _Job {
+  _Job(this.entries);
+  final List<WorkEntry> entries;
+  WorkEntry get first => entries.first;
+  int get quantity => setCount(entries);
+}
+
+class _WorkerDayState extends ConsumerState<_WorkerDay> {
+  bool _showDone = false;
+
+  Worker get worker => widget.worker;
+  bool get showMoney => widget.showMoney;
+
+  /// Jarayondagi ish tugaguncha ko'rinsin: oxirgi 60 kun.
   WorkerRange get _range {
     final t = tashkentToday();
-    return (workerId: worker.id, from: t, to: t);
+    return (
+      workerId: worker.id,
+      from: t.subtract(const Duration(days: 60)),
+      to: t,
+    );
   }
 
   Future<void> _run(
@@ -345,7 +385,8 @@ class _WorkerDay extends ConsumerWidget {
       final raw = await askText(
         context,
         title: context.l10n.pieceRateAsk,
-        label: '${context.tr(catalog.type(typeId))} · ${context.tr(department.displayName)} · ${context.l10n.som}',
+        label:
+            '${context.tr(catalog.type(typeId))} · ${context.tr(department.displayName)} · ${context.l10n.som}',
         keyboardType: TextInputType.number,
         digitsOnly: true,
       );
@@ -376,6 +417,13 @@ class _WorkerDay extends ConsumerWidget {
   }
 
   /// Bichuv bosqichidagi bo'limda model rasmi ham ko'rsatiladi.
+  /// Holat nomlari: bichuvda "Bichilyapti / Bichilgan", qolganida
+  /// "Jarayonda / Qabul qilindi".
+  String _busyLabel(WidgetRef ref) =>
+      _isCutting(ref) ? context.l10n.cuttingNow : context.l10n.stateInProgress;
+  String _doneLabel(WidgetRef ref) =>
+      _isCutting(ref) ? context.l10n.cutStock : context.l10n.stateDone;
+
   bool _isCutting(WidgetRef ref) {
     final all = _departments(ref);
     final dept = _dept(all);
@@ -407,33 +455,78 @@ class _WorkerDay extends ConsumerWidget {
       [r.typeId, ...r.extraTypeIds],
     );
     if (!ratesReady || !context.mounted) return;
+    // Bitta kesish — bitta guruh (tannarx: mato shu kesishdagi qismlarga).
+    final cutGroup = _isCutting(ref) ? const Uuid().v4() : null;
     await _run(context, ref, (repo) async {
-      WorkDraft draft(int typeId, {CutDetails? cut}) => WorkDraft(
+      WorkDraft draft(
+        int typeId, {
+        CutDetails? cut,
+        int? fabricId,
+        ({int colorId, int quantity})? color,
+      }) => WorkDraft(
         workerId: worker.id,
         departmentId: worker.departmentId,
         modelId: modelId,
         typeId: typeId,
-        colorId: r.colorId,
-        quantity: r.quantity,
-        note: r.note,
+        colorId: color?.colorId ?? r.colorId,
+        quantity: color?.quantity ?? r.quantity,
+        // Yangi ish doim "Jarayonda" bo'lib saqlanadi.
+        note: '$progressMark ${r.note ?? ''}'.trim(),
         orderId: r.orderId,
         cut: cut,
+        cutGroup: cutGroup,
+        fabricId: fabricId,
       );
       int? id;
       QueuedWrite? queued;
+      final first = draft(
+        r.typeId,
+        cut: r.cut,
+        fabricId: r.cut?.kg == null ? null : r.fabricId,
+      );
+      final tag = switch ((r.fabricId, r.cut?.kg)) {
+        (final f?, final kg?) => fabricTag(f, kg),
+        _ => null,
+      };
       try {
-        id = await repo.addEntry(draft(r.typeId, cut: r.cut));
+        id = await repo.addEntry(
+          tag == null ? first : first.withNote('${first.note ?? ''} $tag'),
+        );
       } on QueuedWrite catch (q) {
         queued = q;
       }
       // Bichuvda bir nechta qism tanlangan bo'lsa (ishton, kostyum...) — har
       // biriga xuddi shu son va rang. Qavat/mato va marker faqat birinchisida
       // (mato sarfi ikki marta hisoblanmasin).
-      for (final t in r.extraTypeIds) {
+      // Qolgan qism × rang kombinatsiyalari.
+      for (final d in [
+        for (final t in r.extraTypeIds) draft(t),
+        for (final col in r.extraColors)
+          for (final t in [r.typeId, ...r.extraTypeIds]) draft(t, color: col),
+      ]) {
         try {
-          await repo.addEntry(draft(t));
+          await repo.addEntry(d);
         } on QueuedWrite catch (q) {
           queued ??= q;
+        }
+      }
+      // Bichuvda olingan mato ombordan ayriladi (bir marta, birinchi yozuvga).
+      if ((r.fabricId, r.cut?.kg) case (final f?, final kg?)) {
+        try {
+          await ref
+              .read(fabricRepositoryProvider)
+              .submit(
+                FabricAction.toCutting,
+                f,
+                kg,
+                branchId: department?.branchId,
+                orderId: r.orderId,
+                note: '${c.model(modelId)} · ${worker.fio}',
+              );
+        } on QueuedWrite {
+          // Internetsiz: navbatda, keyin yuboriladi.
+        } catch (e) {
+          if (context.mounted) context.toastError(e);
         }
       }
       if (queued != null) {
@@ -460,74 +553,296 @@ class _WorkerDay extends ConsumerWidget {
     });
   }
 
-  Future<void> _edit(
-    BuildContext context,
-    WidgetRef ref,
-    Catalog c,
-    int modelId,
-    ColorQty item,
-    List<WorkEntry> entries,
-  ) async {
-    final auth = ref.read(authProvider);
-    final entry = entries.where((e) => e.id == item.entryId).firstOrNull;
-    if (entry?.pending ?? false) {
+  /// Tahrirlash huquqi: navbatdagi yozuv va (boshqaruvchida) birovnikini emas.
+  bool _editable(_Job job) {
+    if (job.entries.any((e) => e.pending)) {
       context.toast(context.l10n.queued);
-      return;
+      return false;
     }
+    final auth = ref.read(authProvider);
     if (auth is AuthLoggedIn &&
         auth.user.role == Role.boshqaruvchi &&
-        entry != null &&
-        entry.writerId != auth.user.id) {
+        job.entries.any((e) => e.writerId != auth.user.id)) {
       context.toast(context.l10n.onlyOwnTodayEntry);
-      return;
+      return false;
     }
-    final r = await askWorkItem(
-      context,
-      catalog: c,
-      modelId: modelId,
-      initial: item,
-      cutting: _isCutting(ref),
-      department: _dept(_departments(ref)),
+    return true;
+  }
+
+  Future<void> _each(
+    _Job job,
+    Future<void> Function(WorkRepository r, WorkEntry e) f,
+  ) => _run(context, ref, (repo) async {
+    QueuedWrite? queued;
+    for (final e in job.entries) {
+      try {
+        await f(repo, e);
+      } on QueuedWrite catch (q) {
+        queued = q;
+      }
+    }
+    ref
+      ..invalidate(workerEntriesProvider(_range))
+      ..invalidate(allEntriesProvider)
+      ..invalidate(departmentEntriesProvider(worker.departmentId));
+    if (queued != null) throw queued;
+  });
+
+  /// Keyingi bo'lim shu yozuvdan olgan sondan kamaytirib (o'chirib,
+  /// "Jarayonda"ga qaytarib) bo'lmaydi — aks holda zanjir buziladi.
+  Future<bool> _keepsChain(_Job job, int newQty) async {
+    final StockChain chain;
+    try {
+      chain = await ref.read(stockChainProvider.future);
+    } on Object {
+      return true;
+    }
+    final taken = job.entries.fold(
+      0,
+      (a, e) => math.max(a, chain.passedOf(e.id)),
     );
-    if (r == null || item.entryId == null || !context.mounted) return;
-    if (r.delete &&
-        (!await confirmDialog(
-              context,
-              context.l10n.deleteQuestion,
-              confirmLabel: context.l10n.delete,
-            ) ||
-            !context.mounted)) {
-      return;
+    if (newQty >= taken) return true;
+    if (mounted) context.toast(context.l10n.chainTaken(taken));
+    return false;
+  }
+
+  Future<void> _setState(_Job job, bool inProgress) async {
+    if (inProgress && !await _keepsChain(job, 0)) return;
+    // Qabul qilishda: nechtasi brak? Yaroqlisi keyingi bosqichga o'tadi va
+    // ish haqi shunga; brak foydadan alohida ayriladi.
+    var defects = 0;
+    if (!mounted) return;
+    if (!inProgress) {
+      final l = context.l10n;
+      final text = await askText(
+        context,
+        title: l.defectsQuestion,
+        label: l.defectsPcs,
+        initial: '0',
+        keyboardType: TextInputType.number,
+        digitsOnly: true,
+      );
+      if (text == null || !mounted) return;
+      defects = int.tryParse(text.trim()) ?? 0;
+      final most = job.entries.map((e) => e.quantity).reduce(math.min);
+      if (defects < 0 || defects >= most) {
+        context.toast(l.defectsTooMany(most));
+        return;
+      }
+      if (defects > 0 && !await _keepsChain(job, job.quantity - defects)) {
+        return;
+      }
     }
-    // Oyna qismni shu qiymatdan boshlaydi (eski yozuvda izohdagi nom bo'yicha):
-    // qism tanlanmagan bo'lsa yozuv almashtirilmasin.
-    final initialType = item.typeId == null
-        ? null
-        : partTypeId(c, item.typeId!, item.componentName);
-    await _run(
+    await _each(job, (repo, e) {
+      final note = e.note ?? '';
+      return repo.updateEntry(
+        e.id,
+        quantity: defects > 0 ? e.quantity - defects : null,
+        defects: inProgress ? null : defects,
+        note: [
+          if (inProgress) progressMark,
+          note,
+          e.fabricSuffix,
+        ].where((s) => s.isNotEmpty).join(' '),
+      );
+    });
+  }
+
+  Future<void> _changeQty(_Job job) async {
+    if (!_editable(job)) return;
+    final text = await askText(
       context,
-      ref,
-      (repo) => r.delete
-          ? repo.deleteEntry(item.entryId!)
-          : repo.updateEntry(
-              item.entryId!,
-              quantity: r.quantity,
-              // Qism va rang o'zgarmasa — yozuv almashtirilmaydi (oddiy PUT,
-              // internetsiz ham navbatga tushadi).
-              typeId: r.typeId == initialType ? null : r.typeId,
-              colorId: r.colorId == item.colorId ? null : r.colorId,
-              note: r.note,
-              clearColor: r.colorId == null && item.colorId != null,
-            ),
+      title: context.l10n.changeQty,
+      label: context.l10n.quantityQuestion,
+      initial: '${job.quantity}',
+      keyboardType: TextInputType.number,
+      digitsOnly: true,
+    );
+    final n = int.tryParse(text ?? '') ?? 0;
+    if (n <= 0 || !mounted || !await _keepsChain(job, n)) return;
+    await _each(job, (repo, e) => repo.updateEntry(e.id, quantity: n));
+  }
+
+  String _parts(Catalog c, _Job job) =>
+      {for (final e in job.entries) context.tr(c.type(e.typeId))}.join(' · ');
+
+  Future<void> _open(Catalog c, _Job job) async {
+    final l = context.l10n;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${l.model.toUpperCase()}: ${context.tr(c.model(job.first.modelId))}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_parts(c, job)} · ${l.pcsShort(job.quantity)}',
+                style: TextStyle(fontSize: 16, color: ctx.appPalette.muted),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (final (state, icon, label) in [
+                    ('progress', CupertinoIcons.gear, _busyLabel(ref)),
+                    ('done', CupertinoIcons.checkmark, _doneLabel(ref)),
+                  ]) ...[
+                    if (state == 'done') const SizedBox(width: 12),
+                    Expanded(
+                      child: (state == 'progress') == job.first.inProgress
+                          ? FilledButton.icon(
+                              onPressed: () => Navigator.pop(ctx),
+                              icon: Icon(icon),
+                              label: Text(label),
+                            )
+                          : OutlinedButton.icon(
+                              onPressed: () => Navigator.pop(ctx, state),
+                              icon: Icon(icon),
+                              label: Text(label),
+                            ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ctx.appPalette.danger,
+                  side: BorderSide(color: ctx.appPalette.danger),
+                ),
+                onPressed: () => Navigator.pop(ctx, 'delete'),
+                icon: const Icon(CupertinoIcons.delete),
+                label: Text(l.delete),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (action == null || !mounted || !_editable(job)) return;
+    if (action == 'delete') {
+      if (!await confirmDialog(
+            context,
+            l.deleteQuestion,
+            confirmLabel: l.delete,
+          ) ||
+          !mounted ||
+          !await _keepsChain(job, 0)) {
+        return;
+      }
+      await _each(job, (repo, e) async {
+        await repo.deleteEntry(e.id);
+        await returnFabric(ref, e);
+      });
+    } else {
+      await _setState(job, action == 'progress');
+    }
+  }
+
+  Widget _card(Catalog c, _Job job) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final e = job.first;
+    final state = e.inProgress ? _busyLabel(ref) : _doneLabel(ref);
+    final color = e.inProgress ? AppColors.orange : AppColors.green;
+    final note = e.note?.startsWith(userNoteMark) ?? false
+        ? e.note!.substring(userNoteMark.length).trim()
+        : null;
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(c, job),
+        // Uzun bosish — modelni tahrirlash.
+        onLongPress: () => openModelForm(
+          context,
+          ref,
+          model:
+              c.models.where((m) => m.id == e.modelId).firstOrNull ??
+              CatalogItem(e.modelId, c.model(e.modelId)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${l.model.toUpperCase()}: ${context.tr(c.model(e.modelId))}',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l.changeQty,
+                    onPressed: () => _changeQty(job),
+                    icon: Icon(CupertinoIcons.pencil, color: p.muted),
+                  ),
+                ],
+              ),
+              Text(
+                _parts(c, job),
+                style: TextStyle(fontSize: 16, color: p.muted),
+              ),
+              const Divider(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        if (e.colorId != null) context.tr(c.color(e.colorId)),
+                        ?note,
+                        shortDate(e.date),
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ),
+                  Text(
+                    l.pcsShort(job.quantity),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                e.pending ? '$state · ${l.queued}' : state,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider);
     final entries = ref.watch(workerEntriesProvider(_range));
-    final chain = ref.watch(stockChainProvider).value;
 
     return AsyncValueView(
       value: catalog,
@@ -536,93 +851,75 @@ class _WorkerDay extends ConsumerWidget {
         value: entries,
         onRetry: () => ref.invalidate(workerEntriesProvider(_range)),
         builder: (list) {
-          final pendingIds = {
-            for (final e in list)
-              if (e.pending) e.id,
-          };
-          // Keyingi bosqichga o'tgan qismlar (to'q yashil).
-          final passed = {
-            if (chain != null)
-              for (final e in list)
-                if (chain.passedOf(e.id) > 0) e.id: chain.passedOf(e.id),
-          };
-          final works = groupByModel(list, c.rate);
-          final qty = works.fold<int>(0, (a, w) => a + w.quantity);
-          final sum = works.fold(
+          final groups = <Object, List<WorkEntry>>{};
+          for (final e in list) {
+            groups
+                .putIfAbsent((
+                  e.departmentId,
+                  e.modelId,
+                  e.colorId,
+                  e.date,
+                  e.inProgress,
+                  e.note,
+                ), () => [])
+                .add(e);
+          }
+          final jobs = [for (final g in groups.values) _Job(g)]
+            ..sort((a, b) => b.first.date.compareTo(a.first.date));
+          final active = [
+            for (final j in jobs)
+              if (j.first.inProgress) j,
+          ];
+          // Bajarilgan: oxirgi 15 kun.
+          final since = tashkentToday().subtract(const Duration(days: 15));
+          final done = [
+            for (final j in jobs)
+              if (!j.first.inProgress && j.first.date.isAfter(since)) j,
+          ];
+          final shown = _showDone ? done : active;
+          final today = list.where(
+            (e) => e.date == tashkentToday() && !e.inProgress,
+          );
+          final sum = today.fold(
             Decimal.zero,
-            (a, w) => a + (w.sum ?? Decimal.zero),
+            (a, e) => a + (e.amount ?? Decimal.zero),
           );
           return PageList(
             children: [
-              Row(
-                children: [
-                  Avatar(name: context.tr(worker.fio), radius: 28),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${l.today} · ${shortDate(tashkentToday())}',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: context.appPalette.muted,
-                          ),
-                        ),
-                        Text(
-                          showMoney && sum > Decimal.zero
-                              ? '${l.pcs(qty)} · ${somText(context, sum)}'
-                              : l.pcs(qty),
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: context.appPalette.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              Text(
+                [
+                  '${l.today} · ${shortDate(tashkentToday())}',
+                  l.pcsShort(setCount(today)),
+                  if (showMoney && sum > Decimal.zero) somText(context, sum),
+                ].join(' · '),
+                style: TextStyle(fontSize: 17, color: context.appPalette.muted),
               ),
-              if (passed.isNotEmpty)
+              CupertinoSlidingSegmentedControl<bool>(
+                groupValue: _showDone,
+                onValueChanged: (v) => setState(() => _showDone = v ?? false),
+                children: {
+                  false: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text('${_busyLabel(ref)} (${active.length})'),
+                  ),
+                  true: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text('${_doneLabel(ref)} (${done.length})'),
+                  ),
+                },
+              ),
+              if (shown.isEmpty)
                 Text(
-                  l.passedLegend,
+                  l.noWorkYet,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 18,
                     color: context.appPalette.muted,
                   ),
                 ),
-              if (works.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    l.noWorkYet,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                ),
-              for (final w in works)
-                ModelWorkCard(
-                  work: w,
-                  catalog: c,
-                  showMoney: showMoney,
-                  pendingIds: pendingIds,
-                  passed: passed,
-                  onAdd: () => _add(context, ref, c, w.modelId),
-                  onTapItem: (item) =>
-                      _edit(context, ref, c, w.modelId, item, list),
-                  onEditModel: () {
-                    final model =
-                        c.models.where((m) => m.id == w.modelId).firstOrNull ??
-                        CatalogItem(w.modelId, c.model(w.modelId));
-                    openModelForm(context, ref, model: model);
-                  },
-                ),
+              for (final j in shown) _card(c, j),
               GoldButton(
-                label: works.isEmpty ? l.addWork : l.addModel,
+                label: l.addModel,
                 icon: CupertinoIcons.add,
                 onPressed: () async {
                   final m = await askModel(
@@ -632,6 +929,7 @@ class _WorkerDay extends ConsumerWidget {
                   );
                   if (m != null && context.mounted) {
                     await _add(context, ref, c, m);
+                    if (mounted) setState(() => _showDone = false);
                   }
                 },
               ),

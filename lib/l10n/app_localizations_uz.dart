@@ -10,6 +10,29 @@ class AppL10nUz extends AppL10n {
   AppL10nUz([String locale = 'uz']) : super(locale);
 
   @override
+  String get defectShort => 'Brak';
+
+  @override
+  String get fabricInShort => 'Keldi';
+
+  @override
+  String chainTaken(int n) {
+    return 'Keyingi bo‘lim bundan $n tasini olgan: undan kam qilib bo‘lmaydi';
+  }
+
+  @override
+  String get onlyBossEdits => 'Faqat bos yoki admin o‘zgartiradi';
+
+  @override
+  String get fabricReturned => 'Qaytdi';
+
+  @override
+  String get fabricTaken => 'Olingan mato';
+
+  @override
+  String get fabricName => 'Mato nomi';
+
+  @override
   String get appTitle => 'Mini BOSS';
 
   @override
@@ -567,22 +590,21 @@ class AppL10nUz extends AppL10n {
   String get unitPrice => 'Narxi (1 dona)';
 
   @override
-  String get setPrice => '1 komplekt ish haqi';
+  String get setPrice => '1 ta mahsulot ish haqi';
 
   @override
-  String get setPriceAction => 'Komplekt narxini belgilash';
+  String get setPriceAction => 'Mahsulot narxini belgilash';
 
   @override
-  String get priceMustBePositive =>
-      'Komplekt ish haqi 0 dan katta bo‘lishi kerak.';
+  String get priceMustBePositive => 'Ish haqi 0 dan katta bo‘lishi kerak.';
 
   @override
   String get setPriceHint =>
-      'Har bir bosqich ishchisi 1 komplekt (ishton + kofta + kostyum) uchun shu narxni oladi. Narx qismlarga o‘zi bo‘linadi.';
+      'Har bir bosqich ishchisi 1 ta mahsulot (ishton + kofta + kostyum) uchun shu narxni oladi. Narx qismlarga o‘zi bo‘linadi.';
 
   @override
   String get departmentsNeedBranch =>
-      'Avval har bir bo‘limni o‘z filialiga biriktiring, keyin komplekt narxini kiriting.';
+      'Avval har bir bo‘limni o‘z filialiga biriktiring, keyin narxni kiriting.';
 
   @override
   String get noPriceTargets =>
@@ -628,6 +650,23 @@ class AppL10nUz extends AppL10n {
   String fabricCalc(Object price, Object qty, Object sum, Object unit) {
     return '$qty $unit × $price = $sum soʻm';
   }
+
+  @override
+  String get stateInProgress => 'Jarayonda';
+
+  @override
+  String get stateDone => 'Qabul qilindi';
+
+  @override
+  String fabricPerPiece(String kg) {
+    return '1 donaga: $kg kg mato';
+  }
+
+  @override
+  String get changeQty => 'Sonini o‘zgartirish';
+
+  @override
+  String get noteOptional => 'Nomi yoki izoh (ixtiyoriy)';
 
   @override
   String get fabricQty => 'Miqdori';
@@ -1443,7 +1482,8 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
-  String get profitHint => 'Tushum − chiqim (mato, toʻlangan oylik, bozorlik)';
+  String get profitHint =>
+      'Tushum − chiqim (mato, qilingan ish haqi, bozorlik)';
 
   @override
   String get debtNow => 'Mijozlar qarzi (hozirgi holat)';
@@ -1497,11 +1537,355 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get whColor => 'Rangi';
+
+  @override
+  String get kpiSold => 'Sotildi';
+
+  @override
+  String get salaryDue => 'Oylik berilishi kerak';
+
+  @override
+  String get attention => 'Diqqat';
+
+  @override
+  String get productionByBranch => 'Filiallar boʻyicha ish';
+
+  @override
+  String get branch => 'Filial';
+
+  @override
+  String get tapBranchHint => 'Filialni bossangiz — hamma boʻlimlari chiqadi';
+
+  @override
+  String get laborCost => 'Ish haqi (qilingan ish)';
+
+  @override
+  String get topModels => 'Eng koʻp sotilgan modellar';
+
+  @override
+  String vsPrevious(Object change) {
+    return '$change oldingi davrga nisbatan';
+  }
+
+  @override
+  String get menuMain => 'Asosiy oyna';
+
+  @override
+  String get menuSales => 'Sotuv tarixi';
+
+  @override
+  String get menuFinance => 'Moliya';
+
+  @override
+  String get menuProduction => 'Ishlab chiqarish';
+
+  @override
+  String get menuSettings => 'Sozlamalar';
+
+  @override
+  String get financeReport => 'Hisobot: foyda, tushum, chiqim';
+
+  @override
+  String get expensesTitle => 'Xarajatlar';
+
+  @override
+  String get overall => 'Umumiy';
+
+  @override
+  String get usdRate => 'Dollar kursi';
+
+  @override
+  String usdRateValue(Object rate) {
+    return '1 \$ = $rate soʻm';
+  }
+
+  @override
+  String usdRateCbu(Object date) {
+    return 'Markaziy bank kursi, $date';
+  }
+
+  @override
+  String usdRateManual(Object date) {
+    return 'Qoʻlda kiritilgan, $date';
+  }
+
+  @override
+  String get usdRateMissing =>
+      'Kurs olinmadi: internetni tekshiring yoki qoʻlda kiriting';
+
+  @override
+  String get usdRateEdit => 'Kursni oʻzgartirish';
+
+  @override
+  String get profitHintExact => 'Tushum − sotilganlar tannarxi − xarajatlar';
+
+  @override
+  String get cashFlow => 'Pul oqimi';
+
+  @override
+  String get cashFlowHint =>
+      'Tushum − mato xarid − toʻlangan oylik − xarajatlar';
+
+  @override
+  String get costOfSales => 'Sotilganlar tannarxi';
+
+  @override
+  String get defectsCost => 'Brak mato';
+
+  @override
+  String get processTitle => 'Jarayon (hozir)';
+
+  @override
+  String processInWork(Object n) {
+    return 'ishda $n';
+  }
+
+  @override
+  String processDone(Object n) {
+    return 'tayyor $n';
+  }
+
+  @override
+  String get processEmpty => 'Hozir ishda hech narsa yoʻq';
+
+  @override
+  String get cuttingNow => 'Bichilyapti';
+
+  @override
+  String uncostedWarn(Object n) {
+    return '$n ta sotuvda tannarx nomaʼlum (mato narxi yoki bichuv yozilmagan)';
+  }
+
+  @override
+  String get expenseKind => 'Turi';
+
+  @override
+  String get expenseKindRent => 'Ijara';
+
+  @override
+  String get expenseKindUtilities => 'Svet, gaz, suv';
+
+  @override
+  String get expenseKindMarket => 'Bozorlik';
+
+  @override
+  String get expenseKindOther => 'Boshqa';
+
+  @override
+  String get currencySom => 'soʻm';
+
+  @override
+  String get currencyUsd => '\$';
+
+  @override
+  String inUsd(Object usd) {
+    return '$usd \$';
+  }
+
+  @override
+  String get materialPerPiece => 'Mato (1 donaga)';
+
+  @override
+  String get laborPerPiece => 'Ish haqi (1 donaga)';
+
+  @override
+  String get overheadPerPiece => 'Umumiy xarajat (1 donaga, oʻtgan oy)';
+
+  @override
+  String get costPrice => 'Tannarx (1 dona)';
+
+  @override
+  String setCostPrice(Object n) {
+    return 'Komplekt tannarxi ($n qism)';
+  }
+
+  @override
+  String get estimated => 'taxminiy';
+
+  @override
+  String get costNotReady =>
+      'Tannarx hali hisoblanmadi: mato narxi va bichuv kerak';
+
+  @override
+  String get modelProfitTitle => 'Modellar boʻyicha foyda';
+
+  @override
+  String soldPcs(Object n) {
+    return 'sotildi $n';
+  }
+
+  @override
+  String get stockValue => 'Ombordagi tayyor mahsulot qiymati';
+
+  @override
+  String get fabricValue => 'Ombordagi mato qiymati';
+
+  @override
+  String get rawMaterials => 'Xomashyo (mato)';
+
+  @override
+  String get productsTitle => 'Mahsulotlar';
+
+  @override
+  String get whereWhat => 'Nima qayerda';
+
+  @override
+  String belowCostWarn(Object cost) {
+    return 'Tannarxdan arzon: $cost dan kam';
+  }
+
+  @override
+  String get nastelKg => '1 nastel, kg';
+
+  @override
+  String get nastelPcs => '1 nastelda dona';
+
+  @override
+  String get nastelHint =>
+      'Bichuv hali yoʻq boʻlsa — tannarx shu boʻyicha taxminan';
+
+  @override
+  String get extraService => 'Qoʻshimcha xizmat';
+
+  @override
+  String get modelCode => 'Model kodi';
+
+  @override
+  String get overheadInfoHint =>
+      'Maʼlumot uchun: oʻtgan oy xarajati ÷ qadoqlangan dona. Tannarxga qoʻshilmaydi — foydadan alohida ayiriladi.';
+
+  @override
+  String costPriceIs(String cost) {
+    return 'Tannarx: $cost soʻm';
+  }
+
+  @override
+  String costAndProfit(String cost, String profit) {
+    return 'Tannarx: $cost soʻm · foyda: $profit soʻm';
+  }
+
+  @override
+  String get kitPriceEdit => 'Komplekt narxi';
+
+  @override
+  String get defectsQuestion => 'Brak bormi?';
+
+  @override
+  String get defectsPcs => 'Brak (dona)';
+
+  @override
+  String defectsTooMany(int n) {
+    return 'Brak $n donadan kam boʻlishi kerak';
+  }
+
+  @override
+  String get extraServicePrice => 'Xizmat narxi';
+
+  @override
+  String get nastelFabric => 'Nastel matosi';
+
+  @override
+  String get notSelected => 'Tanlanmagan';
+
+  @override
+  String get stageBusyCaption => 'Jarayonda';
+
+  @override
+  String acceptedTodayCaption(int n) {
+    return 'bugun qabul: $n';
+  }
+
+  @override
+  String get branchTodayTotalCaption => 'bugun, barcha boʻlimlar jami';
+
+  @override
+  String get branchTableHint =>
+      'Raqam — tanlangan davrda shu bosqichda qabul qilingan komplekt soni.';
+
+  @override
+  String get modelInfo => 'Model maʼlumoti';
+
+  @override
+  String get noPricesYet => 'Narxlar hali belgilanmagan';
+
+  @override
+  String get defectsTitle => 'Braklar';
+
+  @override
+  String get defectsOpenTab => 'Tuzatilmagan';
+
+  @override
+  String get defectsFixedTab => 'To‘g‘irlangan';
+
+  @override
+  String get defectsNone => 'Brak yo‘q';
+
+  @override
+  String get defectsFixedNone => 'To‘g‘irlangan brak hali yo‘q';
+
+  @override
+  String get markDefect => 'Brak deb belgilash';
+
+  @override
+  String get markDefectAsk => 'Nechta dona brak?';
+
+  @override
+  String get markFixed => 'To‘g‘irlandi';
+
+  @override
+  String get markFixedAsk => 'Nechta dona to‘g‘irlandi?';
+
+  @override
+  String get defectMarkedToast => 'Brak belgilandi';
+
+  @override
+  String get defectFixedToast => 'To‘g‘irlandi: dona yaroqli bo‘ldi';
+
+  @override
+  String get fixedNoPayNote => 'To‘g‘irlangan donaga ish haqi yozilmaydi';
+
+  @override
+  String defectOpenCount(int n) {
+    return 'Tuzatilmagan brak: $n dona';
+  }
+
+  @override
+  String defectFixedCount(int n) {
+    return 'To‘g‘irlangan: $n dona';
+  }
+
+  @override
+  String defectMax(int n) {
+    return 'Eng ko‘pi $n dona';
+  }
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
 class AppL10nUzCyrl extends AppL10nUz {
   AppL10nUzCyrl() : super('uz_Cyrl');
+
+  @override
+  String get defectShort => 'Брак';
+
+  @override
+  String get fabricInShort => 'Келди';
+
+  @override
+  String chainTaken(int n) {
+    return 'Кейинги бўлим бундан $n тасини олган: ундан кам қилиб бўлмайди';
+  }
+
+  @override
+  String get onlyBossEdits => 'Фақат бос ёки админ ўзгартиради';
+
+  @override
+  String get fabricReturned => 'Қайтди';
+
+  @override
+  String get fabricTaken => 'Олинган мато';
+
+  @override
+  String get fabricName => 'Мато номи';
 
   @override
   String get appTitle => 'Mini BOSS';
@@ -2060,22 +2444,21 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get unitPrice => 'Нархи (1 дона)';
 
   @override
-  String get setPrice => '1 комплект иш ҳақи';
+  String get setPrice => '1 та маҳсулот иш ҳақи';
 
   @override
-  String get setPriceAction => 'Комплект нархини белгилаш';
+  String get setPriceAction => 'Маҳсулот нархини белгилаш';
 
   @override
-  String get priceMustBePositive =>
-      'Комплект иш ҳақи 0 дан катта бўлиши керак.';
+  String get priceMustBePositive => 'Иш ҳақи 0 дан катта бўлиши керак.';
 
   @override
   String get setPriceHint =>
-      'Ҳар бир босқич ишчиси 1 комплект (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.';
+      'Ҳар бир босқич ишчиси 1 та маҳсулот (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.';
 
   @override
   String get departmentsNeedBranch =>
-      'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин комплект нархини киритинг.';
+      'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин нархни киритинг.';
 
   @override
   String get noPriceTargets =>
@@ -2121,6 +2504,23 @@ class AppL10nUzCyrl extends AppL10nUz {
   String fabricCalc(Object price, Object qty, Object sum, Object unit) {
     return '$qty $unit × $price = $sum сўм';
   }
+
+  @override
+  String get stateInProgress => 'Жараёнда';
+
+  @override
+  String get stateDone => 'Қабул қилинди';
+
+  @override
+  String fabricPerPiece(String kg) {
+    return '1 донага: $kg кг мато';
+  }
+
+  @override
+  String get changeQty => 'Сонини ўзгартириш';
+
+  @override
+  String get noteOptional => 'Номи ёки изоҳ (ихтиёрий)';
 
   @override
   String get fabricQty => 'Миқдори';
@@ -2935,7 +3335,7 @@ class AppL10nUzCyrl extends AppL10nUz {
   }
 
   @override
-  String get profitHint => 'Тушум − чиқим (мато, тўланган ойлик, бозорлик)';
+  String get profitHint => 'Тушум − чиқим (мато, қилинган иш ҳақи, бозорлик)';
 
   @override
   String get debtNow => 'Мижозлар қарзи (ҳозирги ҳолат)';
@@ -2989,4 +3389,323 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get whColor => 'Ранги';
+
+  @override
+  String get kpiSold => 'Сотилди';
+
+  @override
+  String get salaryDue => 'Ойлик берилиши керак';
+
+  @override
+  String get attention => 'Диққат';
+
+  @override
+  String get productionByBranch => 'Филиаллар бўйича иш';
+
+  @override
+  String get branch => 'Филиал';
+
+  @override
+  String get tapBranchHint => 'Филиални боссангиз — ҳамма бўлимлари чиқади';
+
+  @override
+  String get laborCost => 'Иш ҳақи (қилинган иш)';
+
+  @override
+  String get topModels => 'Энг кўп сотилган моделлар';
+
+  @override
+  String vsPrevious(Object change) {
+    return '$change олдинги даврга нисбатан';
+  }
+
+  @override
+  String get menuMain => 'Асосий ойна';
+
+  @override
+  String get menuSales => 'Сотув тарихи';
+
+  @override
+  String get menuFinance => 'Молия';
+
+  @override
+  String get menuProduction => 'Ишлаб чиқариш';
+
+  @override
+  String get menuSettings => 'Созламалар';
+
+  @override
+  String get financeReport => 'Ҳисобот: фойда, тушум, чиқим';
+
+  @override
+  String get expensesTitle => 'Харажатлар';
+
+  @override
+  String get overall => 'Умумий';
+
+  @override
+  String get usdRate => 'Доллар курси';
+
+  @override
+  String usdRateValue(Object rate) {
+    return '1 \$ = $rate сўм';
+  }
+
+  @override
+  String usdRateCbu(Object date) {
+    return 'Марказий банк курси, $date';
+  }
+
+  @override
+  String usdRateManual(Object date) {
+    return 'Қўлда киритилган, $date';
+  }
+
+  @override
+  String get usdRateMissing =>
+      'Курс олинмади: интернетни текширинг ёки қўлда киритинг';
+
+  @override
+  String get usdRateEdit => 'Курсни ўзгартириш';
+
+  @override
+  String get profitHintExact => 'Тушум − сотилганлар таннархи − харажатлар';
+
+  @override
+  String get cashFlow => 'Пул оқими';
+
+  @override
+  String get cashFlowHint => 'Тушум − мато харид − тўланган ойлик − харажатлар';
+
+  @override
+  String get costOfSales => 'Сотилганлар таннархи';
+
+  @override
+  String get defectsCost => 'Брак мато';
+
+  @override
+  String get processTitle => 'Жараён (ҳозир)';
+
+  @override
+  String processInWork(Object n) {
+    return 'ишда $n';
+  }
+
+  @override
+  String processDone(Object n) {
+    return 'тайёр $n';
+  }
+
+  @override
+  String get processEmpty => 'Ҳозир ишда ҳеч нарса йўқ';
+
+  @override
+  String get cuttingNow => 'Бичиляпти';
+
+  @override
+  String uncostedWarn(Object n) {
+    return '$n та сотувда таннарх номаълум (мато нархи ёки бичув ёзилмаган)';
+  }
+
+  @override
+  String get expenseKind => 'Тури';
+
+  @override
+  String get expenseKindRent => 'Ижара';
+
+  @override
+  String get expenseKindUtilities => 'Свет, газ, сув';
+
+  @override
+  String get expenseKindMarket => 'Бозорлик';
+
+  @override
+  String get expenseKindOther => 'Бошқа';
+
+  @override
+  String get currencySom => 'сўм';
+
+  @override
+  String get currencyUsd => '\$';
+
+  @override
+  String inUsd(Object usd) {
+    return '$usd \$';
+  }
+
+  @override
+  String get materialPerPiece => 'Мато (1 донага)';
+
+  @override
+  String get laborPerPiece => 'Иш ҳақи (1 донага)';
+
+  @override
+  String get overheadPerPiece => 'Умумий харажат (1 донага, ўтган ой)';
+
+  @override
+  String get costPrice => 'Таннарх (1 дона)';
+
+  @override
+  String setCostPrice(Object n) {
+    return 'Комплект таннархи ($n қисм)';
+  }
+
+  @override
+  String get estimated => 'тахминий';
+
+  @override
+  String get costNotReady =>
+      'Таннарх ҳали ҳисобланмади: мато нархи ва бичув керак';
+
+  @override
+  String get modelProfitTitle => 'Моделлар бўйича фойда';
+
+  @override
+  String soldPcs(Object n) {
+    return 'сотилди $n';
+  }
+
+  @override
+  String get stockValue => 'Омбордаги тайёр маҳсулот қиймати';
+
+  @override
+  String get fabricValue => 'Омбордаги мато қиймати';
+
+  @override
+  String get rawMaterials => 'Хомашё (мато)';
+
+  @override
+  String get productsTitle => 'Маҳсулотлар';
+
+  @override
+  String get whereWhat => 'Нима қаерда';
+
+  @override
+  String belowCostWarn(Object cost) {
+    return 'Таннархдан арзон: $cost дан кам';
+  }
+
+  @override
+  String get nastelKg => '1 настел, кг';
+
+  @override
+  String get nastelPcs => '1 настелда дона';
+
+  @override
+  String get nastelHint => 'Бичув ҳали йўқ бўлса — таннарх шу бўйича тахминан';
+
+  @override
+  String get extraService => 'Қўшимча хизмат';
+
+  @override
+  String get modelCode => 'Модел коди';
+
+  @override
+  String get overheadInfoHint =>
+      'Маълумот учун: ўтган ой харажати ÷ қадоқланган дона. Таннархга қўшилмайди — фойдадан алоҳида айирилади.';
+
+  @override
+  String costPriceIs(String cost) {
+    return 'Таннарх: $cost сўм';
+  }
+
+  @override
+  String costAndProfit(String cost, String profit) {
+    return 'Таннарх: $cost сўм · фойда: $profit сўм';
+  }
+
+  @override
+  String get kitPriceEdit => 'Комплект нархи';
+
+  @override
+  String get defectsQuestion => 'Брак борми?';
+
+  @override
+  String get defectsPcs => 'Брак (дона)';
+
+  @override
+  String defectsTooMany(int n) {
+    return 'Брак $n донадан кам бўлиши керак';
+  }
+
+  @override
+  String get extraServicePrice => 'Хизмат нархи';
+
+  @override
+  String get nastelFabric => 'Настел матоси';
+
+  @override
+  String get notSelected => 'Танланмаган';
+
+  @override
+  String get stageBusyCaption => 'Жараёнда';
+
+  @override
+  String acceptedTodayCaption(int n) {
+    return 'бугун қабул: $n';
+  }
+
+  @override
+  String get branchTodayTotalCaption => 'бугун, барча бўлимлар жами';
+
+  @override
+  String get branchTableHint =>
+      'Рақам — танланган даврда шу босқичда қабул қилинган комплект сони.';
+
+  @override
+  String get modelInfo => 'Модел маълумоти';
+
+  @override
+  String get noPricesYet => 'Нархлар ҳали белгиланмаган';
+
+  @override
+  String get defectsTitle => 'Браклар';
+
+  @override
+  String get defectsOpenTab => 'Тузатилмаган';
+
+  @override
+  String get defectsFixedTab => 'Тузатилган';
+
+  @override
+  String get defectsNone => 'Брак йўқ';
+
+  @override
+  String get defectsFixedNone => 'Тузатилган брак ҳали йўқ';
+
+  @override
+  String get markDefect => 'Брак деб белгилаш';
+
+  @override
+  String get markDefectAsk => 'Нечта дона брак?';
+
+  @override
+  String get markFixed => 'Тузатилди';
+
+  @override
+  String get markFixedAsk => 'Нечта дона тузатилди?';
+
+  @override
+  String get defectMarkedToast => 'Брак белгиланди';
+
+  @override
+  String get defectFixedToast => 'Тузатилди: дона яроқли бўлди';
+
+  @override
+  String get fixedNoPayNote => 'Тузатилган донага иш ҳақи ёзилмайди';
+
+  @override
+  String defectOpenCount(int n) {
+    return 'Тузатилмаган брак: $n дона';
+  }
+
+  @override
+  String defectFixedCount(int n) {
+    return 'Тузатилган: $n дона';
+  }
+
+  @override
+  String defectMax(int n) {
+    return 'Энг кўпи $n дона';
+  }
 }

@@ -63,6 +63,13 @@ class AuthUser {
   final String? address;
   final String? extraPhone;
 
+  /// Mato amallarida filialni o'zi tanlaydi: bos, admin va filialga
+  /// biriktirilmagan omborchi (u hamma filialga xizmat qiladi).
+  bool get picksBranch =>
+      role == Role.bos ||
+      role == Role.admin ||
+      (role == Role.omborchi && (branch == null || branch == 0));
+
   String get shortName =>
       firstName?.isNotEmpty == true ? firstName! : fio.split(' ').first;
 

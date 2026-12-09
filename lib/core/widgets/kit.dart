@@ -464,7 +464,13 @@ class PageList extends StatelessWidget {
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: EdgeInsets.fromLTRB(16, 4, 16, withFab ? 100 : 32),
+      // Pastki tizim tugmalari (Android/iPhone) oxirgi tugmani yopmasin.
+      padding: EdgeInsets.fromLTRB(
+        16,
+        4,
+        16,
+        (withFab ? 100 : 32) + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: children.length,
       separatorBuilder: (_, _) => SizedBox(height: spacing),
       itemBuilder: (_, i) => children[i],
@@ -627,10 +633,14 @@ class TileGrid extends StatelessWidget {
     required this.children,
     this.phoneColumns = 3,
     this.gap = 10,
+    this.fillLastRow = false,
   });
   final List<Widget> children;
   final int phoneColumns;
   final double gap;
+
+  /// To'lmagan oxirgi qator kartalari butun enga cho'ziladi.
+  final bool fillLastRow;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -638,11 +648,20 @@ class TileGrid extends StatelessWidget {
       final cols = c.maxWidth >= 900
           ? 5
           : (c.maxWidth >= 600 ? 4 : phoneColumns);
-      final w = (c.maxWidth - gap * (cols - 1)) / cols;
+      double widthFor(int n) => (c.maxWidth - gap * (n - 1)) / n;
+      final rest = fillLastRow ? children.length % cols : 0;
+      final full = children.length - rest;
       return Wrap(
         spacing: gap,
         runSpacing: gap,
-        children: [for (final e in children) SizedBox(width: w, child: e)],
+        children: [
+          for (final (i, e) in children.indexed)
+            SizedBox(
+              // Yaxlitlash xatosi kartani keyingi qatorga tushirmasin.
+              width: widthFor(i < full ? cols : rest) - 0.01,
+              child: e,
+            ),
+        ],
       );
     },
   );

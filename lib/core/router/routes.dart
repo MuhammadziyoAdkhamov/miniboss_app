@@ -34,6 +34,7 @@ abstract final class Routes {
   static const permissions = '/ruxsatlar';
   static const passwords = '/parollar';
   static const audit = '/ozgarishlar-tarixi';
+  static const defects = '/braklar';
   static const profile = '/profil';
   static const outbox = '/yuborilmaganlar';
   static const cutting = '/bichuv';

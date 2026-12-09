@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -136,7 +135,7 @@ void main() {
   });
 
   testWidgets(
-    'faqat son o‘zgarsa izoh saqlanadi, yozuv almashtirilmaydi; qo‘shish',
+    'holat almashsa (Жараёнда ↔ Қабул қилинди) turi va izohi saqlanadi',
     (tester) async {
       tester.view.physicalSize = const Size(390, 1600);
       tester.view.devicePixelRatio = 1;
@@ -175,37 +174,27 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Tayyor yozuv "Қабул қилинди" bo'limida.
+      await tester.tap(find.textContaining('Қабул қилинди ('));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('17 та'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, '12');
-      await tester.pump();
-      await tester.tap(find.text('Сақлаш').last);
+      await tester.tap(find.text('Жараёнда'));
       await tester.pumpAndSettle();
-      final edited = store.entries.singleWhere((e) => e.id == 9101);
-      expect((edited.quantity, edited.typeId, edited.note), (12, 1, 'Иштон'));
-      expect(find.text('12 та'), findsOneWidget);
+      var edited = store.entries.singleWhere((e) => e.id == 9101);
+      expect(edited.inProgress, isTrue);
+      expect((edited.quantity, edited.typeId, edited.note), (17, 1, 'Иштон'));
 
-      // Yangi yozuv qo'shish.
-      await tester.tap(find.byIcon(CupertinoIcons.add).first);
+      // Qaytib "Қабул қилинди": belgi olinadi, izoh joyida.
+      await tester.tap(find.textContaining('Жараёнда ('));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text('Костюм'),
-        ),
-      );
-      await tester.pump();
-      await tester.enterText(find.byType(TextField).last, '3');
-      await tester.pump();
-      await tester.tap(find.text('Сақлаш').last);
+      await tester.tap(find.text('17 та'));
       await tester.pumpAndSettle();
-      if (find.text('Барибир ёзиш').evaluate().isNotEmpty) {
-        await tester.tap(find.text('Барибир ёзиш'));
-        await tester.pumpAndSettle();
-      }
-      final added = store.entries.last;
-      expect((added.workerId, added.typeId, added.quantity), (31, 3, 3));
-      expect(added.note == null || added.note!.isEmpty, isTrue);
+      await tester.tap(find.text('Қабул қилинди').last);
+      await tester.pumpAndSettle();
+      edited = store.entries.singleWhere((e) => e.id == 9101);
+      expect(edited.inProgress, isFalse);
+      expect((edited.quantity, edited.typeId, edited.note), (17, 1, 'Иштон'));
       expect(tester.takeException(), isNull);
     },
   );

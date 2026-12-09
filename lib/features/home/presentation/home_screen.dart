@@ -20,6 +20,8 @@ import '../../xarajat/data/expense_repository.dart';
 import '../../xarajat/domain/expense_models.dart';
 import '../../xarajat/presentation/expenses_screen.dart';
 import '../../xodimlar/data/staff_repository.dart';
+import '../../moliya/data/finance_repository.dart';
+import 'boss_overview.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
@@ -57,8 +59,9 @@ class HomeScreen extends ConsumerWidget {
               canOpen: user.role != Role.tikuvchi,
             ),
           ...switch (user.role) {
-            Role.bos => [const _BossDashboard(), const _BossActions()],
+            Role.bos => const [BossOverview()],
             Role.admin => [
+              const _ChainGrid(),
               // Admin ham asosiy boshqaruvchi kabi filiallar kesimini ko'radi.
               // Oylik serverda adminga yopiq (403) — tugmasiz.
               const _BossDashboard(salary: false),
@@ -101,6 +104,9 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(branchesProvider);
     ref.invalidate(staffProvider);
     ref.invalidate(salaryReportProvider);
+    ref.invalidate(financeProvider);
+    ref.invalidate(previousSalesProvider);
+    ref.invalidate(allEntriesProvider);
   }
 }
 
@@ -154,18 +160,6 @@ GroupRow _errorRow(BuildContext context, Object error, VoidCallback retry) =>
       subtitle: context.l10n.retry,
       onTap: retry,
     );
-
-/// Asosiy bo'limlar: Tikuv, Bichuv, Upakovka (bo'lim id → marshrut).
-const _stageRoutes = {
-  StageKind.cutting: Routes.cutting,
-  StageKind.sewing: Routes.sewing,
-  StageKind.packaging: Routes.packaging,
-};
-const _bossStages = [
-  (StageKind.cutting, ChainStep.cutting),
-  (StageKind.sewing, ChainStep.sewing),
-  (StageKind.packaging, ChainStep.packaging),
-];
 
 GroupRow _fabricRow(BuildContext context, WidgetRef ref) {
   final l = context.l10n;
@@ -435,16 +429,6 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
       .toList();
 }
 
-/// Bosqich kartochkasi bosilganda ochiladigan ish yozish sahifasi. Asosiy
-/// uchtasi (bichuv, tikuv, upakovka) o'z yo'li bilan, qolganlari (chistka,
-/// dazmol) bo'lim id'si bo'yicha.
-String _chainRoute(ChainStep step, int departmentId) => switch (step) {
-  ChainStep.cutting => Routes.cutting,
-  ChainStep.sewing => Routes.sewing,
-  ChainStep.packaging => Routes.packaging,
-  _ => Routes.stage(departmentId),
-};
-
 (IconData, Color) _chainStyle(ChainStep step) => switch (step) {
   ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
   ChainStep.sewing => (Icons.checkroom, AppColors.blue),
@@ -453,6 +437,49 @@ String _chainRoute(ChainStep step, int departmentId) => switch (step) {
   ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
   ChainStep.smallStore => (Icons.warehouse_rounded, const Color(0xFF1C1F4A)),
 };
+
+/// Bo'lim kartasi bosilganda: hamma bo'lim uchun bitta ekran (ishchilar,
+/// + model). Filialsiz (admin) va bir nechta filialda bo'lsa — filial so'raladi.
+Future<void> _openDepartment(
+  BuildContext context,
+  WidgetRef ref,
+  List<Department> group,
+) async {
+  if (group.isEmpty) return;
+  var d = group.first;
+  if (group.length > 1) {
+    final branches = ref.read(branchesProvider).value;
+    final picked = await showModalBottomSheet<Department>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              ctx.l10n.branchLabel,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            for (final x in group)
+              ListTile(
+                title: Text(
+                  x.branchId == null
+                      ? ctx.tr(x.displayName)
+                      : branchName(ctx, x.branchId!, branches),
+                  style: const TextStyle(fontSize: 18),
+                ),
+                onTap: () => Navigator.pop(ctx, x),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    d = picked;
+  }
+  if (context.mounted) context.push(Routes.stage(d.id));
+}
 
 /// Zanjirda bo'limi yo'q bosqichni tasdiq bilan qo'shadi (nomi bosqichniki).
 Future<void> _addStep(
@@ -566,75 +593,97 @@ class _ChainGrid extends ConsumerWidget {
         final branch = auth is AuthLoggedIn ? auth.user.branch : null;
         final store = chain.smallStoreOf(branch);
         final packing = chain.packagingDepartment;
-        // Katta raqam — hozirgi qoldiq: shu bosqich qilgan, keyingisi hali
-        // olmagan (bugungi ham, oylik ham emas). Izohda keyingi bosqich nomi.
-        String? nextOf(ChainStep step) {
-          for (var i = step.index + 1; i < ChainStep.values.length; i++) {
-            final n = ChainStep.values[i];
-            // Kichik ombor ixtiyoriy: Tikuvning keyingisi — Chistka.
-            if (n == ChainStep.smallStore) continue;
-            if (byStep[n] case final s?) {
-              return context.tr(s.department.baseName);
-            }
-            if (n == ChainStep.packaging && packing != null) {
-              return context.tr(packing.baseName);
-            }
+        // Filialdagi bo'limlar (admin — hammasi): karta bosilsa shu
+        // bo'limning bitta ekrani ochiladi.
+        final deps = [
+          for (final d
+              in ref.watch(departmentsProvider).value ?? const <Department>[])
+            if (branch == null || d.branchId == branch) d,
+        ];
+        List<Department> depsOf(ChainStep step) => [
+          for (final d in deps)
+            if (chainStepOf(d) == step) d,
+        ];
+        // Zanjirdan tashqari bo'limlar (Averlok va h.k.): nomi bo'yicha guruh,
+        // katta raqam — bugun bajarilgani.
+        final extra = <String, List<Department>>{};
+        for (final d in deps) {
+          if (chainStepOf(d) == null) {
+            extra.putIfAbsent(d.baseName, () => []).add(d);
           }
-          return null;
+        }
+        final entries = ref.watch(allEntriesProvider).value ?? const [];
+        final today = tashkentToday();
+        // Katta raqam — bosqichda hozir "Jarayonda" turgani (sanasidan qat'i
+        // nazar); pastda — bugun "Qabul qilindi" bo'lgani.
+        int busyNow(List<Department> group) {
+          final ids = {for (final d in group) d.id};
+          return setCount(
+            entries.where((e) => ids.contains(e.departmentId) && e.inProgress),
+          );
         }
 
-        // Zanjir boshi: asosiy ombordagi mato (kg), bichuvga hali berilmagan.
-        final fabrics = ref.watch(fabricsProvider).value;
-        final fabricKg = fabrics
-            ?.where((f) => f.unit == 'kg')
-            .fold<Decimal>(Decimal.zero, (a, f) => a + f.stock);
-        final tiles = [
-          if (fabricKg != null)
-            _ChainTile(
-              icon: Icons.inventory_2_rounded,
-              color: const Color(0xFF8D6E63),
-              title: l.mainFabricStore,
-              value: '${fmtNum(fabricKg)} ${l.kg}',
-              caption: l.notGivenToCutting,
-              onTap: () => context.go(Routes.fabric),
+        int doneToday(List<Department> group) {
+          final ids = {for (final d in group) d.id};
+          return setCount(
+            entries.where(
+              (e) =>
+                  ids.contains(e.departmentId) &&
+                  e.date == today &&
+                  !e.inProgress,
             ),
-          for (final step in ChainStep.values)
+          );
+        }
+
+        Widget stepTile(ChainStep step, StepBalance s) {
+          final group = depsOf(step).isEmpty ? [s.department] : depsOf(step);
+          final accepted = doneToday(group);
+          return _ChainTile(
+            icon: _chainStyle(step).$1,
+            color: _chainStyle(step).$2,
+            title: step == ChainStep.cutting
+                ? l.cutStock
+                : context.tr(s.department.baseName),
+            value: l.pcsShort(
+              step == ChainStep.smallStore ? s.balance : busyNow(group),
+            ),
+            caption: step == ChainStep.smallStore
+                ? null
+                : step == ChainStep.cutting
+                ? l.cuttingNow
+                : l.stageBusyCaption,
+            today: step == ChainStep.smallStore
+                ? (s.today > 0 ? l.todayPlus(s.today) : null)
+                : l.acceptedTodayCaption(accepted),
+            onTap: step == ChainStep.smallStore
+                ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          SmallStoreScreen(department: store ?? s.department),
+                    ),
+                  )
+                : () => _openDepartment(context, ref, depsOf(step)),
+          );
+        }
+
+        final tiles = <Widget>[
+          for (final step in ChainStep.values) ...[
             if (byStep[step] case final s?)
-              _ChainTile(
-                icon: _chainStyle(step).$1,
-                color: _chainStyle(step).$2,
-                title: step == ChainStep.cutting
-                    ? l.cutStock
-                    : context.tr(s.department.baseName),
-                value: l.pcsShort(s.balance),
-                caption: switch (nextOf(step)) {
-                  final n? => l.notPassedTo(n),
-                  _ => null,
-                },
-                today: s.today > 0 ? l.todayPlus(s.today) : null,
-                // Kichik ombor: Tikuvdan chiqqan molni olib qo'yish sahifasi.
-                onTap: step == ChainStep.smallStore
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SmallStoreScreen(
-                            department: store ?? s.department,
-                          ),
-                        ),
-                      )
-                    : () => context.push(_chainRoute(step, s.department.id)),
-              )
+              stepTile(step, s)
             else if (step == ChainStep.packaging && packing != null)
-              // Upakovkada mol turmaydi (darhol sotuvga tayyor omborga
-              // o'tadi): katta raqam — bugun qadoqlangani.
+              // Upakovkada mol turmaydi (darhol tayyor omborga o'tadi): katta
+              // raqam — bugun qadoqlangani.
               _ChainTile(
                 icon: _chainStyle(step).$1,
                 color: _chainStyle(step).$2,
                 title: context.tr(packing.baseName),
-                value: l.pcsShort(chain.packedToday),
-                caption: l.packedTodayCaption,
-                onTap: () => context.push(Routes.packaging),
+                value: l.pcsShort(busyNow(depsOf(step))),
+                caption: l.stageBusyCaption,
+                today: l.acceptedTodayCaption(chain.packedToday),
+                onTap: () => _openDepartment(context, ref, depsOf(step)),
               )
-            else if (chain.missing.contains(step))
+            else if (chain.missing.contains(step) &&
+                step != ChainStep.smallStore)
               _ChainTile(
                 icon: _chainStyle(step).$1,
                 color: const Color(0xFF8E8E93),
@@ -644,6 +693,19 @@ class _ChainGrid extends ConsumerWidget {
                 value: '+',
                 onTap: () => _addStep(context, ref, step),
               ),
+            // Averlok va boshqa yordamchi bo'limlar — Bichuvdan keyin.
+            if (step == ChainStep.cutting)
+              for (final MapEntry(key: name, value: group) in extra.entries)
+                _ChainTile(
+                  icon: Icons.design_services_rounded,
+                  color: AppColors.pink,
+                  title: context.tr(name),
+                  value: l.pcsShort(busyNow(group)),
+                  caption: l.stageBusyCaption,
+                  today: l.acceptedTodayCaption(doneToday(group)),
+                  onTap: () => _openDepartment(context, ref, group),
+                ),
+          ],
         ];
         return Column(
           children: [
@@ -656,7 +718,11 @@ class _ChainGrid extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
             ],
-            TileGrid(phoneColumns: tiles.length <= 4 ? 2 : 3, children: tiles),
+            TileGrid(
+              phoneColumns: tiles.length <= 4 ? 2 : 3,
+              fillLastRow: true,
+              children: tiles,
+            ),
             if (tiles.isNotEmpty) const SizedBox(height: 10),
             _MainStoreBar(chain: chain),
           ],
@@ -740,10 +806,10 @@ class _MainStoreBar extends ConsumerWidget {
     final stock = ref.watch(stockProvider).value;
     final int inStore;
     if (stock != null) {
-      inStore = stock.fold(0, (a, r) => a + r.quantity);
+      inStore = stockSetCount(stock);
     } else {
       final sales = ref.watch(salesProvider).value ?? const <SaleRecord>[];
-      final sold = sales.fold(0, (a, s) => a + s.quantity);
+      final sold = saleSetCount(sales);
       inStore = (chain.packed - sold).clamp(0, chain.packed);
     }
     return Material(
@@ -767,14 +833,35 @@ class _MainStoreBar extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _fit(l.readyStock, 20, FontWeight.w600),
-                    _fit(l.readyForSaleCaption, 14, FontWeight.w500),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _fit(l.readyStock, 20, FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _fit(l.pcsShort(inStore), 26, FontWeight.w800),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _fit(l.readyForSaleCaption, 14, FontWeight.w500),
+                    ),
                     if (chain.packedToday > 0)
-                      _fit(l.todayPlus(chain.packedToday), 14, FontWeight.w700),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _fit(
+                          l.todayPlus(chain.packedToday),
+                          14,
+                          FontWeight.w700,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              _fit(l.pcsShort(inStore), 24, FontWeight.w800),
             ],
           ),
         ),
@@ -820,10 +907,10 @@ class _ManagerList extends ConsumerWidget {
           onTap: () => context.push(Routes.todayEntries),
         ),
         GroupRow(
-          icon: Icons.precision_manufacturing_outlined,
-          iconColor: AppColors.indigo,
-          title: l.allDepartments,
-          onTap: () => context.push(Routes.work),
+          icon: CupertinoIcons.exclamationmark_triangle_fill,
+          iconColor: AppColors.red,
+          title: l.defectsTitle,
+          onTap: () => context.push(Routes.defects),
         ),
         GroupRow(
           icon: CupertinoIcons.person_2_fill,
@@ -872,14 +959,26 @@ List<_BranchDepartmentTotal> _branchDepartmentTotals(
   int branchId,
   List<DepartmentDay> days, {
   required bool api,
+  List<WorkEntry>? entries,
 }) {
+  final date = tashkentToday();
   final rows = <_BranchDepartmentTotal>[];
   for (final day in days) {
     if (api) {
       if (day.department.branchId != branchId) continue;
       rows.add((
         department: day.department,
-        total: day.total,
+        // Tarkib qo'shilmaydi, "Jarayonda" ish sanalmaydi.
+        total: entries == null
+            ? day.total
+            : setCount(
+                entries.where(
+                  (e) =>
+                      e.departmentId == day.department.id &&
+                      e.date == date &&
+                      !e.inProgress,
+                ),
+              ),
         stale: day.stale,
       ));
     } else {
@@ -905,12 +1004,6 @@ Map<StageKind, List<_BranchDepartmentTotal>> _rowsByStage(
       kind: [for (final d in groups[kind]!) byId[d.id]!],
   };
 }
-
-const _stageStep = {
-  StageKind.cutting: ChainStep.cutting,
-  StageKind.sewing: ChainStep.sewing,
-  StageKind.packaging: ChainStep.packaging,
-};
 
 String _stageTitle(BuildContext context, StageKind kind) => switch (kind) {
   StageKind.cutting => context.l10n.stageBichuv,
@@ -966,7 +1059,7 @@ class _BossDashboard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
-                  '${l.byBranches} · ${l.today.toLowerCase()}',
+                  l.byBranches,
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
@@ -991,6 +1084,7 @@ class _BossDashboard extends ConsumerWidget {
                             branches: list,
                             color: _colors[i % _colors.length],
                             rows: _branchDepartmentTotals(
+                              entries: ref.watch(allEntriesProvider).value,
                               list[i].id,
                               departmentDays,
                               api: api,
@@ -1031,66 +1125,51 @@ class _BranchDashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final byStage = _rowsByStage(rows);
-    final stale = rows.any((r) => r.stale);
+    final total = rows.fold<int>(0, (sum, row) => sum + row.total);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.appPalette.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.5),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   branchName(context, branch.id, branches),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
                 ),
               ),
-              if (stale)
-                Icon(
-                  CupertinoIcons.wifi_slash,
-                  color: context.appPalette.danger,
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // Har bosqichning asosiy bo'limi: bugun necha dona o'tdi. Bosqichlar
-          // qo'shilmaydi — bitta mahsulot har bosqichdan o'tadi.
-          Row(
-            children: [
-              for (final kind in StageKind.values) ...[
-                if (kind != StageKind.cutting) const SizedBox(width: 8),
-                Expanded(
-                  child: _StageTile(
-                    kind: kind,
-                    count: byStage[kind]!.isEmpty
-                        ? null
-                        : byStage[kind]!.first.total,
-                    onTap: byStage[kind]!.isEmpty
-                        ? null
-                        : () => context.push(
-                            Routes.stage(byStage[kind]!.first.department.id),
-                          ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    l.pcsShort(total),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
                   ),
-                ),
-              ],
+                  Text(
+                    l.branchTodayTotalCaption,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.appPalette.muted,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -1100,7 +1179,6 @@ class _BranchDashboardCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => showModalBottomSheet<void>(
                     context: context,
-                    isScrollControlled: true,
                     showDragHandle: true,
                     builder: (_) => _BranchReportSheet(
                       branch: branch,
@@ -1108,8 +1186,8 @@ class _BranchDashboardCard extends StatelessWidget {
                       rows: rows,
                     ),
                   ),
-                  icon: const Icon(CupertinoIcons.square_list),
-                  label: Text(l.homeDepartments, maxLines: 1),
+                  icon: const Icon(CupertinoIcons.chart_bar),
+                  label: Text(l.reports, maxLines: 1),
                 ),
               ),
               if (salary) ...[
@@ -1141,58 +1219,6 @@ class _BranchDashboardCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Bosqich katakchasi: belgi, nomi va bugungi soni (bo'lim yo'q — "—").
-class _StageTile extends StatelessWidget {
-  const _StageTile({required this.kind, required this.count, this.onTap});
-  final StageKind kind;
-  final int? count;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = _chainStyle(_stageStep[kind]!);
-    return Material(
-      color: color.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          child: Column(
-            children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  count == null ? '—' : fmtNum(count),
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: context.appPalette.text,
-                  ),
-                ),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  _stageTitle(context, kind),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.appPalette.muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1401,108 +1427,6 @@ class _BranchSalary extends ConsumerWidget {
   }
 }
 
-class _BossActions extends ConsumerWidget {
-  const _BossActions();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GroupSection(
-          title: l.productionReport,
-          children: [
-            GroupRow(
-              icon: CupertinoIcons.add_circled_solid,
-              iconColor: AppColors.green,
-              title: l.workWriteTitle,
-              onTap: () => context.go(Routes.work),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.list_bullet,
-              iconColor: AppColors.blue,
-              title: l.todayWorkVolume,
-              onTap: () => context.push(Routes.todayEntries),
-            ),
-            for (final (kind, step) in _bossStages)
-              GroupRow(
-                icon: _chainStyle(step).$1,
-                iconColor: _chainStyle(step).$2,
-                title: context.tr(chainStepNames[step]!),
-                onTap: () => context.go(_stageRoutes[kind]!),
-              ),
-          ],
-        ),
-        GroupSection(
-          title: l.finance,
-          children: [
-            // Yagona hisobot: foyda, tushum, chiqim, sotuv, ishlab chiqarish.
-            GroupRow(
-              icon: CupertinoIcons.chart_bar_fill,
-              iconColor: AppColors.purple,
-              title: l.reports,
-              subtitle: l.profitExpense,
-              onTap: () => context.push(Routes.finance),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.chart_bar_alt_fill,
-              iconColor: AppColors.orange,
-              title: l.analytics,
-              onTap: () => context.push(Routes.analytics),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.creditcard_fill,
-              iconColor: AppColors.green,
-              title: l.salary,
-              onTap: () => context.go(Routes.salary),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.clock_fill,
-              iconColor: AppColors.green,
-              title: l.history,
-              subtitle: l.historySubtitle,
-              onTap: () => context.push(Routes.history),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.bag_fill,
-              iconColor: AppColors.pink,
-              title: l.salesReport,
-              onTap: () => context.go(Routes.sales),
-            ),
-          ],
-        ),
-        GroupSection(
-          title: l.bossManagement,
-          children: [
-            _fabricRow(context, ref),
-            _expensesRow(context, ref),
-            _ordersRow(context, ref),
-            GroupRow(
-              icon: CupertinoIcons.person_2_fill,
-              iconColor: AppColors.indigo,
-              title: l.staff,
-              onTap: () => context.go(Routes.staff),
-            ),
-            GroupRow(
-              icon: Icons.checkroom,
-              iconColor: AppColors.teal,
-              title: l.models,
-              onTap: () => context.go(Routes.models),
-            ),
-            GroupRow(
-              icon: CupertinoIcons.clock_fill,
-              iconColor: AppColors.gray,
-              title: l.auditLog,
-              onTap: () => context.go(Routes.audit),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// Sotuvchi: katta "Sotuv yozish", tayyor mahsulot qoldig'i, bugungi sotuv.
 class _SellerSection extends ConsumerWidget {
   const _SellerSection();
@@ -1521,7 +1445,7 @@ class _SellerSection extends ConsumerWidget {
         ifAbsent: () => s.quantity,
       );
     }
-    final soldToday = _salesToday(ref).fold<int>(0, (a, s) => a + s.quantity);
+    final soldToday = saleSetCount(_salesToday(ref));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

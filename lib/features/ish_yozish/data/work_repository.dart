@@ -56,6 +56,7 @@ abstract class WorkRepository {
   /// Bichuv marker rasmi: [filePath] — telefondagi (yoki web'da blob) fayl.
   Future<void> setMarker(int entryId, String filePath);
   Future<void> deleteMarker(int entryId);
+  /// [defects] — qabulda chiqqan buzilgan dona ([quantity] — yaroqlisi).
   Future<void> updateEntry(
     int id, {
     int? quantity,
@@ -63,6 +64,7 @@ abstract class WorkRepository {
     int? colorId,
     bool clearColor = false,
     String? note,
+    int? defects,
   });
   Future<void> deleteEntry(int id);
 
@@ -381,6 +383,7 @@ class DemoWorkRepository implements WorkRepository {
     int? colorId,
     bool clearColor = false,
     String? note,
+    int? defects,
   }) async {
     final i = _index(id);
     if (i < 0) throw const ApiException(status: 404);
@@ -521,14 +524,48 @@ class ApiWorkRepository implements WorkRepository {
     recordedAt: j['yaratilgan'] == null
         ? null
         : parseUtc(j['yaratilgan'].toString()),
-    note: j['izoh']?.toString(),
+    note: noteWithState(j),
     orderId: asInt(j['buyurtma_id']),
     writerId: asInt(j['yozgan_id']),
     marker: j['marker_rasm']?.toString(),
     cut: _cut(j),
     price: j['narx'] == null ? null : dec(j['narx']),
     amount: j['summa'] == null ? null : dec(j['summa']),
+    defects: asInt(j['brak_soni']) ?? 0,
+    repaired: asInt(j['tuzatilgan_soni']) ?? 0,
+    repairedOn: j['tuzatilgan_sana'] == null
+        ? null
+        : parseDay(j['tuzatilgan_sana'].toString()),
   );
+
+  /// Server holatni alohida `holat` maydonida saqlaydi va izohdagi `[J]`ni
+  /// olib tashlaydi. Ilova holatni izoh boshidagi belgidan o'qigani uchun,
+  /// "jarayonda" bo'lsa belgi qaytariladi.
+  static String? noteWithState(Map<Object?, Object?> j) {
+    final note = j['izoh']?.toString();
+    if (j['holat']?.toString() != 'jarayonda') return note;
+    if (note?.startsWith(progressMark) ?? false) return note;
+    return '$progressMark ${note ?? ''}'.trim();
+  }
+
+  /// PUT tanasi: izohdagi `[J]` belgisi serverda `holat` maydoniga aylanadi.
+  static Map<String, Object?> _putBody(
+    int? quantity,
+    String? note, {
+    int? defects,
+  }) {
+    if (note == null) return {'soni': ?quantity, 'brak_soni': ?defects};
+    final inProgress = note.startsWith(progressMark);
+    final clean = inProgress
+        ? note.substring(progressMark.length).trim()
+        : note;
+    return {
+      'soni': ?quantity,
+      'brak_soni': ?defects,
+      'izoh': clean,
+      'holat': inProgress ? 'jarayonda' : 'qabul_qilindi',
+    };
+  }
 
   /// Bichuv tafsiloti (POST'da yuborilgan maydonlar); bo'lmasa null.
   static CutDetails? _cut(Map<String, dynamic> j) {
@@ -707,7 +744,12 @@ class ApiWorkRepository implements WorkRepository {
         // Tuzatishsiz ham bo'lim hisobi ko'rinadi.
       }
     }
-    return departmentDayWithPending(adjusted, _pending(outbox), names: _names);
+    return departmentDayWithPending(
+      adjusted,
+      _pending(outbox),
+      names: _names,
+      date: tashkentToday(),
+    );
   }
 
   @override
@@ -865,6 +907,8 @@ class ApiWorkRepository implements WorkRepository {
     if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
     'buyurtma_id': ?d.orderId,
     ...?d.cut?.toApi(),
+    'kesish_uuid': ?d.cutGroup,
+    'mato_id': ?d.fabricId,
     // Yozilgan kun: internetsiz yozilib keyin yuborilsa ham o'sha kunda qoladi.
     'sana': apiDate(tashkentToday()),
   };
@@ -924,13 +968,14 @@ class ApiWorkRepository implements WorkRepository {
     int? colorId,
     String? note,
     bool clearColor = false,
+    int? defects,
   }) async {
     // Faqat soni/izoh o'zgarsa — oddiy PUT: internet bo'lmasa navbatga tushadi.
     if (typeId == null && colorId == null && !clearColor) {
       final r = await _ref.read(offlineWriterProvider).send(
         'PUT',
         '/ish-yozuvlari/$id',
-        {'soni': ?quantity, 'izoh': ?note},
+        _putBody(quantity, note, defects: defects),
       );
       _refresh();
       if (r is Queued) throw const QueuedWrite();
@@ -971,7 +1016,12 @@ class ApiWorkRepository implements WorkRepository {
             colorId: newColor,
             sizeId: old.sizeId,
             quantity: quantity ?? old.quantity,
-            note: note ?? old.note,
+            // Holat ("Jarayonda") yangi yozuvga ham o'tadi.
+            note:
+                note ??
+                (old.inProgress
+                    ? '$progressMark ${old.note ?? ''}'.trim()
+                    : old.note),
             orderId: old.orderId,
             cut: old.cut,
           ),
@@ -995,7 +1045,7 @@ class ApiWorkRepository implements WorkRepository {
     } else {
       await _dio.put(
         '/ish-yozuvlari/$id',
-        data: {'soni': ?quantity, 'izoh': ?note},
+        data: _putBody(quantity, note),
       );
     }
     _refresh();
@@ -1037,6 +1087,9 @@ final departmentDayProvider = FutureProvider.family<DepartmentDay, int>(
 final departmentEntriesProvider = FutureProvider.family<List<WorkEntry>, int>(
   (ref, id) => ref.watch(workRepositoryProvider).departmentEntries(id),
 );
+/// Server qatorini ish yozuviga aylantiradi (boshqa modullar uchun).
+WorkEntry workEntryFromJson(Map<String, dynamic> j) => ApiWorkRepository._entry(j);
+
 final allDepartmentDaysProvider = FutureProvider<List<DepartmentDay>>(
   (ref) => ref.watch(workRepositoryProvider).allDepartmentDays(),
 );
@@ -1142,7 +1195,10 @@ Map<int, WorkEdit> pendingWorkEdits(Iterable<OutboxData> outbox) {
     edits[id] = (
       quantity: asInt(body['soni']) ?? prev?.quantity,
       note: body.containsKey('izoh') && body['izoh'] != null
-          ? body['izoh'].toString()
+          ? ApiWorkRepository.noteWithState({
+              'izoh': body['izoh'],
+              'holat': body['holat'],
+            })
           : prev?.note,
       deleted: prev?.deleted ?? false,
     );
@@ -1245,11 +1301,14 @@ DepartmentDay departmentDayWithPending(
   DepartmentDay day,
   Iterable<WorkEntry> pending, {
   Map<int, String> names = const {},
+  DateTime? date,
 }) {
   final extra = <int, int>{};
   final last = <int, WorkEntry>{};
   for (final e in pending) {
     if (e.departmentId != day.department.id) continue;
+    // Boshqa kun uchun navbatda turgan yozuv bugungi hisobga qo'shilmaydi.
+    if (date != null && e.date != date) continue;
     extra.update(e.workerId, (q) => q + e.quantity, ifAbsent: () => e.quantity);
     last[e.workerId] = e;
   }

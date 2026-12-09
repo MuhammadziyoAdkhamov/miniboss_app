@@ -27,3 +27,22 @@ Sana: 2026-12-06. Ustuvorlik bo'yicha. Parol yoki telefon raqamlari bu faylda yo
 ## Sinxronlash
 14. `/sync/push` javobida rad etish sababi (`sabab`) matn ko'rinishida bo'lsin (ilova uni foydalanuvchiga ko'rsatadi).
 15. Ish yozuvi va sotuvni **tahrirlash/o'chirish** uchun idempotentlik: `PUT/DELETE` ga `uuid`/`Idempotency-Key` yoki versiya (`yangilangan`) bo'yicha ziddiyat aniqlash (`409`), ikki boshqaruvchi bir yozuvni o'zgartirsa jimgina ustidan yozilmasligi uchun.
+
+## Dvoyka/troyka oqimi (2026-12-08)
+16. **Ish yozuvi holati:** `holat` (`jarayonda|qabul_qilindi`) maydoni. Oylik, ishbay summa va tayyor mahsulot qoldig'i faqat `qabul_qilindi` yozuvlardan hisoblansin. Hozir ilova holatni `izoh` boshidagi `[J]` belgisida saqlaydi, server buni bilmaydi.
+17. **Boshqaruvchiga oylik:** o'z filiali ishchilari bo'yicha `/oylik/davrlar` o'qish va hisob ko'rish (hozir 403).
+18. **Model:** `kod` (string) va `tarkib` (mahsulot turlari ro'yxati: dvoyka/troyka) maydonlari. `ModelOut` da hozir faqat nomi va tavsif.
+
+## Aniq tannarx va foyda (2026-12-09) — BAJARILDI, ishchi serverda (migratsiya `f3b8d1a7c904`)
+Hisob serverda (`app/services/tannarx.py`); ilova faqat tayyor natijani ko'rsatadi. Hammasi faqat bos uchun (boshqalarga 403).
+- `GET /hisobotlar/foyda?dan&gacha&filial_id` — tushum, sotuv tannarxi, xarajat turlari, mato braki, dona braki, foyda, narxsiz/tannarxsiz sotuvlar.
+- `GET /modellar/{id}/tannarx`, `GET /hisobotlar/tannarxlar` — komplekt tannarxi: mato + ish haqi + qo'shimcha xizmat (umumiy xarajat ma'lumot uchun).
+- `GET /hisobotlar/ombor-qiymati?filial_id` — mato qoldig'i va tayyor mahsulot qiymati.
+- `GET /hisobotlar/jarayon?filial_id&dan&gacha` — bosqich bo'yicha ishda / tayyor / brak (komplekt hisobida).
+- `GET|PUT /kurs/usd` — dollar kursi serverda (kuniga bir marta cbu.uz, bos qo'lda o'zgartira oladi).
+- `POST /sotuvlar/komplekt` (idempotent, `komplekt_uuid`), `PUT /sotuvlar/komplekt/{id}` — komplekt narxi qismlarga tannarx ulushi bo'yicha bo'linadi; tannarxdan past narx → 400.
+- `ish_yozuvlari`: `kesish_uuid`, `brak_soni` (qabul qilishda; brak donaga ish haqi to'lanmaydi — `soni` = yaroqli dona), `mato_id`/`mato_kg`.
+- `modellar`: `model_code`, `qoshimcha_xizmat_nomi/narxi`, `nastel_kg`, `nastel_dona`, `nastel_mato_id`.
+- Formulalar: material = Σ(kg × o'rtacha og'irlikli kg narxi) ÷ bichilgan dona; ish haqi = bosqichdagi haqiqiy o'rtacha (bo'lmasa belgilangan narx); foyda = tushum − sotuv tannarxi − xarajat − mato braki − dona braki.
+- Yuklama sinovi (1 yil: 100 000 ish yozuvi, 10 000 sotuv): hamma hisobot < 1 s.
+- Testlar: `python -m unittest tests.test_tannarx tests.test_pricing` (sinov bazasida, 16 ta).

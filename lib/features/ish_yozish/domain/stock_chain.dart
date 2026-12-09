@@ -92,7 +92,16 @@ class StockChain {
     this._active,
     this.missing,
     this._passed,
+    this._busy,
+    this._busyType,
+    this._busyColor,
   );
+
+  /// "Jarayonda" turgan ish (model, qism, rang bo'yicha): hali o'tmagan, lekin
+  /// oldingi bosqichdan kelganini band qiladi — ustiga qayta yozilmasin.
+  final Map<_Key, Map<ChainStep, int>> _busy;
+  final Map<_TypeKey, Map<ChainStep, int>> _busyType;
+  final Map<_ColorKey, Map<ChainStep, int>> _busyColor;
 
   /// Yozuv id → keyingi bosqich qabul qilgan (o'tkazilgan) dona. Eng eski
   /// yozuvlar birinchi o'tadi; qism/rang bo'yicha, bo'lmasa model bo'yicha.
@@ -192,21 +201,75 @@ class StockChain {
       m[s] = (m[s] ?? 0) + n;
     }
 
-    for (final e in entries) {
+    // "Jarayonda" ish hali keyingi bosqichga o'tmagan — hisobga kirmaydi.
+    final finished = [
+      for (final e in entries)
+        if (!e.inProgress) e,
+    ];
+    for (final e in collapseSets(finished)) {
       final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
       if (step == null) continue;
-      final m = done.putIfAbsent((branch, e.modelId), () => {});
-      m[step] = (m[step] ?? 0) + e.quantity;
-      final type = typeOf?.call(e) ?? e.typeId;
-      add(byType, (branch, e.modelId, type), step, e.quantity);
-      if (e.colorId case final c?) {
-        add(byColor, (branch, e.modelId, type, c), step, e.quantity);
-      }
       if (e.orderId case final o?) {
         final om = byOrder.putIfAbsent(o, () => {});
         om[step] = (om[step] ?? 0) + e.quantity;
       }
       if (e.date == today) todayBy[step] = (todayBy[step] ?? 0) + e.quantity;
+    }
+    for (final e in finished) {
+      final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
+      if (step == null) continue;
+      final type = typeOf?.call(e) ?? e.typeId;
+      add(byType, (branch, e.modelId, type), step, e.quantity);
+      if (e.colorId case final c?) {
+        add(byColor, (branch, e.modelId, type, c), step, e.quantity);
+      }
+    }
+    // Komplekt (dvoyka/troyka) tarkibi: modelning Bichuvda bichilgan qismlari
+    // (bichuv yo'q bo'lsa — yozilgan hamma qism).
+    final cutParts = <int, Set<int>>{};
+    final anyParts = <int, Set<int>>{};
+    for (final e in entries) {
+      final type = typeOf?.call(e) ?? e.typeId;
+      anyParts.putIfAbsent(e.modelId, () => {}).add(type);
+      if (stepOf[e.departmentId]?.$1 == ChainStep.cutting) {
+        cutParts.putIfAbsent(e.modelId, () => {}).add(type);
+      }
+    }
+    // Bosqichdagi to'liq komplekt = tarkibdagi eng kam qism (kunlardan
+    // qat'i nazar): Kofta 70 + Ishton 50 → 50 komplekt; qismlar turli kunda
+    // yozilsa ham ikki marta sanalmaydi.
+    for (final MapEntry(key: (branch, model, type), value: m)
+        in byType.entries) {
+      for (final step in m.keys) {
+        final parts = cutParts[model] ?? anyParts[model] ?? {type};
+        if (!parts.contains(type)) continue;
+        final d = done.putIfAbsent((branch, model), () => {});
+        if (d.containsKey(step)) continue;
+        d[step] = parts
+            .map((p) => byType[(branch, model, p)]?[step] ?? 0)
+            .reduce(math.min);
+      }
+    }
+    final busy = <_Key, Map<ChainStep, int>>{};
+    final busyType = <_TypeKey, Map<ChainStep, int>>{};
+    final busyColor = <_ColorKey, Map<ChainStep, int>>{};
+    final open = [
+      for (final e in entries)
+        if (e.inProgress) e,
+    ];
+    for (final e in collapseSets(open)) {
+      final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
+      if (step == null) continue;
+      add(busy, (branch, e.modelId), step, e.quantity);
+    }
+    for (final e in open) {
+      final (step, branch) = stepOf[e.departmentId] ?? (null, 0);
+      if (step == null) continue;
+      final type = typeOf?.call(e) ?? e.typeId;
+      add(busyType, (branch, e.modelId, type), step, e.quantity);
+      if (e.colorId case final c?) {
+        add(busyColor, (branch, e.modelId, type, c), step, e.quantity);
+      }
     }
     final balance = <ChainStep, int>{};
     // Keyingi bosqich oldingisidan ko'p yozgan bo'lsa — farqi o'shaniki.
@@ -261,10 +324,14 @@ class StockChain {
       }
       if (next == null) continue;
       final type = typeOf?.call(e) ?? e.typeId;
+      // Keyingi bosqich olgani: "Jarayonda" ishi ham olingan hisoblanadi.
       final colorDone = e.colorId == null
           ? 0
-          : (byColor[(branch, e.modelId, type, e.colorId!)]?[next] ?? 0);
-      final typeDone = byType[(branch, e.modelId, type)]?[next] ?? 0;
+          : (byColor[(branch, e.modelId, type, e.colorId!)]?[next] ?? 0) +
+                (busyColor[(branch, e.modelId, type, e.colorId!)]?[next] ?? 0);
+      final typeDone =
+          (byType[(branch, e.modelId, type)]?[next] ?? 0) +
+          (busyType[(branch, e.modelId, type)]?[next] ?? 0);
       final Object key;
       final int pool;
       if (colorDone > 0) {
@@ -275,7 +342,7 @@ class StockChain {
         pool = typeDone;
       } else {
         key = (2, step, branch, e.modelId);
-        pool = m[next] ?? 0;
+        pool = (m[next] ?? 0) + (busy[(branch, e.modelId)]?[next] ?? 0);
       }
       final left = remaining.putIfAbsent(key, () => pool);
       final take = math.min(e.quantity, left);
@@ -308,6 +375,9 @@ class StockChain {
           if (deps[s] == null) s,
       ],
       passed,
+      busy,
+      busyType,
+      busyColor,
     );
   }
 
@@ -338,22 +408,25 @@ class StockChain {
       var src = m;
       var byPart = false;
       var byColor = false;
+      var open = _busy[(branch, modelId)];
       if (typeId != null) {
         final t = _byType[(branch, modelId, typeId)];
         if ((t?[prev] ?? 0) > 0) {
           src = t!;
           byPart = true;
+          open = _busyType[(branch, modelId, typeId)];
           if (colorId != null) {
             final c = _byColor[(branch, modelId, typeId, colorId)];
             if ((c?[prev] ?? 0) > 0) {
               src = c!;
               byColor = true;
+              open = _busyColor[(branch, modelId, typeId, colorId)];
             }
           }
         }
       }
       final came = src[prev] ?? 0;
-      final done = src[step] ?? 0;
+      final done = (src[step] ?? 0) + (open?[step] ?? 0);
       return (
         from: from,
         came: came,

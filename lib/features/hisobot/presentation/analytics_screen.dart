@@ -15,6 +15,7 @@ import '../../../core/widgets/ui.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
+import 'money_analytics.dart';
 
 Color _stepColor(ChainStep s) => switch (s) {
   ChainStep.cutting => AppColors.orange,
@@ -49,7 +50,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         ref.watch(departmentsProvider).value ?? const <Department>[];
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final auth = ref.watch(authProvider);
-    final allBranches = auth is AuthLoggedIn &&
+    final allBranches =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final userBranch = auth is AuthLoggedIn ? auth.user.branch : null;
     final branch = allBranches
@@ -87,7 +89,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           final stepOf = {for (final d in depts) d.id: chainStepOf(d)};
           // Halqalar: tanlangan filial bo'yicha, boshidan beri har bosqich.
           final stepTotals = <ChainStep, int>{};
-          for (final e in all) {
+          for (final e in collapseSets(all.where((e) => !e.inProgress))) {
             final step = stepOf[e.departmentId];
             if (step == null) continue;
             stepTotals[step] = (stepTotals[step] ?? 0) + e.quantity;
@@ -96,7 +98,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           final from = today.subtract(Duration(days: _days - 1));
           final mine = [
             for (final e in all)
-              if (stepOf[e.departmentId] == sel &&
+              if (!e.inProgress &&
+                  stepOf[e.departmentId] == sel &&
                   !e.date.isBefore(from) &&
                   !e.date.isAfter(today))
                 e,
@@ -104,9 +107,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           final byDay = <DateTime, int>{};
           final byWorker = <int, int>{};
           final byModel = <int, int>{};
-          for (final e in mine) {
-            byDay[e.date] = (byDay[e.date] ?? 0) + e.quantity;
+          for (final e in collapseSets(mine, byWorker: true)) {
             byWorker[e.workerId] = (byWorker[e.workerId] ?? 0) + e.quantity;
+          }
+          for (final e in collapseSets(mine)) {
+            byDay[e.date] = (byDay[e.date] ?? 0) + e.quantity;
             byModel[e.modelId] = (byModel[e.modelId] ?? 0) + e.quantity;
           }
           final total = byDay.values.fold(0, (a, b) => a + b);
@@ -124,6 +129,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   value: branch,
                   onChanged: (v) => setState(() => _branch = v),
                 ),
+              // Bos: xomashyo, tayyor mahsulot qiymati, modellar foydasi.
+              if (auth is AuthLoggedIn && auth.user.role == Role.bos)
+                MoneyAnalytics(branch: branch),
               if (steps.isNotEmpty)
                 _Rings(totals: stepTotals, steps: steps, name: stepName),
               if (steps.isNotEmpty)

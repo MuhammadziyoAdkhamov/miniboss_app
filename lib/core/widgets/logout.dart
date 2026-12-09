@@ -17,7 +17,7 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
   if (!demo) {
     var unsent = 0;
     try {
-      unsent = (await ref.read(databaseProvider).watchOutbox().first).length;
+      unsent = await ref.read(databaseProvider).outboxCount();
     } catch (_) {}
     if (!context.mounted) return;
     if (unsent > 0 &&

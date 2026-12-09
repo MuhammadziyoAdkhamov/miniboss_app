@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/audit/presentation/audit_screen.dart';
+import '../../features/brak/presentation/defects_screen.dart';
 import '../../features/auth/domain/user.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -63,6 +64,7 @@ const _access = <String, Set<Role>>{
   Routes.permissions: {Role.bos},
   Routes.passwords: {Role.bos},
   Routes.audit: {Role.bos},
+  Routes.defects: {Role.bos, Role.admin, Role.boshqaruvchi},
   Routes.outbox: {
     Role.bos,
     Role.admin,
@@ -181,6 +183,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.finance, builder: (_, _) => const FinanceScreen()),
       GoRoute(path: Routes.audit, builder: (_, _) => const AuditScreen()),
+      GoRoute(path: Routes.defects, builder: (_, _) => const DefectsScreen()),
       GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
       GoRoute(

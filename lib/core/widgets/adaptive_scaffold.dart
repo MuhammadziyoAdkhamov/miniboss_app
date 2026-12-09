@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/domain/user.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/buyurtma/data/order_seen.dart';
+import '../../features/home/presentation/boss/boss_drawer.dart';
 import '../router/routes.dart';
 import '../theme/app_colors.dart';
 import 'kit.dart';
@@ -51,8 +52,22 @@ List<AppDestination> destinationsFor(BuildContext context, Role role) {
     CupertinoIcons.bag,
     CupertinoIcons.bag_fill,
   );
+  final warehouse = d(
+    Routes.fabric,
+    l.warehouse,
+    CupertinoIcons.cube_box,
+    CupertinoIcons.cube_box_fill,
+  );
+  final purchases = d(
+    Routes.expenses,
+    l.purchases,
+    CupertinoIcons.cart,
+    CupertinoIcons.cart_fill,
+  );
   return switch (role) {
-    Role.bos || Role.admin => [home],
+    Role.bos => [home],
+    // Asosiy boshqaruvchi omborni ham boshqaradi (mato + bozorlik).
+    Role.admin => [home, warehouse, purchases],
     Role.boshqaruvchi => [
       home,
       d(
@@ -79,21 +94,7 @@ List<AppDestination> destinationsFor(BuildContext context, Role role) {
       ),
       mySalary,
     ],
-    Role.omborchi => [
-      home,
-      d(
-        Routes.fabric,
-        l.warehouse,
-        CupertinoIcons.cube_box,
-        CupertinoIcons.cube_box_fill,
-      ),
-      d(
-        Routes.expenses,
-        l.purchases,
-        CupertinoIcons.cart,
-        CupertinoIcons.cart_fill,
-      ),
-    ],
+    Role.omborchi => [home, warehouse, purchases],
     Role.tikuvchi => [
       home,
       d(
@@ -183,6 +184,16 @@ class AppShell extends ConsumerWidget {
               iconSize: 30,
               onPressed: back,
               icon: const Icon(CupertinoIcons.back),
+            )
+          // Boshliq: asosiy sahifalarda ≡ menyu.
+          : role == Role.bos
+          ? Builder(
+              builder: (ctx) => IconButton(
+                iconSize: 30,
+                tooltip: MaterialLocalizations.of(ctx).openAppDrawerTooltip,
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+                icon: const Icon(CupertinoIcons.line_horizontal_3),
+              ),
             )
           : null,
       title: FittedBox(
@@ -281,6 +292,7 @@ class AppShell extends ConsumerWidget {
     return guard(
       Scaffold(
         appBar: appBar,
+        drawer: role == Role.bos ? const BossDrawer() : null,
         floatingActionButton: fab,
         body: body,
         bottomNavigationBar: all.length < 2

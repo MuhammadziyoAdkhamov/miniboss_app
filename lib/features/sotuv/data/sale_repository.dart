@@ -25,6 +25,11 @@ abstract class SaleRepository {
   Future<void> renameCustomer(int id, String name);
   Future<void> deleteCustomer(int id);
   Future<void> addSale(SaleDraft draft, {int? branchId});
+
+  /// Komplekt sotuvi: [types] qismlarining hammasi bitta so'rovda, [draft]
+  /// narxi — 1 komplekt narxi (server qismlarga tannarx ulushi bo'yicha
+  /// bo'ladi va tannarxdan arzon bo'lsa qaytaradi).
+  Future<void> addKitSale(SaleDraft draft, List<int> types, {int? branchId});
   Future<List<SaleRecord>> sales();
   Future<void> updateSale(
     int id, {
@@ -34,6 +39,9 @@ abstract class SaleRepository {
     Decimal? price,
   });
   Future<void> deleteSale(int id);
+
+  /// Komplekt narxi (faqat bos): butun komplekt uchun, qismlarga server bo'ladi.
+  Future<void> setKitPrice(List<SaleRecord> rows, Decimal price);
 }
 
 class DemoSaleRepository implements SaleRepository {
@@ -119,6 +127,56 @@ class DemoSaleRepository implements SaleRepository {
       ),
     );
     _d.notify();
+  }
+
+  @override
+  Future<void> addKitSale(
+    SaleDraft d,
+    List<int> types,
+    {int? branchId}
+  ) async {
+    final price = d.price;
+    for (final (i, t) in types.indexed) {
+      // Demo: narx teng bo'linadi, qoldiq oxirgi qismga.
+      Decimal? part;
+      if (price != null) {
+        final share = (price / Decimal.fromInt(types.length)).toDecimal(
+          scaleOnInfinitePrecision: 2,
+        );
+        part = i == types.length - 1
+            ? price - share * Decimal.fromInt(types.length - 1)
+            : share;
+      }
+      await addSale(
+        SaleDraft(
+          modelId: d.modelId,
+          typeId: t,
+          colorId: d.colorId,
+          sizeId: d.sizeId,
+          quantity: d.quantity,
+          customerId: d.customerId,
+          orderId: d.orderId,
+          note: d.note,
+          price: part,
+        ),
+        branchId: branchId,
+      );
+    }
+  }
+
+  @override
+  Future<void> setKitPrice(List<SaleRecord> rows, Decimal price) async {
+    for (final (i, s) in rows.indexed) {
+      final share = (price / Decimal.fromInt(rows.length)).toDecimal(
+        scaleOnInfinitePrecision: 2,
+      );
+      await updateSale(
+        s.id,
+        price: i == rows.length - 1
+            ? price - share * Decimal.fromInt(rows.length - 1)
+            : share,
+      );
+    }
   }
 
   @override
@@ -308,10 +366,66 @@ class ApiSaleRepository implements SaleRepository {
   }
 
   @override
+  Future<void> addKitSale(
+    SaleDraft d,
+    List<int> types,
+    {int? branchId}
+  ) async {
+    final auth = _ref.read(authProvider);
+    final effectiveBranchId =
+        branchId ?? (auth is AuthLoggedIn ? auth.user.branch : null);
+    if (effectiveBranchId == null || effectiveBranchId <= 0) {
+      throw const ApiException(
+        status: 400,
+        detail: 'Akkauntga filial biriktirilmagan (filial_id)',
+      );
+    }
+    final r = await _ref
+        .read(offlineWriterProvider)
+        .send('POST', '/sotuvlar/komplekt', {
+          'uuid': const Uuid().v4(),
+          'filial_id': effectiveBranchId,
+          'model_id': d.modelId,
+          'rang_id': ?d.colorId,
+          'razmer_id': ?d.sizeId,
+          'soni': d.quantity,
+          'qismlar': [
+            for (final t in types) {'tur_id': t},
+          ],
+          'komplekt_narx': (d.price ?? Decimal.zero).toString(),
+          'mijoz_id': ?d.customerId,
+          'buyurtma_id': ?d.orderId,
+          'sana': apiDate(tashkentToday()),
+          if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
+        });
+    _refresh();
+    if (r is Queued) throw const QueuedWrite();
+  }
+
+  @override
   Future<List<SaleRecord>> sales() => apiCall(() async {
-    final rows = asRows(
-      (await _dio.get('/sotuvlar', queryParameters: {'limit': 1000})).data,
-    );
+    // Server bir so'rovda ko'pi bilan 1000 ta beradi: eng eski sanadan
+    // orqaga sahifalab hammasi olinadi.
+    final byId = <Object?, Map<String, dynamic>>{};
+    Map<String, Object> query = const {};
+    for (var page = 0; page < 50; page++) {
+      final batch = asRows(
+        (await _dio.get(
+          '/sotuvlar',
+          queryParameters: {...query, 'limit': 1000},
+        )).data,
+      );
+      final before = byId.length;
+      for (final j in batch) {
+        byId[j['id']] = j;
+      }
+      if (batch.length < 1000 || byId.length == before) break;
+      final oldest = batch
+          .map((j) => j['sana'].toString())
+          .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+      query = {'gacha': oldest};
+    }
+    final rows = byId.values.toList();
     return [
       for (final j in rows)
         SaleRecord(
@@ -325,6 +439,11 @@ class ApiSaleRepository implements SaleRepository {
           customerId: asInt(j['mijoz_id']),
           note: j['izoh']?.toString(),
           price: j['narx'] == null ? null : dec(j['narx']),
+          branchId: asInt(j['filial_id']),
+          costSnapshot: j['cost_price_snapshot'] == null
+              ? null
+              : dec(j['cost_price_snapshot']),
+          kitId: j['komplekt_uuid']?.toString(),
         ),
     ];
   });
@@ -354,6 +473,16 @@ class ApiSaleRepository implements SaleRepository {
     await _dio.delete('/sotuvlar/$id');
     _refresh();
   });
+
+  @override
+  Future<void> setKitPrice(List<SaleRecord> rows, Decimal price) =>
+      apiCall(() async {
+        await _dio.put(
+          '/sotuvlar/komplekt/${rows.first.kitId}',
+          data: {'komplekt_narx': price.toString()},
+        );
+        _refresh();
+      });
 }
 
 final saleRepositoryProvider = Provider<SaleRepository>(

@@ -7,6 +7,8 @@ import '../../../core/models/catalog.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../auth/domain/user.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../../sotuv/domain/sale_models.dart';
 
@@ -40,39 +42,59 @@ Future<void> editCustomer(BuildContext context, Customer c) => _show(
   ),
 );
 
+/// Rang va qism hamma filialga umumiy: mavjudini o'zgartirish/o'chirish
+/// faqat bos va adminda. Yangi rang qo'shish hammaga ochiq.
+bool _sharedEditor(BuildContext context) {
+  final auth = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(authProvider);
+  final ok =
+      auth is AuthLoggedIn &&
+      (auth.user.role == Role.bos || auth.user.role == Role.admin);
+  if (!ok) context.toast(context.l10n.onlyBossEdits);
+  return ok;
+}
+
 /// Rang qo'shish ([c] null) yoki tahrirlash / o'chirish.
-Future<void> editColor(BuildContext context, [CatalogItem? c]) => _show(
-  context,
-  _NameSheet(
-    title: c == null ? context.l10n.addColor : context.tr(c.name),
-    label: context.l10n.color,
-    initial: c?.name ?? '',
-    initialColor: c?.color ?? _palette.first,
-    deleteQuestion: c == null
-        ? null
-        : context.l10n.deleteQuestionNamed(context.tr(c.name)),
-    onSave: (ref, name, color) => ref
-        .read(catalogRepositoryProvider)
-        .saveColor(CatalogItem(c?.id ?? 0, name, color: color)),
-    onDelete: c == null
-        ? null
-        : (ref) => ref.read(catalogRepositoryProvider).deleteColor(c.id),
-  ),
-);
+Future<void> editColor(BuildContext context, [CatalogItem? c]) async {
+  if (c != null && !_sharedEditor(context)) return;
+  return _show(
+    context,
+    _NameSheet(
+      title: c == null ? context.l10n.addColor : context.tr(c.name),
+      label: context.l10n.color,
+      initial: c?.name ?? '',
+      initialColor: c?.color ?? _palette.first,
+      deleteQuestion: c == null
+          ? null
+          : context.l10n.deleteQuestionNamed(context.tr(c.name)),
+      onSave: (ref, name, color) => ref
+          .read(catalogRepositoryProvider)
+          .saveColor(CatalogItem(c?.id ?? 0, name, color: color)),
+      onDelete: c == null
+          ? null
+          : (ref) => ref.read(catalogRepositoryProvider).deleteColor(c.id),
+    ),
+  );
+}
 
 /// Qismni (mahsulot turi) tahrirlash yoki o'chirish.
-Future<void> editType(BuildContext context, CatalogItem t) => _show(
-  context,
-  _NameSheet(
-    title: context.tr(t.name),
-    label: context.l10n.partLabel,
-    initial: t.name,
-    deleteQuestion: context.l10n.deleteQuestionNamed(context.tr(t.name)),
-    onSave: (ref, name, _) =>
-        ref.read(catalogRepositoryProvider).renameType(t.id, name),
-    onDelete: (ref) => ref.read(catalogRepositoryProvider).deleteType(t.id),
-  ),
-);
+Future<void> editType(BuildContext context, CatalogItem t) async {
+  if (!_sharedEditor(context)) return;
+  return _show(
+    context,
+    _NameSheet(
+      title: context.tr(t.name),
+      label: context.l10n.partLabel,
+      initial: t.name,
+      deleteQuestion: context.l10n.deleteQuestionNamed(context.tr(t.name)),
+      onSave: (ref, name, _) =>
+          ref.read(catalogRepositoryProvider).renameType(t.id, name),
+      onDelete: (ref) => ref.read(catalogRepositoryProvider).deleteType(t.id),
+    ),
+  );
+}
 
 Future<void> _show(BuildContext context, Widget sheet) =>
     showModalBottomSheet<void>(

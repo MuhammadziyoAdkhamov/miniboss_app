@@ -167,6 +167,25 @@ class ApiCatalogRepository implements CatalogRepository {
     );
   });
 
+  /// Bir xil nom (katta-kichik harf va bo'shliqlarsiz) ikkinchi marta
+  /// yaratilmasin: hisob ikki id'ga bo'linib ketadi.
+  Future<void> _unique(
+    List<CatalogItem> Function(Catalog c) list,
+    String name,
+    int selfId,
+  ) async {
+    final key = name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final c = await _ref.read(catalogProvider.future);
+    final clash = list(c).any(
+      (i) =>
+          i.id != selfId &&
+          i.name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ') == key,
+    );
+    if (clash) {
+      throw ApiException(status: 409, detail: 'Бу ном бор: ${name.trim()}');
+    }
+  }
+
   Future<void> _write(Future<Object?> Function() f) async {
     await apiCall(f);
     _ref.invalidate(catalogProvider);
@@ -174,6 +193,7 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<int> saveModel(CatalogItem item) async {
+    await _unique((c) => c.models, item.name, item.id);
     final r = await apiCall(
       () => item.id == 0
           ? _dio.post(
@@ -194,7 +214,8 @@ class ApiCatalogRepository implements CatalogRepository {
       _write(() => _dio.delete('/modellar/$id'));
 
   @override
-  Future<void> saveColor(CatalogItem item) {
+  Future<void> saveColor(CatalogItem item) async {
+    await _unique((c) => c.colors, item.name, item.id);
     final body = {
       'nomi': item.name,
       if (item.color != null) 'hex_kod': _toHex(item.color!),
@@ -211,6 +232,7 @@ class ApiCatalogRepository implements CatalogRepository {
 
   @override
   Future<int> addType(String name) async {
+    await _unique((c) => c.types, name, 0);
     final r = await apiCall(
       () => _dio.post('/mahsulot-turlari', data: {'nomi': name.trim()}),
     );
@@ -219,9 +241,12 @@ class ApiCatalogRepository implements CatalogRepository {
   }
 
   @override
-  Future<void> renameType(int id, String name) => _write(
-    () => _dio.put('/mahsulot-turlari/$id', data: {'nomi': name.trim()}),
-  );
+  Future<void> renameType(int id, String name) async {
+    await _unique((c) => c.types, name, id);
+    return _write(
+      () => _dio.put('/mahsulot-turlari/$id', data: {'nomi': name.trim()}),
+    );
+  }
 
   @override
   Future<void> deleteType(int id) =>

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
+import '../../brak/data/defect_repository.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/network/api_mode.dart';
 import '../../../data/demo/demo_store.dart';
@@ -21,6 +22,7 @@ import '../../../core/widgets/ui.dart';
 import '../../sync/presentation/not_sent_mark.dart';
 import '../../xodimlar/data/staff_repository.dart';
 import '../../xodimlar/domain/staff_models.dart';
+import '../data/fabric_link.dart';
 import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
@@ -47,7 +49,18 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     int quantity,
   ) async {
     final extra = quantity - e.quantity;
-    if (extra <= 0) return true;
+    if (extra <= 0) {
+      // Kamaytirish: keyingi bo'lim olganidan pastga tushmasin.
+      try {
+        final taken = (await ref.read(stockChainProvider.future))
+            .passedOf(e.id);
+        if (quantity >= taken) return true;
+        if (context.mounted) context.toast(context.l10n.chainTaken(taken));
+        return false;
+      } on Object {
+        return true;
+      }
+    }
     final dept = (ref.read(departmentsProvider).value ?? const <Department>[])
         .where((d) => d.id == e.departmentId)
         .firstOrNull;
@@ -92,6 +105,31 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     }
   }
 
+  Future<void> _markDefect(
+    BuildContext context,
+    WidgetRef ref,
+    WorkEntry e,
+  ) async {
+    final l = context.l10n;
+    final most = e.quantity - e.repaired;
+    final n = await askNumber(context, title: l.markDefectAsk, initial: 1);
+    if (n == null || !context.mounted) return;
+    if (n < 1 || n >= e.quantity || n > most) {
+      context.toast(l.defectMax(min(most, e.quantity - 1)));
+      return;
+    }
+    // Brak keyingi bo'limga o'tmaydi: u allaqachon olgan donadan kam qolmasin.
+    if (!await _fitsChain(context, ref, e, e.quantity - n) || !context.mounted) {
+      return;
+    }
+    try {
+      await ref.read(defectActionsProvider).markDefect(e.id, n);
+      if (context.mounted) context.toast(l.defectMarkedToast);
+    } catch (err) {
+      if (context.mounted) context.toastError(err);
+    }
+  }
+
   Future<void> _deleteEntry(
     BuildContext context,
     WidgetRef ref,
@@ -107,7 +145,9 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
       return;
     }
     try {
+      if (!await _fitsChain(context, ref, e, 0) || !context.mounted) return;
       await ref.read(workRepositoryProvider).deleteEntry(e.id);
+      await returnFabric(ref, e);
     } catch (err) {
       if (context.mounted) context.toastError(err);
     }
@@ -125,6 +165,14 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
               },
               child: Text(ctx.l10n.editQuantity),
             ),
+            if (!e.inProgress && e.quantity > 1)
+              CupertinoActionSheetAction(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _markDefect(context, ref, e);
+                },
+                child: Text(ctx.l10n.markDefect),
+              ),
             CupertinoActionSheetAction(
               isDestructiveAction: true,
               onPressed: () {
@@ -265,9 +313,9 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                       ),
                     ),
                     for (final d in deptList)
-                      if (t.entries
-                              .where((e) => e.departmentId == d.id)
-                              .fold<int>(0, (a, e) => a + e.quantity)
+                      if (setCount(
+                            t.entries.where((e) => e.departmentId == d.id),
+                          )
                           case final n when n > 0)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),

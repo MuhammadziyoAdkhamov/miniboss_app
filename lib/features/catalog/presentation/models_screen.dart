@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../moliya/presentation/model_cost_card.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
@@ -20,6 +21,11 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/piece_rate_repository.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../moliya/data/cost_repository.dart';
+import '../../ombor/data/fabric_repository.dart';
+import '../../ombor/domain/fabric_models.dart';
+import '../data/model_details_repository.dart';
 import 'model_photo.dart';
 
 bool _isBoss(WidgetRef ref) => switch (ref.read(authProvider)) {
@@ -43,7 +49,8 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
     final catalog = ref.watch(catalogProvider);
     final boss = _isBoss(ref);
     final auth = ref.watch(authProvider);
-    final allBranches = auth is AuthLoggedIn &&
+    final allBranches =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return AppShell(
@@ -64,64 +71,66 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                     .where((m) => m.branchId == null || m.branchId == _branch)
                     .toList();
           return PageList(
-          withFab: true,
-          children: [
-            if (allBranches && branches.length > 1)
-              ChoiceGroup<int>(
-                choices: [
-                  Choice(0, l.allBranches),
-                  for (final b in branches)
-                    Choice(b.id, branchName(context, b.id, branches)),
-                ],
-                value: _branch,
-                onChanged: (v) => setState(() => _branch = v),
-              ),
-            if (models.isEmpty) const EmptyState(),
-            for (final model in models)
-              GoldCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                onTap: () => openModelForm(context, ref, model: model),
-                onLongPress: () => openModelForm(context, ref, model: model),
-                child: Row(
-                  children: [
-                    if (model.photo != null) ...[
-                      SizedBox(
-                        width: 56,
-                        child: ModelPhoto(modelId: model.id, height: 56),
-                      ),
-                      const SizedBox(width: 14),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.tr(model.name),
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (boss && model.rate != null)
-                            Text(
-                              l.pieceRate(fmtNum(model.rate)),
-                              style: TextStyle(color: context.appPalette.muted),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      CupertinoIcons.pencil,
-                      color: context.appPalette.chevron,
-                    ),
+            withFab: true,
+            children: [
+              if (allBranches && branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
+                    for (final b in branches)
+                      Choice(b.id, branchName(context, b.id, branches)),
                   ],
+                  value: _branch,
+                  onChanged: (v) => setState(() => _branch = v),
                 ),
-              ),
-          ],
-        );
+              if (models.isEmpty) const EmptyState(),
+              for (final model in models)
+                GoldCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  onTap: () => openModelForm(context, ref, model: model),
+                  onLongPress: () => openModelForm(context, ref, model: model),
+                  child: Row(
+                    children: [
+                      if (model.photo != null) ...[
+                        SizedBox(
+                          width: 56,
+                          child: ModelPhoto(modelId: model.id, height: 56),
+                        ),
+                        const SizedBox(width: 14),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.tr(model.name),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (boss && model.rate != null)
+                              Text(
+                                l.pieceRate(fmtNum(model.rate)),
+                                style: TextStyle(
+                                  color: context.appPalette.muted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        CupertinoIcons.pencil,
+                        color: context.appPalette.chevron,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
         },
       ),
     );
@@ -162,6 +171,48 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   );
   bool _busy = false;
   String? _newPhoto;
+
+  // Bos: kod, qo'shimcha xizmat, nastel (serverdagi tannarx hisobi uchun).
+  final _code = TextEditingController();
+  final _extraName = TextEditingController();
+  final _extraPrice = TextEditingController();
+  final _nastelKg = TextEditingController();
+  final _nastelPcs = TextEditingController();
+  int? _nastelFabric;
+
+  bool get _bossApi => _isBoss(ref) && ref.read(apiModeProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.model?.id;
+    if (id == null || !_bossApi) return;
+    ref.read(modelDetailsProvider.future).then((all) {
+      final d = all[id];
+      if (d == null || !mounted) return;
+      setState(() {
+        _code.text = d.code ?? '';
+        _extraName.text = d.extraName ?? '';
+        final p = d.extraPrice;
+        _extraPrice.text = p == null || p == Decimal.zero ? '' : '$p';
+        _nastelKg.text = d.nastelKg?.toString() ?? '';
+        _nastelPcs.text = d.nastelPcs?.toString() ?? '';
+        _nastelFabric = d.nastelFabricId;
+      });
+    }, onError: (_) {});
+  }
+
+  static Decimal? _num(TextEditingController c) =>
+      Decimal.tryParse(c.text.replaceAll(' ', '').replaceAll(',', '.'));
+
+  ModelDetails _details() => ModelDetails(
+    code: _code.text,
+    extraName: _extraName.text,
+    extraPrice: _num(_extraPrice),
+    nastelKg: _num(_nastelKg),
+    nastelPcs: int.tryParse(_nastelPcs.text.replaceAll(' ', '')),
+    nastelFabricId: _nastelFabric,
+  );
 
   /// Filial (0 — hamma filialga umumiy). Filialga biriktirilgan foydalanuvchi
   /// uchun tanlanmaydi: server o'z filialini qo'yadi.
@@ -206,6 +257,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   void dispose() {
     _name.dispose();
     _rate.dispose();
+    _code.dispose();
+    _extraName.dispose();
+    _extraPrice.dispose();
+    _nastelKg.dispose();
+    _nastelPcs.dispose();
     super.dispose();
   }
 
@@ -268,6 +324,15 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           return;
         }
       }
+      if (_bossApi && id != 0) {
+        try {
+          await saveModelDetails(ref, id, _details());
+          ref.invalidate(modelCostsProvider);
+        } catch (e) {
+          if (mounted) context.toastError(e);
+          return;
+        }
+      }
       if (_newPhoto != null && id != 0) {
         try {
           await repo.setModelPhoto(id, _newPhoto!);
@@ -303,6 +368,90 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  List<Widget> _bossFields(AppL10n l) {
+    const dec = TextInputType.numberWithOptions(decimal: true);
+    final fabrics = ref.watch(fabricsProvider).value ?? const <Fabric>[];
+    return [
+      const SizedBox(height: 14),
+      TextField(
+        controller: _code,
+        decoration: InputDecoration(labelText: l.modelCode),
+      ),
+      const SizedBox(height: 10),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: _extraName,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: l.extraService),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: TextField(
+              controller: _extraPrice,
+              keyboardType: dec,
+              decoration: InputDecoration(
+                labelText: l.extraServicePrice,
+                suffixText: l.som,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _nastelKg,
+              keyboardType: dec,
+              decoration: InputDecoration(labelText: l.nastelKg),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _nastelPcs,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: l.nastelPcs),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<int?>(
+        key: ValueKey(_nastelFabric),
+        initialValue: fabrics.any((f) => f.id == _nastelFabric)
+            ? _nastelFabric
+            : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: l.nastelFabric),
+        items: [
+          DropdownMenuItem<int?>(value: null, child: Text(l.notSelected)),
+          for (final f in fabrics)
+            DropdownMenuItem<int?>(
+              value: f.id,
+              child: Text(context.tr(f.name), overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => setState(() => _nastelFabric = v),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          l.nastelHint,
+          style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+        ),
+      ),
+    ];
   }
 
   @override
@@ -415,6 +564,12 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   label: Text(l.pieceRates),
                 ),
               ],
+              if (_bossApi) ..._bossFields(l),
+              // Bos: tannarx avtomatik (mato + ish haqi + umumiy xarajat).
+              if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
+                const SizedBox(height: 16),
+                ModelCostCard(modelId: m.id),
+              ],
               const SizedBox(height: 16),
               GoldButton(
                 label: l.save,
@@ -422,7 +577,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                 busy: _busy,
                 onPressed: _name.text.trim().isEmpty ? null : _save,
               ),
-              if (m != null) ...[
+              // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
+              if (m != null && _canPickBranch) ...[
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(

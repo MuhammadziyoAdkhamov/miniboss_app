@@ -96,6 +96,48 @@ abstract class AppL10n {
     Locale.fromSubtags(languageCode: 'uz', scriptCode: 'Cyrl'),
   ];
 
+  /// No description provided for @defectShort.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак'**
+  String get defectShort;
+
+  /// No description provided for @fabricInShort.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Келди'**
+  String get fabricInShort;
+
+  /// No description provided for @chainTaken.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кейинги бўлим бундан {n} тасини олган: ундан кам қилиб бўлмайди'**
+  String chainTaken(int n);
+
+  /// No description provided for @onlyBossEdits.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Фақат бос ёки админ ўзгартиради'**
+  String get onlyBossEdits;
+
+  /// No description provided for @fabricReturned.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қайтди'**
+  String get fabricReturned;
+
+  /// No description provided for @fabricTaken.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Олинган мато'**
+  String get fabricTaken;
+
+  /// No description provided for @fabricName.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато номи'**
+  String get fabricName;
+
   /// No description provided for @appTitle.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1095,31 +1137,31 @@ abstract class AppL10n {
   /// No description provided for @setPrice.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'1 комплект иш ҳақи'**
+  /// **'1 та маҳсулот иш ҳақи'**
   String get setPrice;
 
   /// No description provided for @setPriceAction.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Комплект нархини белгилаш'**
+  /// **'Маҳсулот нархини белгилаш'**
   String get setPriceAction;
 
   /// No description provided for @priceMustBePositive.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Комплект иш ҳақи 0 дан катта бўлиши керак.'**
+  /// **'Иш ҳақи 0 дан катта бўлиши керак.'**
   String get priceMustBePositive;
 
   /// No description provided for @setPriceHint.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Ҳар бир босқич ишчиси 1 комплект (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.'**
+  /// **'Ҳар бир босқич ишчиси 1 та маҳсулот (иштон + кофта + костюм) учун шу нархни олади. Нарх қисмларга ўзи бўлинади.'**
   String get setPriceHint;
 
   /// No description provided for @departmentsNeedBranch.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин комплект нархини киритинг.'**
+  /// **'Аввал ҳар бир бўлимни ўз филиалига бириктиринг, кейин нархни киритинг.'**
   String get departmentsNeedBranch;
 
   /// No description provided for @noPriceTargets.
@@ -1193,6 +1235,36 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'{qty} {unit} × {price} = {sum} сўм'**
   String fabricCalc(Object price, Object qty, Object sum, Object unit);
+
+  /// No description provided for @stateInProgress.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жараёнда'**
+  String get stateInProgress;
+
+  /// No description provided for @stateDone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қабул қилинди'**
+  String get stateDone;
+
+  /// No description provided for @fabricPerPiece.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 донага: {kg} кг мато'**
+  String fabricPerPiece(String kg);
+
+  /// No description provided for @changeQty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сонини ўзгартириш'**
+  String get changeQty;
+
+  /// No description provided for @noteOptional.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Номи ёки изоҳ (ихтиёрий)'**
+  String get noteOptional;
 
   /// No description provided for @fabricQty.
   ///
@@ -2685,7 +2757,7 @@ abstract class AppL10n {
   /// No description provided for @profitHint.
   ///
   /// In uz_Cyrl, this message translates to:
-  /// **'Тушум − чиқим (мато, тўланган ойлик, бозорлик)'**
+  /// **'Тушум − чиқим (мато, қилинган иш ҳақи, бозорлик)'**
   String get profitHint;
 
   /// No description provided for @debtNow.
@@ -2783,6 +2855,564 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ранги'**
   String get whColor;
+
+  /// No description provided for @kpiSold.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотилди'**
+  String get kpiSold;
+
+  /// No description provided for @salaryDue.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ойлик берилиши керак'**
+  String get salaryDue;
+
+  /// No description provided for @attention.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Диққат'**
+  String get attention;
+
+  /// No description provided for @productionByBranch.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Филиаллар бўйича иш'**
+  String get productionByBranch;
+
+  /// No description provided for @branch.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Филиал'**
+  String get branch;
+
+  /// No description provided for @tapBranchHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Филиални боссангиз — ҳамма бўлимлари чиқади'**
+  String get tapBranchHint;
+
+  /// No description provided for @laborCost.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш ҳақи (қилинган иш)'**
+  String get laborCost;
+
+  /// No description provided for @topModels.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Энг кўп сотилган моделлар'**
+  String get topModels;
+
+  /// No description provided for @vsPrevious.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{change} олдинги даврга нисбатан'**
+  String vsPrevious(Object change);
+
+  /// No description provided for @menuMain.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Асосий ойна'**
+  String get menuMain;
+
+  /// No description provided for @menuSales.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотув тарихи'**
+  String get menuSales;
+
+  /// No description provided for @menuFinance.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Молия'**
+  String get menuFinance;
+
+  /// No description provided for @menuProduction.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ишлаб чиқариш'**
+  String get menuProduction;
+
+  /// No description provided for @menuSettings.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Созламалар'**
+  String get menuSettings;
+
+  /// No description provided for @financeReport.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳисобот: фойда, тушум, чиқим'**
+  String get financeReport;
+
+  /// No description provided for @expensesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Харажатлар'**
+  String get expensesTitle;
+
+  /// No description provided for @overall.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Умумий'**
+  String get overall;
+
+  /// No description provided for @usdRate.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Доллар курси'**
+  String get usdRate;
+
+  /// No description provided for @usdRateValue.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 \$ = {rate} сўм'**
+  String usdRateValue(Object rate);
+
+  /// No description provided for @usdRateCbu.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Марказий банк курси, {date}'**
+  String usdRateCbu(Object date);
+
+  /// No description provided for @usdRateManual.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қўлда киритилган, {date}'**
+  String usdRateManual(Object date);
+
+  /// No description provided for @usdRateMissing.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Курс олинмади: интернетни текширинг ёки қўлда киритинг'**
+  String get usdRateMissing;
+
+  /// No description provided for @usdRateEdit.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Курсни ўзгартириш'**
+  String get usdRateEdit;
+
+  /// No description provided for @profitHintExact.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тушум − сотилганлар таннархи − харажатлар'**
+  String get profitHintExact;
+
+  /// No description provided for @cashFlow.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Пул оқими'**
+  String get cashFlow;
+
+  /// No description provided for @cashFlowHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тушум − мато харид − тўланган ойлик − харажатлар'**
+  String get cashFlowHint;
+
+  /// No description provided for @costOfSales.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотилганлар таннархи'**
+  String get costOfSales;
+
+  /// No description provided for @defectsCost.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак мато'**
+  String get defectsCost;
+
+  /// No description provided for @processTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жараён (ҳозир)'**
+  String get processTitle;
+
+  /// No description provided for @processInWork.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'ишда {n}'**
+  String processInWork(Object n);
+
+  /// No description provided for @processDone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'тайёр {n}'**
+  String processDone(Object n);
+
+  /// No description provided for @processEmpty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳозир ишда ҳеч нарса йўқ'**
+  String get processEmpty;
+
+  /// No description provided for @cuttingNow.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичиляпти'**
+  String get cuttingNow;
+
+  /// No description provided for @uncostedWarn.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та сотувда таннарх номаълум (мато нархи ёки бичув ёзилмаган)'**
+  String uncostedWarn(Object n);
+
+  /// No description provided for @expenseKind.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тури'**
+  String get expenseKind;
+
+  /// No description provided for @expenseKindRent.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ижара'**
+  String get expenseKindRent;
+
+  /// No description provided for @expenseKindUtilities.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Свет, газ, сув'**
+  String get expenseKindUtilities;
+
+  /// No description provided for @expenseKindMarket.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бозорлик'**
+  String get expenseKindMarket;
+
+  /// No description provided for @expenseKindOther.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бошқа'**
+  String get expenseKindOther;
+
+  /// No description provided for @currencySom.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'сўм'**
+  String get currencySom;
+
+  /// No description provided for @currencyUsd.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'\$'**
+  String get currencyUsd;
+
+  /// No description provided for @inUsd.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{usd} \$'**
+  String inUsd(Object usd);
+
+  /// No description provided for @materialPerPiece.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато (1 донага)'**
+  String get materialPerPiece;
+
+  /// No description provided for @laborPerPiece.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш ҳақи (1 донага)'**
+  String get laborPerPiece;
+
+  /// No description provided for @overheadPerPiece.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Умумий харажат (1 донага, ўтган ой)'**
+  String get overheadPerPiece;
+
+  /// No description provided for @costPrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннарх (1 дона)'**
+  String get costPrice;
+
+  /// No description provided for @setCostPrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Комплект таннархи ({n} қисм)'**
+  String setCostPrice(Object n);
+
+  /// No description provided for @estimated.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'тахминий'**
+  String get estimated;
+
+  /// No description provided for @costNotReady.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннарх ҳали ҳисобланмади: мато нархи ва бичув керак'**
+  String get costNotReady;
+
+  /// No description provided for @modelProfitTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Моделлар бўйича фойда'**
+  String get modelProfitTitle;
+
+  /// No description provided for @soldPcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'сотилди {n}'**
+  String soldPcs(Object n);
+
+  /// No description provided for @stockValue.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Омбордаги тайёр маҳсулот қиймати'**
+  String get stockValue;
+
+  /// No description provided for @fabricValue.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Омбордаги мато қиймати'**
+  String get fabricValue;
+
+  /// No description provided for @rawMaterials.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Хомашё (мато)'**
+  String get rawMaterials;
+
+  /// No description provided for @productsTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Маҳсулотлар'**
+  String get productsTitle;
+
+  /// No description provided for @whereWhat.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нима қаерда'**
+  String get whereWhat;
+
+  /// No description provided for @belowCostWarn.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннархдан арзон: {cost} дан кам'**
+  String belowCostWarn(Object cost);
+
+  /// No description provided for @nastelKg.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 настел, кг'**
+  String get nastelKg;
+
+  /// No description provided for @nastelPcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'1 настелда дона'**
+  String get nastelPcs;
+
+  /// No description provided for @nastelHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичув ҳали йўқ бўлса — таннарх шу бўйича тахминан'**
+  String get nastelHint;
+
+  /// No description provided for @extraService.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қўшимча хизмат'**
+  String get extraService;
+
+  /// No description provided for @modelCode.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Модел коди'**
+  String get modelCode;
+
+  /// No description provided for @overheadInfoHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Маълумот учун: ўтган ой харажати ÷ қадоқланган дона. Таннархга қўшилмайди — фойдадан алоҳида айирилади.'**
+  String get overheadInfoHint;
+
+  /// No description provided for @costPriceIs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннарх: {cost} сўм'**
+  String costPriceIs(String cost);
+
+  /// No description provided for @costAndProfit.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннарх: {cost} сўм · фойда: {profit} сўм'**
+  String costAndProfit(String cost, String profit);
+
+  /// No description provided for @kitPriceEdit.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Комплект нархи'**
+  String get kitPriceEdit;
+
+  /// No description provided for @defectsQuestion.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак борми?'**
+  String get defectsQuestion;
+
+  /// No description provided for @defectsPcs.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак (дона)'**
+  String get defectsPcs;
+
+  /// No description provided for @defectsTooMany.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак {n} донадан кам бўлиши керак'**
+  String defectsTooMany(int n);
+
+  /// No description provided for @extraServicePrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Хизмат нархи'**
+  String get extraServicePrice;
+
+  /// No description provided for @nastelFabric.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Настел матоси'**
+  String get nastelFabric;
+
+  /// No description provided for @notSelected.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Танланмаган'**
+  String get notSelected;
+
+  /// No description provided for @stageBusyCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жараёнда'**
+  String get stageBusyCaption;
+
+  /// No description provided for @acceptedTodayCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун қабул: {n}'**
+  String acceptedTodayCaption(int n);
+
+  /// No description provided for @branchTodayTotalCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун, барча бўлимлар жами'**
+  String get branchTodayTotalCaption;
+
+  /// No description provided for @branchTableHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Рақам — танланган даврда шу босқичда қабул қилинган комплект сони.'**
+  String get branchTableHint;
+
+  /// No description provided for @modelInfo.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Модел маълумоти'**
+  String get modelInfo;
+
+  /// No description provided for @noPricesYet.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нархлар ҳали белгиланмаган'**
+  String get noPricesYet;
+
+  /// No description provided for @defectsTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Браклар'**
+  String get defectsTitle;
+
+  /// No description provided for @defectsOpenTab.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилмаган'**
+  String get defectsOpenTab;
+
+  /// No description provided for @defectsFixedTab.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилган'**
+  String get defectsFixedTab;
+
+  /// No description provided for @defectsNone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак йўқ'**
+  String get defectsNone;
+
+  /// No description provided for @defectsFixedNone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилган брак ҳали йўқ'**
+  String get defectsFixedNone;
+
+  /// No description provided for @markDefect.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак деб белгилаш'**
+  String get markDefect;
+
+  /// No description provided for @markDefectAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нечта дона брак?'**
+  String get markDefectAsk;
+
+  /// No description provided for @markFixed.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилди'**
+  String get markFixed;
+
+  /// No description provided for @markFixedAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нечта дона тузатилди?'**
+  String get markFixedAsk;
+
+  /// No description provided for @defectMarkedToast.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Брак белгиланди'**
+  String get defectMarkedToast;
+
+  /// No description provided for @defectFixedToast.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилди: дона яроқли бўлди'**
+  String get defectFixedToast;
+
+  /// No description provided for @fixedNoPayNote.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилган донага иш ҳақи ёзилмайди'**
+  String get fixedNoPayNote;
+
+  /// No description provided for @defectOpenCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилмаган брак: {n} дона'**
+  String defectOpenCount(int n);
+
+  /// No description provided for @defectFixedCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилган: {n} дона'**
+  String defectFixedCount(int n);
+
+  /// No description provided for @defectMax.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Энг кўпи {n} дона'**
+  String defectMax(int n);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

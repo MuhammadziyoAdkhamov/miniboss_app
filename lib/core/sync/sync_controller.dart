@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/xarajat/data/expense_repository.dart';
 import '../../features/buyurtma/data/order_repository.dart';
 import '../../features/ish_yozish/data/work_repository.dart';
+import '../../features/moliya/data/cost_repository.dart';
+import '../../features/moliya/data/finance_repository.dart';
+import '../../features/moliya/data/profit_provider.dart';
 import '../../features/ombor/data/fabric_repository.dart';
 import '../../features/oylik/data/salary_repository.dart';
 import '../../features/sotuv/data/sale_repository.dart';
@@ -170,6 +173,14 @@ class SyncController extends Notifier<SyncState> {
     ref.invalidate(periodsProvider);
     ref.invalidate(salaryReportProvider);
     ref.invalidate(mySalaryProvider);
+    // Bos raqamlari (foyda, tushum, xarajat, tannarx) ham darrov yangilanadi.
+    ref.invalidate(expensesProvider);
+    ref.invalidate(modelCostsProvider);
+    ref.invalidate(profitReportProvider);
+    ref.invalidate(stockValueProvider);
+    ref.invalidate(processProvider);
+    ref.invalidate(financeProvider);
+    ref.invalidate(previousSalesProvider);
   }
 
   Future<void> requestSync() => _service.syncAll();

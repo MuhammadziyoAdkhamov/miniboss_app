@@ -55,6 +55,51 @@ class Worker {
   final bool active;
 }
 
+const progressMark = '[J]';
+
+/// Bichuvda olingan mato izoh oxirida: `[M:mato_id:kg]`. Server yozuvni
+/// matoga bog'lamaydi — yozuv o'chirilsa, mato shu belgi bo'yicha omborga
+/// avtomatik qaytariladi.
+String fabricTag(int fabricId, Decimal kg) => '[M:$fabricId:$kg]';
+final _fabricTagRe = RegExp(r'\s*\[M:(\d+):([0-9.]+)\]\s*$');
+
+/// Qo'lda yozilgan izoh belgisi (eski yozuvlardagi qism nomidan ajratish uchun).
+const userNoteMark = '✎';
+
+/// Bitta mahsulot = bitta son: kostyum, kofta, ishton qo'shilmaydi. Guruh
+/// (bo'lim, model, rang, razmer, kun, holat) ichida qismlar bo'yicha eng katta
+/// son olinadi. Pul hisobida ISHLATILMAYDI.
+List<WorkEntry> collapseSets(
+  Iterable<WorkEntry> entries, {
+  bool byWorker = false,
+}) {
+  final groups = <Object, Map<int, int>>{};
+  final first = <Object, WorkEntry>{};
+  for (final e in entries) {
+    final key = (
+      byWorker ? e.workerId : 0,
+      e.departmentId,
+      e.modelId,
+      e.colorId,
+      e.sizeId,
+      e.date,
+      e.inProgress,
+    );
+    first.putIfAbsent(key, () => e);
+    final types = groups.putIfAbsent(key, () => {});
+    types[e.typeId] = (types[e.typeId] ?? 0) + e.quantity;
+  }
+  return [
+    for (final MapEntry(:key, :value) in groups.entries)
+      first[key]!.copyWith(
+        quantity: value.values.reduce((a, b) => a > b ? a : b),
+      ),
+  ];
+}
+
+int setCount(Iterable<WorkEntry> entries) =>
+    collapseSets(entries).fold(0, (a, e) => a + e.quantity);
+
 class WorkEntry {
   const WorkEntry({
     required this.id,
@@ -67,7 +112,7 @@ class WorkEntry {
     this.sizeId,
     required this.quantity,
     this.recordedAt,
-    this.note,
+    String? note,
     this.orderId,
     this.writerId,
     this.pending = false,
@@ -75,7 +120,10 @@ class WorkEntry {
     this.cut,
     this.price,
     this.amount,
-  });
+    this.defects = 0,
+    this.repaired = 0,
+    this.repairedOn,
+  }) : rawNote = note;
   final int id;
   final DateTime date;
   final int workerId;
@@ -84,6 +132,12 @@ class WorkEntry {
   /// narx qo'yilmagan bo'lsa 0.
   final Decimal? price;
   final Decimal? amount;
+
+  /// Qabulda brak chiqqan va hali tuzatilmagan dona (`brak_soni`), tuzatilgani (`tuzatilgan_soni`).
+  /// [quantity] yaroqli donani o'z ichiga oladi (tuzatilgani ham), ish haqi esa tuzatilganga yozilmaydi.
+  final int defects;
+  final int repaired;
+  final DateTime? repairedOn;
 
   /// Kim yozgan (boshqaruvchi id).
   final int? writerId;
@@ -94,7 +148,34 @@ class WorkEntry {
   final int? sizeId;
   final int quantity;
   final DateTime? recordedAt;
-  final String? note;
+
+  /// Serverdagi izoh: boshida holat belgisi ([progressMark]) bo'lishi mumkin —
+  /// serverda alohida holat maydoni yo'q.
+  final String? rawNote;
+
+  bool get inProgress => rawNote?.startsWith(progressMark) ?? false;
+
+  /// Bichuvda olingan mato (izohdagi [fabricTag] belgisidan).
+  ({int fabricId, Decimal kg})? get fabricUse {
+    final m = _fabricTagRe.firstMatch(rawNote ?? '');
+    if (m == null) return null;
+    final kg = Decimal.tryParse(m.group(2)!);
+    return kg == null ? null : (fabricId: int.parse(m.group(1)!), kg: kg);
+  }
+
+  /// Mato belgisi o'zgarmasdan saqlanishi uchun (holat almashtirilganda).
+  String get fabricSuffix =>
+      _fabricTagRe.firstMatch(rawNote ?? '')?.group(0)?.trim() ?? '';
+
+  /// Izoh holat va mato belgilarisiz.
+  String? get note {
+    if (!inProgress && !_fabricTagRe.hasMatch(rawNote ?? '')) return rawNote;
+    var t = (rawNote ?? '').replaceFirst(_fabricTagRe, '');
+    if (inProgress) t = t.substring(progressMark.length);
+    t = t.trim();
+    return t.isEmpty ? null : t;
+  }
+
   final int? orderId;
 
   /// Bichuv marker rasmi: server `marker_rasm` (`markerlar/NOM`), demo'da fayl.
@@ -124,7 +205,7 @@ class WorkEntry {
     sizeId: sizeId,
     quantity: quantity ?? this.quantity,
     recordedAt: recordedAt,
-    note: note ?? this.note,
+    note: note ?? rawNote,
     orderId: orderId,
     writerId: writerId,
     pending: pending,
@@ -132,6 +213,9 @@ class WorkEntry {
     cut: cut,
     price: price,
     amount: amount,
+    defects: defects,
+    repaired: repaired,
+    repairedOn: repairedOn,
   );
 }
 
@@ -206,6 +290,8 @@ class WorkDraft {
     this.note,
     this.orderId,
     this.cut,
+    this.cutGroup,
+    this.fabricId,
   });
   final int workerId;
   final int departmentId;
@@ -217,6 +303,28 @@ class WorkDraft {
   final String? note;
   final int? orderId;
   final CutDetails? cut;
+
+  /// Bitta kesishdagi hamma yozuvlar (qism, rang) uchun bir xil uuid —
+  /// server matoni shu guruhdagi qismlarga bo'ladi (tannarx).
+  final String? cutGroup;
+
+  /// Kesishda olingan mato (faqat birinchi yozuvda, kg bilan birga).
+  final int? fabricId;
+
+  WorkDraft withNote(String note) => WorkDraft(
+    workerId: workerId,
+    departmentId: departmentId,
+    modelId: modelId,
+    typeId: typeId,
+    colorId: colorId,
+    sizeId: sizeId,
+    quantity: quantity,
+    note: note.trim(),
+    orderId: orderId,
+    cut: cut,
+    cutGroup: cutGroup,
+    fabricId: fabricId,
+  );
 }
 
 class WorkerDay {
@@ -245,7 +353,7 @@ class TodayEntries {
   const TodayEntries({required this.entries});
   final List<WorkEntry> entries;
   int get count => entries.length;
-  int get total => entries.fold(0, (a, e) => a + e.quantity);
+  int get total => setCount(entries);
 }
 
 /// Bitta tarkib yozuvi: nom + rang + soni. [entryId] bo'lsa — tahrirlanadi.
@@ -279,7 +387,18 @@ class ModelWork {
   final Decimal? rate;
   final Decimal? earned;
 
-  int get quantity => items.fold(0, (a, e) => a + e.quantity);
+  int get quantity {
+    final byColor = <int?, Map<int?, int>>{};
+    for (final i in items) {
+      final types = byColor.putIfAbsent(i.colorId, () => {});
+      types[i.typeId] = (types[i.typeId] ?? 0) + i.quantity;
+    }
+    return byColor.values.fold(
+      0,
+      (a, t) => a + t.values.reduce((x, y) => x > y ? x : y),
+    );
+  }
+
   Decimal? get sum =>
       earned ?? (rate == null ? null : rate! * Decimal.fromInt(quantity));
 }

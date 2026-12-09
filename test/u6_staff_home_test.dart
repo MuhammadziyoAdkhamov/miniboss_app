@@ -132,11 +132,13 @@ void main() {
       await tester.pumpAndSettle();
       final l = AppL10n.of(tester.element(find.byType(HomeScreen)));
 
-      expect(find.text(l.byBranches), findsOneWidget);
+      // Bos sahifasi (BossOverview): foyda, tayyor mahsulot, filiallar
+      // bo'yicha ish jadvali va menyu kataklari.
+      expect(find.text('Фойда'), findsOneWidget);
+      expect(find.text(l.readyStock), findsOneWidget);
+      expect(find.text('Филиаллар бўйича иш'), findsOneWidget);
       expect(find.text('1-филиал'), findsOneWidget);
-      expect(find.text('2-филиал'), findsOneWidget);
-      expect(find.text(l.finance), findsNWidgets(2));
-      expect(find.text(l.bossManagement), findsOneWidget);
+      expect(find.text('Ҳисоботлар'), findsOneWidget);
       expect(find.text(l.workWriteTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

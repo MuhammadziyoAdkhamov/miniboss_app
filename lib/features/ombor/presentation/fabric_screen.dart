@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/finance/currency_rate.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
@@ -34,9 +35,10 @@ class FabricScreen extends ConsumerWidget {
       (FabricAction.receive, l.fabricReceived),
       (FabricAction.toCutting, l.toCutting),
       (FabricAction.defect, l.defectWrite),
+      (FabricAction.returned, l.fabricReturned),
     ];
     return DefaultTabController(
-      length: wide ? 3 : 4,
+      length: wide ? 4 : 5,
       child: AppShell(
         title: l.warehouse,
         activePath: Routes.fabric,
@@ -93,13 +95,13 @@ class _StockCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Inventarizatsiya (/ombor/tuzatish) — faqat bos.
+    // Inventarizatsiya (/ombor/tuzatish) — bos va asosiy boshqaruvchi.
     final auth = ref.watch(authProvider);
-    final canCorrect = auth is AuthLoggedIn && auth.user.role == Role.bos;
-    // Filialsiz (bos/admin) — mato qaysi filialniki ekani ko'rinadi.
-    final showBranch =
+    final canCorrect =
         auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
+    // Filialsiz (bos/admin) — mato qaysi filialniki ekani ko'rinadi.
+    final showBranch = auth is AuthLoggedIn && auth.user.picksBranch;
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return SectionCard(
       title: context.l10n.fabricStock,
@@ -111,16 +113,39 @@ class _StockCard extends ConsumerWidget {
             for (final f in list)
               InkWell(
                 onTap: canCorrect ? () => _correct(context, ref, f) : null,
+                onLongPress: () => _editFabric(context, ref, f),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          showBranch && f.branchId != null
-                              ? '${context.tr(f.name)} · ${branchName(context, f.branchId!, branches)}'
-                              : context.tr(f.name),
-                          style: const TextStyle(fontSize: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              showBranch && f.branchId != null
+                                  ? '${context.tr(f.name)} · ${branchName(context, f.branchId!, branches)}'
+                                  : context.tr(f.name),
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            // Balans: келди − бичувга − брак = қолдиқ.
+                            if (f.received != null)
+                              Text(
+                                [
+                                  '${context.l10n.fabricInShort} ${fmtNum(f.received!)}',
+                                  if (f.toCutting case final x?
+                                      when x > Decimal.zero)
+                                    '${context.l10n.toCutting} ${fmtNum(x)}',
+                                  if (f.defect case final x?
+                                      when x > Decimal.zero)
+                                    '${context.l10n.defectShort} ${fmtNum(x)}',
+                                ].join(' · '),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: context.appPalette.muted,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       Text(
@@ -183,13 +208,80 @@ class _StockCard extends ConsumerWidget {
   }
 }
 
+/// Uzoq bosilganda: nomini o'zgartirish yoki o'chirish (tasdiq bilan).
+Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
+  final l = context.l10n;
+  final name = TextEditingController(text: context.tr(f.name));
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(ctx).bottom,
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: name,
+              autofocus: true,
+              style: const TextStyle(fontSize: 20),
+              decoration: InputDecoration(labelText: l.fabricName),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'save'),
+              child: Text(l.save),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: ctx.appPalette.danger,
+                side: BorderSide(color: ctx.appPalette.danger),
+              ),
+              onPressed: () => Navigator.pop(ctx, 'delete'),
+              icon: const Icon(CupertinoIcons.delete),
+              label: Text(l.delete),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  final text = name.text.trim();
+  name.dispose();
+  if (action == null || !context.mounted) return;
+  final repo = ref.read(fabricRepositoryProvider);
+  try {
+    if (action == 'delete') {
+      if (!await confirmDialog(
+            context,
+            l.deleteQuestion,
+            confirmLabel: l.delete,
+          ) ||
+          !context.mounted) {
+        return;
+      }
+      await repo.deleteFabric(f.id);
+    } else if (text.length >= 2) {
+      await repo.renameFabric(f, text);
+    }
+  } catch (e) {
+    if (context.mounted) context.toastError(e);
+  }
+}
+
 /// Qoldiqni haqiqiy sanoq bo'yicha tuzatadi: haqiqiy miqdor va sabab so'raladi.
 Future<void> _correct(BuildContext context, WidgetRef ref, Fabric f) async {
   final l = context.l10n;
   final auth = ref.read(authProvider);
-  final canChooseBranch =
-      auth is AuthLoggedIn &&
-      (auth.user.role == Role.bos || auth.user.role == Role.admin);
+  final canChooseBranch = auth is AuthLoggedIn && auth.user.picksBranch;
   var branchId = canChooseBranch
       ? f.branchId
       : auth is AuthLoggedIn
@@ -258,9 +350,7 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
   final name = TextEditingController();
   int? color;
   final auth = ref.read(authProvider);
-  final canChooseBranch =
-      auth is AuthLoggedIn &&
-      (auth.user.role == Role.bos || auth.user.role == Role.admin);
+  final canChooseBranch = auth is AuthLoggedIn && auth.user.picksBranch;
   var branchId = auth is AuthLoggedIn ? auth.user.branch : null;
   if (auth is AuthLoggedIn &&
       !canChooseBranch &&
@@ -399,6 +489,9 @@ class _FabricFormState extends ConsumerState<_FabricForm>
   final _qty = TextEditingController();
   final _price = TextEditingController();
 
+  /// Narx dollarda kiritilyaptimi (kurs avtomatik).
+  bool _usd = false;
+
   /// Kirimdagi o'lcham: uzunligi (m), eni (sm), soni. Serverda alohida
   /// maydon yo'q — izohga yoziladi ("5 м · 90 см · 12 та").
   final _length = TextEditingController();
@@ -447,9 +540,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     setState(() => _busy = true);
     try {
       final auth = ref.read(authProvider);
-      final canChooseBranch =
-          auth is AuthLoggedIn &&
-          (auth.user.role == Role.bos || auth.user.role == Role.admin);
+      final canChooseBranch = auth is AuthLoggedIn && auth.user.picksBranch;
       final fabric = ref
           .read(fabricsProvider)
           .value
@@ -480,6 +571,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
       final withPrice =
           widget.action == FabricAction.receive &&
           _price.text.trim().isNotEmpty;
+      final rate = _usd ? ref.read(usdRateProvider).value : null;
+      if (withPrice && _usd && rate == null) {
+        if (mounted) context.toast(context.l10n.usdRateMissing);
+        return;
+      }
+      final entered = withPrice ? _num(_price) : null;
       await ref
           .read(fabricRepositoryProvider)
           .submit(
@@ -487,7 +584,13 @@ class _FabricFormState extends ConsumerState<_FabricForm>
             _fabric!,
             parseQty(_qty.text)!,
             branchId: branchId,
-            price: withPrice ? _num(_price) : null,
+            price: entered == null
+                ? null
+                : rate == null
+                ? entered
+                : rate.toSom(entered),
+            usdPrice: rate == null ? null : entered,
+            rate: rate?.rate,
             orderId: widget.action == FabricAction.toCutting ? _order : null,
             note: [
               if (widget.action == FabricAction.receive) _dims,
@@ -514,9 +617,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     super.build(context);
     final l = context.l10n;
     final state = ref.watch(authProvider);
-    final canChooseBranch =
-        state is AuthLoggedIn &&
-        (state.user.role == Role.bos || state.user.role == Role.admin);
+    final canChooseBranch = state is AuthLoggedIn && state.user.picksBranch;
     final branchesState = ref.watch(branchesProvider);
     final branches = branchesState.value ?? const <Branch>[];
     // Narxni bozordan olib kelgan omborchi ham, bos ham yozadi.
@@ -538,7 +639,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     final qty = parseQty(_qty.text);
     final price = _num(_price);
     final unit = fabric == null ? '' : _unit(context, fabric.unit);
-    final outgoing = widget.action != FabricAction.receive;
+    final outgoing = !widget.action.incoming;
     final overStock =
         outgoing && fabric != null && qty != null && qty > fabric.stock;
     final remains = outgoing && fabric != null && qty != null && !overStock
@@ -765,6 +866,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 10),
+                ChoiceGroup<bool>(
+                  choices: [Choice(false, l.currencySom), Choice(true, l.currencyUsd)],
+                  value: _usd,
+                  onChanged: (v) => setState(() => _usd = v),
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _price,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -774,10 +881,32 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: l.unitPrice,
-                    suffixText: l.som,
+                    suffixText: _usd ? l.currencyUsd : l.som,
+                    helperText: !_usd
+                        ? null
+                        : switch (ref.watch(usdRateProvider).value) {
+                            final r? => l.usdRateValue(fmtNum(r.rate)),
+                            null => l.usdRateMissing,
+                          },
                   ),
                 ),
-                if (qty != null && price != null)
+                if (_usd &&
+                    qty != null &&
+                    price != null &&
+                    ref.watch(usdRateProvider).value != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      '${fmtNum(qty * price)} \$ = '
+                      '${somText(context, ref.watch(usdRateProvider).value!.toSom(qty * price).round())}',
+                      style: TextStyle(
+                        color: context.appPalette.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 17,
+                      ),
+                    ),
+                  )
+                else if (qty != null && price != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(

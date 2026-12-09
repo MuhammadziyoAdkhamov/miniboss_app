@@ -32,6 +32,9 @@ void main() {
       ]);
     await tester.pumpWidget(_app(const SaleScreen(), Role.admin, store));
     await tester.pumpAndSettle();
+    // Admin qaysi filial sotayotganini tanlaydi.
+    await tester.tap(find.text('1-филиал'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('901'));
     await tester.pumpAndSettle();
