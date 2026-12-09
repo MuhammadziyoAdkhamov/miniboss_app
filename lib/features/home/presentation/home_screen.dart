@@ -28,7 +28,6 @@ import '../../buyurtma/domain/order_models.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
-import '../../ish_yozish/presentation/small_store_screen.dart';
 import '../../ombor/data/fabric_repository.dart';
 import '../../ombor/domain/fabric_models.dart';
 import '../../oylik/domain/salary_models.dart';
@@ -431,11 +430,12 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
 
 (IconData, Color) _chainStyle(ChainStep step) => switch (step) {
   ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
+  ChainStep.averlok => (Icons.warehouse_rounded, const Color(0xFF5E7A9A)),
   ChainStep.sewing => (Icons.checkroom, AppColors.blue),
+  ChainStep.raspa => (Icons.design_services_rounded, AppColors.pink),
   ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
   ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
   ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
-  ChainStep.smallStore => (Icons.warehouse_rounded, const Color(0xFF1C1F4A)),
 };
 
 /// Bo'lim kartasi bosilganda: hamma bo'lim uchun bitta ekran (ishchilar,
@@ -508,7 +508,7 @@ Future<void> _addStep(
   }
 }
 
-/// Bichuv, Tikuv, Kichik ombor, Chistka, Dazmol, Upakovka bo'limlarini tartib
+/// Bichuv, Averlok, Chok, Raspa, Chistka, Dazmol, Upakovka bo'limlarini tartib
 /// bilan yaratadi (Upakovka — yakuniy: sotuv qoldig'i shundan).
 Future<void> _createChain(BuildContext context, WidgetRef ref) async {
   if (!await confirmDialog(context, context.l10n.createChainAsk)) return;
@@ -517,14 +517,7 @@ Future<void> _createChain(BuildContext context, WidgetRef ref) async {
   if (branchId == null || !context.mounted) return;
   final repo = ref.read(workRepositoryProvider);
   try {
-    for (final step in const [
-      ChainStep.cutting,
-      ChainStep.sewing,
-      ChainStep.smallStore,
-      ChainStep.cleaning,
-      ChainStep.ironing,
-      ChainStep.packaging,
-    ]) {
+    for (final step in ChainStep.values) {
       await repo.createDepartment(
         chainStepNames[step]!,
         isFinal: step == ChainStep.packaging,
@@ -586,12 +579,11 @@ class _ChainGrid extends ConsumerWidget {
       value: ref.watch(stockChainProvider),
       onRetry: () => ref.invalidate(stockChainProvider),
       builder: (chain) {
-        // Bichilgan → Tikuv → Chistka → Dazmol → Upakovka, pastda kichik
-        // ombor. Bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
+        // Bichuv → Averlok → Chok → Raspa → Chistka → Dazmol → Upakovka.
+        // Bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
         final byStep = {for (final s in chain.steps) s.step: s};
         final auth = ref.watch(authProvider);
         final branch = auth is AuthLoggedIn ? auth.user.branch : null;
-        final store = chain.smallStoreOf(branch);
         final packing = chain.packagingDepartment;
         // Filialdagi bo'limlar (admin — hammasi): karta bosilsa shu
         // bo'limning bitta ekrani ochiladi.
@@ -644,25 +636,12 @@ class _ChainGrid extends ConsumerWidget {
             title: step == ChainStep.cutting
                 ? l.cutStock
                 : context.tr(s.department.baseName),
-            value: l.pcsShort(
-              step == ChainStep.smallStore ? s.balance : busyNow(group),
-            ),
-            caption: step == ChainStep.smallStore
-                ? null
-                : step == ChainStep.cutting
+            value: l.pcsShort(busyNow(group)),
+            caption: step == ChainStep.cutting
                 ? l.cuttingNow
                 : l.stageBusyCaption,
-            today: step == ChainStep.smallStore
-                ? (s.today > 0 ? l.todayPlus(s.today) : null)
-                : l.acceptedTodayCaption(accepted),
-            onTap: step == ChainStep.smallStore
-                ? () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          SmallStoreScreen(department: store ?? s.department),
-                    ),
-                  )
-                : () => _openDepartment(context, ref, depsOf(step)),
+            today: l.acceptedTodayCaption(accepted),
+            onTap: () => _openDepartment(context, ref, depsOf(step)),
           );
         }
 
@@ -682,8 +661,7 @@ class _ChainGrid extends ConsumerWidget {
                 today: l.acceptedTodayCaption(chain.packedToday),
                 onTap: () => _openDepartment(context, ref, depsOf(step)),
               )
-            else if (chain.missing.contains(step) &&
-                step != ChainStep.smallStore)
+            else if (chain.missing.contains(step))
               _ChainTile(
                 icon: _chainStyle(step).$1,
                 color: const Color(0xFF8E8E93),

@@ -1,3 +1,5 @@
+> **Eskirgan (2026-12-09).** Amaldagi hujjat: [BACKEND_TOLIQ.md](BACKEND_TOLIQ.md).
+
 # Backend uchun talablar (ilovadan bajarib bo'lmaydigan ishlar)
 
 Sana: 2026-12-06. Ustuvorlik bo'yicha. Parol yoki telefon raqamlari bu faylda yo'q.

@@ -8,7 +8,8 @@ const averlok = Department(126, 'Аверлок', branchId: 1);
 const chistka = Department(127, 'Чистка', branchId: 1);
 const dazmol = Department(128, 'Дазмол', branchId: 1);
 const upakovka = Department(129, 'Упаковка', isFinal: true, branchId: 1);
-const servers = [tikuv, bichuv, averlok, chistka, dazmol, upakovka];
+const raspa = Department(131, 'Распа', branchId: 1);
+const servers = [tikuv, bichuv, chistka, dazmol, upakovka];
 
 var _id = 0;
 WorkEntry e(Department d, int model, int qty, DateTime date) => WorkEntry(
@@ -28,10 +29,11 @@ void main() {
   final today = DateTime(2026, 12, 6);
   final yesterday = DateTime(2026, 12, 5);
 
-  test('bo\'limlar nomidan taniladi, averlok zanjirga kirmaydi', () {
+  test('bo\'limlar nomidan taniladi, averlok va raspa zanjirda', () {
     expect(chainStepOf(bichuv), ChainStep.cutting);
     expect(chainStepOf(tikuv), ChainStep.sewing);
-    expect(chainStepOf(averlok), isNull);
+    expect(chainStepOf(averlok), ChainStep.averlok);
+    expect(chainStepOf(raspa), ChainStep.raspa);
     expect(chainStepOf(chistka), ChainStep.cleaning);
     expect(chainStepOf(dazmol), ChainStep.ironing);
     expect(chainStepOf(upakovka), ChainStep.packaging);
@@ -77,7 +79,6 @@ void main() {
     expect(c.available(chistka, 80), (from: tikuv, left: 290));
     expect(c.available(dazmol, 80), (from: chistka, left: 70));
     expect(c.available(upakovka, 80), (from: dazmol, left: -120));
-    expect(c.available(averlok, 80), isNull);
     expect(c.available(bichuv, 77), isNull);
   });
 
@@ -212,39 +213,36 @@ void main() {
   });
 
   test(
-    'oraliq bosqich yozmagan boʼlsa 0 ta keladi, kichik ombor ixtiyoriy',
+    'oraliq bosqich yozmagan boʼlsa 0 ta keladi, averlok chok oldida turadi',
     () {
-      const kichik = Department(130, 'Кичик омбор', branchId: 1);
-      // Kichik omborda yozuv yo'q: tikuvdan to'g'ri chistkaga o'tadi.
-      var c = StockChain.from(
-        [...servers, kichik],
-        [e(tikuv, 1, 300, yesterday)],
-        today,
-      );
+      // Raspa bo'limi yo'q: tikuvdan to'g'ri chistkaga o'tadi.
+      var c = StockChain.from(servers, [e(tikuv, 1, 300, yesterday)], today);
       expect(c.available(chistka, 1), (from: tikuv, left: 300));
       // Chistka yozmagan: dazmolga 0 ta kelgan (o'tkazish avtomatik).
       expect(c.available(dazmol, 1), (from: chistka, left: 0));
-      // Kichik ombor zanjirdan tashqarida: yozuv bo'lsa ham chistka
-      // tikuvdan oladi (qolib ketgani kichik omborda turadi).
+      // Averlok (kichik ombor) chokdan oldin: chok averlokdan oladi.
       c = StockChain.from(
-        [...servers, kichik],
-        [e(tikuv, 1, 300, yesterday), e(kichik, 1, 120, today)],
+        [...servers, averlok],
+        [e(bichuv, 1, 300, yesterday), e(averlok, 1, 120, today)],
         today,
       );
-      expect(c.available(chistka, 1)?.from, tikuv);
+      expect(c.available(tikuv, 1), (from: averlok, left: 120));
     },
   );
 
   test('boʼlimi yoʼq bosqichlar missing roʼyxatida', () {
     final c = StockChain.from([bichuv, tikuv], [], today);
-    // Kichik ombor ham ro'yxatda, lekin bosh sahifa uni "+" qilib ko'rsatmaydi.
     expect(c.missing, [
-      ChainStep.smallStore,
+      ChainStep.averlok,
+      ChainStep.raspa,
       ChainStep.cleaning,
       ChainStep.ironing,
       ChainStep.packaging,
     ]);
-    expect(StockChain.from(servers, [], today).missing, [ChainStep.smallStore]);
+    expect(StockChain.from(servers, [], today).missing, [
+      ChainStep.averlok,
+      ChainStep.raspa,
+    ]);
   });
 
   test('keyingi bosqich qabul qilgan qism eng eskidan boshlab otadi', () {

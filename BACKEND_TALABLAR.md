@@ -1,3 +1,5 @@
+> **Eskirgan (2026-12-09).** Amaldagi hujjat: [BACKEND_TOLIQ.md](BACKEND_TOLIQ.md).
+
 # mini BOSS: backend uchun to'liq topshiriq (2026-12-07)
 
 Mobil ilova (Flutter) va veb-versiya tayyor. Quyidagilar serverda qilinsa, hammasi ishlaydi. Hujjat backend dasturchi uchun: ilova nimani chaqirishi, qaysi maydon nomlari bilan va kim uchun ruxsat kerakligi yozilgan.

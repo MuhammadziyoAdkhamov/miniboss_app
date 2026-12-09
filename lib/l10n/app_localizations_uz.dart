@@ -1423,7 +1423,7 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get createChainAsk =>
-      'Bu filialda Bichuv, Tikuv, Chistka, Dazmol va Upakovka boʻlimlari yaratilsinmi?';
+      'Bu filialda Bichuv, Averlok, Chok, Raspa, Chistka, Dazmol va Upakovka boʻlimlari yaratilsinmi?';
 
   @override
   String addDepartmentNamed(Object name) {

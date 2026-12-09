@@ -19,11 +19,12 @@ import 'money_analytics.dart';
 
 Color _stepColor(ChainStep s) => switch (s) {
   ChainStep.cutting => AppColors.orange,
+  ChainStep.averlok => const Color(0xFF5E7A9A),
   ChainStep.sewing => AppColors.blue,
+  ChainStep.raspa => AppColors.pink,
   ChainStep.cleaning => AppColors.purple,
   ChainStep.ironing => AppColors.teal,
   ChainStep.packaging => AppColors.green,
-  ChainStep.smallStore => const Color(0xFF5E7A9A),
 };
 
 /// Tahlil (pulsiz): zanjir bo'ylab foizlar halqalarda, tanlangan bosqich

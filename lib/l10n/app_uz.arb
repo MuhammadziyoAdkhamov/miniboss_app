@@ -439,7 +439,7 @@
   "departmentName": "Boʻlim nomi",
   "otherName": "Boshqa nom",
   "createChain": "Bichuv → Upakovka zanjirini yaratish",
-  "createChainAsk": "Bu filialda Bichuv, Tikuv, Chistka, Dazmol va Upakovka boʻlimlari yaratilsinmi?",
+  "createChainAsk": "Bu filialda Bichuv, Averlok, Chok, Raspa, Chistka, Dazmol va Upakovka boʻlimlari yaratilsinmi?",
   "addDepartmentNamed": "«{name}» boʻlimi qoʻshilsinmi?",
   "passedPart": "{n} ta oʻtdi",
   "passedLegend": "Toʻq yashil — keyingi bosqichga oʻtkazilgan",

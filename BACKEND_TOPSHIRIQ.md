@@ -1,3 +1,5 @@
+> **Eskirgan (2026-12-09).** Amaldagi hujjat: [BACKEND_TOLIQ.md](BACKEND_TOLIQ.md).
+
 # Mini BOSS: backend uchun topshiriq (boshqaruvchi jarayoni)
 
 Server: https://189-74-101-44.sslip.io
