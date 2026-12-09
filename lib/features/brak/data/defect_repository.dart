@@ -27,14 +27,16 @@ class DefectActions {
   Dio get _dio => _ref.read(dioProvider);
 
   /// Yaroqli donadan [n] tasini brak deb belgilaydi.
-  Future<void> markDefect(int entryId, int n) => apiCall(() async {
-    await _dio.post<Object?>('/ish-yozuvlari/$entryId/brak', data: {'soni': n});
-    _refresh();
-  });
+  Future<void> markDefect(int entryId, int n) => _post(entryId, 'brak', n);
 
   /// Brakdan [n] tasi to'g'irlandi: shu bosqichda yaroqli bo'ladi, ish haqi yozilmaydi.
-  Future<void> markFixed(int entryId, int n) => apiCall(() async {
-    await _dio.post<Object?>('/ish-yozuvlari/$entryId/tuzatildi', data: {'soni': n});
+  Future<void> markFixed(int entryId, int n) => _post(entryId, 'tuzatildi', n);
+
+  Future<void> _post(int entryId, String action, int n) => apiCall(() async {
+    await _dio.post<Object?>(
+      '/ish-yozuvlari/$entryId/$action',
+      data: {'soni': n},
+    );
     _refresh();
   });
 

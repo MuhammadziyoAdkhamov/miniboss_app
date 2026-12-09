@@ -111,11 +111,12 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     WorkEntry e,
   ) async {
     final l = context.l10n;
-    final most = e.quantity - e.repaired;
+    // Kamida 1 dona yaroqli qoladi, to'g'irlangan donani qayta brak qilib bo'lmaydi.
+    final cap = min(e.quantity - e.repaired, e.quantity - 1);
     final n = await askNumber(context, title: l.markDefectAsk, initial: 1);
     if (n == null || !context.mounted) return;
-    if (n < 1 || n >= e.quantity || n > most) {
-      context.toast(l.defectMax(min(most, e.quantity - 1)));
+    if (n < 1 || n > cap) {
+      context.toast(l.defectMax(cap));
       return;
     }
     // Brak keyingi bo'limga o'tmaydi: u allaqachon olgan donadan kam qolmasin.

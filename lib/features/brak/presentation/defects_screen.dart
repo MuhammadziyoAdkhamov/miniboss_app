@@ -47,6 +47,7 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider).value;
+    final sub = TextStyle(color: context.appPalette.muted, fontSize: 15);
     final departments = {
       for (final d in ref.watch(departmentsProvider).value ?? const <Department>[])
         d.id: d,
@@ -58,11 +59,10 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
         value: ref.watch(defectEntriesProvider),
         onRetry: () => ref.invalidate(defectEntriesProvider),
         builder: (all) {
-          final open = all.where((e) => e.defects > 0).toList();
-          final fixed = all.where((e) => e.repaired > 0).toList();
-          final openCount = open.fold<int>(0, (s, e) => s + e.defects);
-          final fixedCount = fixed.fold<int>(0, (s, e) => s + e.repaired);
-          final rows = _fixedTab ? fixed : open;
+          int qty(WorkEntry e) => _fixedTab ? e.repaired : e.defects;
+          final rows = all.where((e) => qty(e) > 0).toList();
+          final total = rows.fold<int>(0, (s, e) => s + qty(e));
+          final tone = _fixedTab ? AppColors.green : AppColors.red;
           return PageList(
             onRefresh: () => ref.invalidate(defectEntriesProvider),
             children: [
@@ -87,12 +87,12 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
                   _fixedTab
-                      ? l.defectFixedCount(fixedCount)
-                      : l.defectOpenCount(openCount),
+                      ? l.defectFixedCount(total)
+                      : l.defectOpenCount(total),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _fixedTab ? AppColors.green : AppColors.red,
+                    color: tone,
                   ),
                 ),
               ),
@@ -138,10 +138,7 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                               context.tr(
                                 departments[e.departmentId]?.fullName ?? '',
                               ),
-                              style: TextStyle(
-                                color: context.appPalette.muted,
-                                fontSize: 15,
-                              ),
+                              style: sub,
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -149,10 +146,7 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                                 context,
                                 _fixedTab ? (e.repairedOn ?? e.date) : e.date,
                               ),
-                              style: TextStyle(
-                                color: context.appPalette.muted,
-                                fontSize: 15,
-                              ),
+                              style: sub,
                             ),
                             if (_fixedTab) ...[
                               const SizedBox(height: 2),
@@ -172,11 +166,11 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '${_fixedTab ? e.repaired : e.defects}',
+                            '${qty(e)}',
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
-                              color: _fixedTab ? AppColors.green : AppColors.red,
+                              color: tone,
                             ),
                           ),
                           if (!_fixedTab)
