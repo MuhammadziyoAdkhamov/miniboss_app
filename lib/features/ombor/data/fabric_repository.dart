@@ -162,7 +162,7 @@ class DemoFabricRepository implements FabricRepository {
   }
 }
 
-/// Server: /ombor/mato-qoldigi, /ombor/mato-kirim, /ombor/bichuvga, /ombor/brak, /matolar.
+/// Server: /ombor/mato-qoldigi, /ombor/mato-kirim, /ombor/qaytdi, /ombor/bichuvga, /ombor/brak, /matolar.
 class ApiFabricRepository implements FabricRepository {
   ApiFabricRepository(this._ref);
   final Ref _ref;
@@ -177,6 +177,7 @@ class ApiFabricRepository implements FabricRepository {
     final pending = <int, Decimal>{};
     for (final (path, sign) in [
       ('/ombor/mato-kirim', 1),
+      ('/ombor/qaytdi', 1),
       ('/ombor/bichuvga', -1),
       ('/ombor/brak', -1),
     ]) {
@@ -188,6 +189,15 @@ class ApiFabricRepository implements FabricRepository {
         if (id == null || q == null) continue;
         pending[id] = (pending[id] ?? Decimal.zero) + (sign > 0 ? q : -q);
       }
+    }
+    // Navbatdagi bichuv yozuvi: mato chiqimini server yozuv bilan birga qiladi.
+    for (final op in await db.pendingOpsFor('POST', '/ish-yozuvlari')) {
+      if (op.body == null) continue;
+      final b = jsonDecode(op.body!) as Map<String, dynamic>;
+      final id = asInt(b['mato_id']);
+      final q = Decimal.tryParse(b['mato_kg']?.toString() ?? '');
+      if (id == null || q == null) continue;
+      pending[id] = (pending[id] ?? Decimal.zero) - q;
     }
     return [
       for (final j in asRows(
@@ -208,9 +218,10 @@ class ApiFabricRepository implements FabricRepository {
                 dec(j['qoldiq']) +
                 (pending[asInt(j['mato_id'])] ?? Decimal.zero),
             colorId: asInt(j['rang_id']),
-            branchId: branch,
+            branchId: asInt(j['filial_id']) ?? branch,
             received: j['kirim'] == null ? null : dec(j['kirim']),
             toCutting: j['bichuvga'] == null ? null : dec(j['bichuvga']),
+            returned: j['qaytdi'] == null ? null : dec(j['qaytdi']),
             defect: j['brak'] == null ? null : dec(j['brak']),
           ),
     ];
@@ -242,7 +253,8 @@ class ApiFabricRepository implements FabricRepository {
       );
     }
     final path = switch (action) {
-      FabricAction.receive || FabricAction.returned => '/ombor/mato-kirim',
+      FabricAction.receive => '/ombor/mato-kirim',
+      FabricAction.returned => '/ombor/qaytdi',
       FabricAction.toCutting => '/ombor/bichuvga',
       FabricAction.defect => '/ombor/brak',
     };
@@ -256,17 +268,15 @@ class ApiFabricRepository implements FabricRepository {
       if (action == FabricAction.receive && price != null)
         'narx': price.toString(),
       // Dollarda: server narx = narx_asl × kurs (so'm) qiladi va ikkalasini saqlaydi.
-      if (action == FabricAction.receive && usdPrice != null && rate != null)
-        ...{
-          'valyuta': 'USD',
-          'narx_asl': usdPrice.toString(),
-          'kurs': rate.toString(),
-        },
+      if (action == FabricAction.receive &&
+          usdPrice != null &&
+          rate != null) ...{
+        'valyuta': 'USD',
+        'narx_asl': usdPrice.toString(),
+        'kurs': rate.toString(),
+      },
       'buyurtma_id': ?orderId,
-      'izoh': ?[
-        if (action == FabricAction.returned) 'Қайтди',
-        if (note != null && note.trim().isNotEmpty) note.trim(),
-      ].join(' · ').nullIfEmpty,
+      if (note != null && note.trim().isNotEmpty) 'izoh': note.trim(),
     });
     _ref.invalidate(fabricsProvider);
     if (r is Queued) throw const QueuedWrite();
@@ -307,7 +317,8 @@ class ApiFabricRepository implements FabricRepository {
   @override
   Future<int?> addFabric(String name, {int? colorId, int? branchId}) =>
       apiCall(() async {
-        // Filial belgisi nomda: server matoni filialga ajratmaydi.
+        // Mato filialga tegishli (server `filial_id`; filialli xodimda
+        // server o'zi qo'yadi).
         final auth = _ref.read(authProvider);
         final branch = auth is AuthLoggedIn && !auth.user.picksBranch
             ? auth.user.branch
@@ -319,10 +330,14 @@ class ApiFabricRepository implements FabricRepository {
         )) {
           throw ApiException(status: 409, detail: 'Бу ном бор: ${name.trim()}');
         }
-        final nomi = branch == null ? name.trim() : '${name.trim()} [$branch]';
         final r = await _dio.post(
           '/matolar',
-          data: {'nomi': nomi, 'olchov': 'kg', 'rang_id': ?colorId},
+          data: {
+            'nomi': name.trim(),
+            'olchov': 'kg',
+            'rang_id': ?colorId,
+            'filial_id': ?branch,
+          },
         );
         _ref.invalidate(fabricsProvider);
         final data = r.data;
@@ -331,11 +346,7 @@ class ApiFabricRepository implements FabricRepository {
 
   @override
   Future<void> renameFabric(Fabric fabric, String name) => apiCall(() async {
-    final b = fabric.branchId;
-    await _dio.put(
-      '/matolar/${fabric.id}',
-      data: {'nomi': b == null ? name.trim() : '${name.trim()} [$b]'},
-    );
+    await _dio.put('/matolar/${fabric.id}', data: {'nomi': name.trim()});
     _ref.invalidate(fabricsProvider);
   });
 
@@ -367,7 +378,3 @@ final fabricsProvider = FutureProvider<List<Fabric>>((ref) async {
       if (f.branchId == null || f.branchId == branch) f,
   ];
 });
-
-extension on String {
-  String? get nullIfEmpty => isEmpty ? null : this;
-}

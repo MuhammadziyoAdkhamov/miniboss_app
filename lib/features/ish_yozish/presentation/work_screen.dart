@@ -17,6 +17,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/data/branch_repository.dart';
+import '../../../core/network/api_mode.dart';
 import '../../../core/models/catalog.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/sync/offline_writer.dart';
@@ -126,22 +127,32 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if (workers.isEmpty) {
           return title != null ? const SizedBox.shrink() : const EmptyState();
         }
-        final today =
-            ref.watch(departmentEntriesProvider(dept)).value ??
-            const <WorkEntry>[];
-        final done = {
-          for (final w in workers)
-            w.id: setCount(
-              today.where((e) => e.workerId == w.id && !e.inProgress),
-            ),
-        };
+        // Yangi ish "Jarayonda" bo'lib saqlanadi: u ham ishchi qatorida
+        // ko'rinsin (sanasidan qat'i nazar), bugun qabul qilingani bilan.
+        final all = ref.watch(allEntriesProvider).value ?? const <WorkEntry>[];
+        final date = tashkentToday();
+        String? status(int workerId) {
+          final mine = all.where(
+            (e) => e.departmentId == dept && e.workerId == workerId,
+          );
+          final busy = setCount(mine.where((e) => e.inProgress));
+          final done = setCount(
+            mine.where((e) => e.date == date && !e.inProgress),
+          );
+          final parts = [
+            if (busy > 0) '${l.stateInProgress} ${l.pcsShort(busy)}',
+            if (done > 0) l.todayPcs(done),
+          ];
+          return parts.isEmpty ? null : parts.join(' · ');
+        }
+
         return GroupSection(
           title: title,
           children: [
             for (final w in workers)
               GroupRow(
                 title: context.tr(w.fio),
-                value: (done[w.id] ?? 0) > 0 ? l.todayPcs(done[w.id]!) : null,
+                value: status(w.id),
                 onTap: () => setState(() => _worker = w),
               ),
           ],
@@ -511,7 +522,10 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
         }
       }
       // Bichuvda olingan mato ombordan ayriladi (bir marta, birinchi yozuvga).
-      if ((r.fabricId, r.cut?.kg) case (final f?, final kg?)) {
+      // Serverda buni yozuvning o'zi qiladi (mato_id + mato_kg, bitta
+      // tranzaksiya): alohida chiqim faqat demo rejimda.
+      if ((r.fabricId, r.cut?.kg) case (final f?, final kg?)
+          when !ref.read(apiModeProvider)) {
         try {
           await ref
               .read(fabricRepositoryProvider)

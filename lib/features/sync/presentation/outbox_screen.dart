@@ -22,6 +22,8 @@ String outboxTitle(AppL10n l, OutboxData op) {
       ? l.purchases
       : p.startsWith('/ombor/mato-kirim')
       ? l.fabricReceived
+      : p.startsWith('/ombor/qaytdi')
+      ? l.fabricReturned
       : p.startsWith('/ombor/bichuvga')
       ? l.toCutting
       : p.startsWith('/ombor/brak')

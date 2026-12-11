@@ -136,8 +136,9 @@ class ApiStaffRepository implements StaffRepository {
         data: {...body, if (m.role != Role.bos) 'filial_id': branch},
       );
       if (old != null && old.active != m.active) {
-        await _dio.put(
-          '/foydalanuvchilar/${m.id}/${m.active ? 'faollashtirish' : 'bloklash'}',
+        await _dio.patch(
+          '/foydalanuvchilar/${m.id}/holat',
+          data: {'faol': m.active},
         );
       }
       if (password != null && password.isNotEmpty) {
@@ -152,7 +153,7 @@ class ApiStaffRepository implements StaffRepository {
 
   @override
   Future<void> delete(int id) => apiCall(() async {
-    await _dio.put('/foydalanuvchilar/$id/bloklash');
+    await _dio.patch('/foydalanuvchilar/$id/holat', data: {'faol': false});
     _refresh();
   });
 

@@ -10,13 +10,16 @@ class Fabric {
     this.branchId,
     this.received,
     this.toCutting,
+    this.returned,
     this.defect,
   });
 
-  /// Balans (server /ombor/mato-qoldigi): kelgan (qaytgani ham), bichuvga
-  /// berilgan, brak. Qoldiq = kelgan − bichuvga − brak ± tuzatish.
+  /// Balans (server /ombor/mato-qoldigi): kelgan, bichuvga berilgan,
+  /// bichuvdan qaytgan, brak. Qoldiq = kelgan − bichuvga + qaytdi − brak
+  /// ± tuzatish.
   final Decimal? received;
   final Decimal? toCutting;
+  final Decimal? returned;
   final Decimal? defect;
   final int id;
   final String name;
@@ -26,14 +29,13 @@ class Fabric {
   /// /ombor/mato-qoldigi `rang_id` (bo'lmasligi mumkin).
   final int? colorId;
 
-  /// Filial: server `filial_id` bermaydi — nomdagi "[N]" belgisidan olinadi.
-  /// null — umumiy (eski) mato.
+  /// Filial: server `filial_id`; eski yozuvlarda nomdagi "[N]" belgisidan.
   final int? branchId;
 }
 
 final _branchTag = RegExp(r'\s*\[(\d+)\]\s*$');
 
-/// "Хлопок [2]" → ("Хлопок", 2).
+/// Eski ilova filialni nomga yozardi: "Хлопок [2]" → ("Хлопок", 2).
 (String, int?) splitBranchTag(String raw) {
   final m = _branchTag.firstMatch(raw);
   if (m == null) return (raw, null);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
@@ -56,6 +57,7 @@ abstract class WorkRepository {
   /// Bichuv marker rasmi: [filePath] — telefondagi (yoki web'da blob) fayl.
   Future<void> setMarker(int entryId, String filePath);
   Future<void> deleteMarker(int entryId);
+
   /// [defects] — qabulda chiqqan buzilgan dona ([quantity] — yaroqlisi).
   Future<void> updateEntry(
     int id, {
@@ -643,6 +645,10 @@ class ApiWorkRepository implements WorkRepository {
           j['nomi']?.toString() ?? '',
           isFinal: j['yakuniy_bosqich'] == true,
           branchId: asInt(j['filial_id']),
+          stage: switch (j['bosqich']?.toString()) {
+            null || '' || 'boshqa' => null,
+            final s => s,
+          },
           branchName: branchIds.length > 1
               ? (branchNames[asInt(j['filial_id'])] ??
                     '${asInt(j['filial_id'])}-filial')
@@ -657,20 +663,40 @@ class ApiWorkRepository implements WorkRepository {
     bool isFinal = false,
     int? branchId,
   }) async {
+    final branch = _user?.role == Role.bos || _user?.role == Role.admin
+        ? branchId
+        : _user?.branch;
+    final step = chainStepOf(Department(0, name.trim(), isFinal: isFinal));
+    // Server zanjirni `tartib` (teng bo'lsa id) bo'yicha quradi: yangi bo'lim
+    // o'z bosqichidan oldingi bo'limlardan keyin turadi, oxiriga emas.
+    final rows = asRows((await _dio.get('/bolimlar')).data);
     final list = await departments();
-    final order = asRows((await _dio.get('/bolimlar')).data)
-        .map((j) => asInt(j['tartib']) ?? 0)
-        .fold(list.length, (a, b) => b > a ? b : a);
+    final tartib = {
+      for (final j in rows) asInt(j['id']): asInt(j['tartib']) ?? 0,
+    };
+    final same = [
+      for (final d in list)
+        if (branch == null || d.branchId == branch) d,
+    ];
+    final before = step == null
+        ? same
+        : [
+            for (final d in same)
+              if (chainStepOf(d) case final s? when s.index <= step.index) d,
+          ];
+    final order = before.isEmpty
+        ? (step == null ? same.length : 0)
+        : before.map((d) => tartib[d.id] ?? 0).reduce(math.max);
     await apiCall(
       () => _dio.post(
         '/bolimlar',
         data: {
           'nomi': name.trim(),
-          'tartib': order + 1,
+          'tartib': step == null ? order + 1 : math.max(order, 1),
+          'bosqich': ?serverStages[step],
+          if (step == ChainStep.cutting) 'bichuv': true,
           if (isFinal) 'yakuniy_bosqich': true,
-          'filial_id': ?(_user?.role == Role.bos || _user?.role == Role.admin
-              ? branchId
-              : _user?.branch),
+          'filial_id': ?branch,
         },
       ),
     );
@@ -958,8 +984,9 @@ class ApiWorkRepository implements WorkRepository {
     _refresh();
   });
 
-  /// Server faqat soni/izohni o'zgartiradi: qism (tur) yoki rang boshqa
-  /// bo'lsa — yangi yozuv qo'shilib, eskisi o'chiriladi.
+  /// Bitta PUT: server qism/rang o'zgarishini zanjir bo'yicha tekshiradi
+  /// (409) va narxni qayta hisoblaydi; yozuv (marker, brak, holat) saqlanadi.
+  /// Internet bo'lmasa navbatga tushadi.
   @override
   Future<void> updateEntry(
     int id, {
@@ -970,86 +997,18 @@ class ApiWorkRepository implements WorkRepository {
     bool clearColor = false,
     int? defects,
   }) async {
-    // Faqat soni/izoh o'zgarsa — oddiy PUT: internet bo'lmasa navbatga tushadi.
-    if (typeId == null && colorId == null && !clearColor) {
-      final r = await _ref.read(offlineWriterProvider).send(
-        'PUT',
-        '/ish-yozuvlari/$id',
-        _putBody(quantity, note, defects: defects),
-      );
-      _refresh();
-      if (r is Queued) throw const QueuedWrite();
-      return;
-    }
-    return _replaceEntry(
-      id,
-      quantity: quantity,
-      typeId: typeId,
-      colorId: colorId,
-      note: note,
-      clearColor: clearColor,
+    final r = await _ref.read(offlineWriterProvider).send(
+      'PUT',
+      '/ish-yozuvlari/$id',
+      {
+        ..._putBody(quantity, note, defects: defects),
+        'tur_id': ?typeId,
+        if (clearColor) 'rang_id': null else 'rang_id': ?colorId,
+      },
     );
-  }
-
-  Future<void> _replaceEntry(
-    int id, {
-    int? quantity,
-    int? typeId,
-    int? colorId,
-    String? note,
-    bool clearColor = false,
-  }) => apiCall(() async {
-    final old = _entry(
-      (await _dio.get('/ish-yozuvlari/$id')).data as Map<String, dynamic>,
-    );
-    final newColor = clearColor ? null : colorId ?? old.colorId;
-    final newType = typeId ?? old.typeId;
-    if (newColor != old.colorId || newType != old.typeId) {
-      final created = await _dio.post(
-        '/ish-yozuvlari',
-        data: _body(
-          WorkDraft(
-            workerId: old.workerId,
-            departmentId: old.departmentId,
-            modelId: old.modelId,
-            typeId: newType,
-            colorId: newColor,
-            sizeId: old.sizeId,
-            quantity: quantity ?? old.quantity,
-            // Holat ("Jarayonda") yangi yozuvga ham o'tadi.
-            note:
-                note ??
-                (old.inProgress
-                    ? '$progressMark ${old.note ?? ''}'.trim()
-                    : old.note),
-            orderId: old.orderId,
-            cut: old.cut,
-          ),
-        ),
-      );
-      try {
-        await _dio.delete('/ish-yozuvlari/$id');
-      } on Object {
-        // Eskisi o'chmadi: yangisini qaytarib o'chiramiz — ikki nusxa qolmasin.
-        final newId = created.data is Map ? asInt(created.data['id']) : null;
-        if (newId != null) {
-          try {
-            await _dio.delete('/ish-yozuvlari/$newId');
-          } on Object {
-            // Qaytarib bo'lmadi: ro'yxat yangilanadi, foydalanuvchi ko'radi.
-          }
-        }
-        _refresh();
-        rethrow;
-      }
-    } else {
-      await _dio.put(
-        '/ish-yozuvlari/$id',
-        data: _putBody(quantity, note),
-      );
-    }
     _refresh();
-  });
+    if (r is Queued) throw const QueuedWrite();
+  }
 
   @override
   Future<void> deleteEntry(int id) async {
@@ -1087,8 +1046,10 @@ final departmentDayProvider = FutureProvider.family<DepartmentDay, int>(
 final departmentEntriesProvider = FutureProvider.family<List<WorkEntry>, int>(
   (ref, id) => ref.watch(workRepositoryProvider).departmentEntries(id),
 );
+
 /// Server qatorini ish yozuviga aylantiradi (boshqa modullar uchun).
-WorkEntry workEntryFromJson(Map<String, dynamic> j) => ApiWorkRepository._entry(j);
+WorkEntry workEntryFromJson(Map<String, dynamic> j) =>
+    ApiWorkRepository._entry(j);
 
 final allDepartmentDaysProvider = FutureProvider<List<DepartmentDay>>(
   (ref) => ref.watch(workRepositoryProvider).allDepartmentDays(),

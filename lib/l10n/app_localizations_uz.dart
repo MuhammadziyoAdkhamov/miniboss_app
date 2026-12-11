@@ -690,9 +690,6 @@ class AppL10nUz extends AppL10n {
   String get nextDay => 'Keyingi kun';
 
   @override
-  String get fabricGeneral => 'Umumiy';
-
-  @override
   String get historySubtitle => '15 kunlik oylik va hisob';
 
   @override
@@ -2542,9 +2539,6 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get nextDay => 'Кейинги кун';
-
-  @override
-  String get fabricGeneral => 'Умумий';
 
   @override
   String get historySubtitle => '15 кунлик ойлик ва ҳисоб';

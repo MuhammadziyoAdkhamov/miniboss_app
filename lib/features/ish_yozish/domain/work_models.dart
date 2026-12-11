@@ -7,10 +7,15 @@ class Department {
     this.isFinal = false,
     this.branchId,
     this.branchName,
+    this.stage,
   });
   final int id;
   final String name;
   final bool isFinal;
+
+  /// Server `bosqich` (bichuv, averlok, dtf, tikuv, chistka, dazmol,
+  /// upakovka); `boshqa` yoki yo'q bo'lsa null.
+  final String? stage;
 
   /// Bo'lim qaysi filialniki (serverda `filial_id`; demo'da null).
   final int? branchId;

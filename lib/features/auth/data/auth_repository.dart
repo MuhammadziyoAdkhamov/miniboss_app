@@ -25,7 +25,7 @@ class AuthRepository {
   });
 
   Future<AuthUser> me() => apiCall(() async {
-    final j = (await _dio.get('/auth/men')).data as Map<String, dynamic>;
+    final j = (await _dio.get('/profil')).data as Map<String, dynamic>;
     if (!Role.isSupported(j['rol']?.toString() ?? '')) {
       throw const ApiException(
         status: 403,
@@ -37,13 +37,13 @@ class AuthRepository {
 
   Future<AuthUser> updateProfile(Map<String, dynamic> data) => apiCall(
     () async => AuthUser.fromJson(
-      (await _dio.put('/auth/men', data: data)).data as Map<String, dynamic>,
+      (await _dio.put('/profil', data: data)).data as Map<String, dynamic>,
     ),
   );
 
   Future<void> changePassword(String oldPass, String newPass) => apiCall(
     () => _dio.put(
-      '/auth/men/parol',
+      '/profil/parol',
       data: {'eski_parol': oldPass, 'yangi_parol': newPass},
     ),
   );
@@ -51,7 +51,7 @@ class AuthRepository {
   Future<void> logout() => apiCall(() => _dio.post('/auth/chiqish'));
 
   Future<List<Map<String, dynamic>>> sessions() => apiCall(
-    () async => ((await _dio.get('/auth/men/sessiyalar')).data as List)
+    () async => ((await _dio.get('/profil/sessiyalar')).data as List)
         .cast<Map<String, dynamic>>(),
   );
 

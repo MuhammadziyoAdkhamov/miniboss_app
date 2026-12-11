@@ -45,7 +45,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   bool _saving = false;
 
-  /// Server rejimida avval `PUT /auth/men`: javobdagi profil telefonga yoziladi.
+  /// Server rejimida avval `PUT /profil`: javobdagi profil telefonga yoziladi.
   /// Bo'sh maydon yuborilmaydi (serverda `null` maydonni tozalaydi).
   Future<void> _save() async {
     if (_saving) return;

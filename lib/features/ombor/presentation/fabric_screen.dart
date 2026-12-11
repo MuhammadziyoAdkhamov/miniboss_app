@@ -128,7 +128,7 @@ class _StockCard extends ConsumerWidget {
                                   : context.tr(f.name),
                               style: const TextStyle(fontSize: 16),
                             ),
-                            // Balans: келди − бичувга − брак = қолдиқ.
+                            // Balans: келди − бичувга + қайтди − брак = қолдиқ.
                             if (f.received != null)
                               Text(
                                 [
@@ -136,6 +136,9 @@ class _StockCard extends ConsumerWidget {
                                   if (f.toCutting case final x?
                                       when x > Decimal.zero)
                                     '${context.l10n.toCutting} ${fmtNum(x)}',
+                                  if (f.returned case final x?
+                                      when x > Decimal.zero)
+                                    '${context.l10n.fabricReturned} ${fmtNum(x)}',
                                   if (f.defect case final x?
                                       when x > Decimal.zero)
                                     '${context.l10n.defectShort} ${fmtNum(x)}',
@@ -367,7 +370,8 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
       return null;
     }
     if (!context.mounted) return null;
-    branchId = null;
+    // Mato filialga tegishli (server): bitta filial bo'lsa o'zi tanlanadi.
+    branchId = branches.length == 1 ? branches.single.id : null;
   }
   final ok = await showModalBottomSheet<bool>(
     context: context,
@@ -408,11 +412,6 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    ChoiceChip(
-                      label: Text(ctx.l10n.fabricGeneral),
-                      selected: branchId == null,
-                      onSelected: (_) => set(() => branchId = null),
-                    ),
                     for (final b in branches)
                       ChoiceChip(
                         label: Text(branchName(ctx, b.id, branches)),
@@ -447,7 +446,7 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
               ],
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: name.text.trim().length < 2
+                onPressed: name.text.trim().length < 2 || branchId == null
                     ? null
                     : () => Navigator.pop(ctx, true),
                 child: Text(ctx.l10n.save),
@@ -867,7 +866,10 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
                 const SizedBox(height: 10),
                 ChoiceGroup<bool>(
-                  choices: [Choice(false, l.currencySom), Choice(true, l.currencyUsd)],
+                  choices: [
+                    Choice(false, l.currencySom),
+                    Choice(true, l.currencyUsd),
+                  ],
                   value: _usd,
                   onChanged: (v) => setState(() => _usd = v),
                 ),

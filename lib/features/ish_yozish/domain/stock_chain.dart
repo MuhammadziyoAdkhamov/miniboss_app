@@ -35,11 +35,25 @@ final _patterns = {
     step: RegExp(pattern, caseSensitive: false),
 };
 
-/// Bo'lim zanjirning qaysi bosqichi: avval nomidan; nomi tanilmasa yakuniy
-/// bo'lim — upakovka (sotuvga shundan chiqadi).
+/// Server `bosqich` ↔ zanjir bosqichi. Raspa serverda yo'q (`boshqa`).
+const serverStages = {
+  ChainStep.cutting: 'bichuv',
+  ChainStep.averlok: 'averlok',
+  ChainStep.sewing: 'tikuv',
+  ChainStep.cleaning: 'chistka',
+  ChainStep.ironing: 'dazmol',
+  ChainStep.packaging: 'upakovka',
+};
+
+/// Bo'lim zanjirning qaysi bosqichi: avval nomidan; nomi tanilmasa server
+/// `bosqich` maydonidan (qayta nomlangan bo'lim zanjirdan chiqmasin), u ham
+/// bo'lmasa yakuniy bo'lim — upakovka (sotuvga shundan chiqadi).
 ChainStep? chainStepOf(Department d) {
   for (final MapEntry(:key, :value) in _patterns.entries) {
     if (value.hasMatch(d.baseName)) return key;
+  }
+  for (final MapEntry(:key, :value) in serverStages.entries) {
+    if (value == d.stage) return key;
   }
   return d.isFinal ? ChainStep.packaging : null;
 }

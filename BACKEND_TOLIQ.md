@@ -1,6 +1,6 @@
 # mini BOSS: backend uchun to'liq hujjat
 
-Sana: 2026-12-09. Bu fayl BACKEND_TALABLAR.md, BACKEND_TALABLARI.md, BACKEND_TOPSHIRIQ.md va BACKEND_RUXSAT.md o'rnini bosadi. O'sha fayllar endi eskirgan.
+Sana: 2026-12-09, yangilangan 2026-12-11 (0-bo'lim: holatlar jonli server kodi va `/openapi.json` bo'yicha qayta tekshirildi). Bu fayl BACKEND_TALABLAR.md, BACKEND_TALABLARI.md, BACKEND_TOPSHIRIQ.md va BACKEND_RUXSAT.md o'rnini bosadi. O'sha fayllar endi eskirgan.
 
 Hamma faktlar ishchi serverdan olingan:
 - kod: `/opt/tizimon`;
@@ -24,10 +24,36 @@ Server ishlarning katta qismini allaqachon bajaradi:
 - komplekt sotuvi;
 - ruxsatlar tizimi.
 
-Qolgan ishlar ustuvorlik bo'yicha:
+### 0.1. Qolgan ishlar (2026-12-11)
 
 | # | Ish | Nega kerak | Holat | Vaqt |
 |---|---|---|---|---|
+| 1 | `PUT /modellar/{id}/narxlar` ni komplekt qoidasiga moslash yoki o'chirish | Endpoint bosqich narxini modelning **har bir qismiga to'liq** yozadi (Kofta 3000, Ishton 3000). Bos qarori (2026-12-11): narx **komplekt uchun**, qismlarga bo'linadi. Ilova bu endpointni ishlatmaydi va narxni `POST /ishbay-narxlar` bilan qismlarga bo'lib yozadi. Endpoint chaqirilsa, ishchiga ikki baravar haq yoziladi | ❌ | 1–2 soat |
+| 2 | `raspa` bosqichi (`bolimlar.bosqich`) va uni zanjirga kiritish | Kelishilgan zanjir: Bichuv → Averlok → Chok/Tikuv → Raspa → Chistka → Dazmol → Upakovka. Server zanjiri (`services/ish_zanjiri.py`) faqat `bichuv/averlok/dtf/tikuv/chistka/dazmol/upakovka` ni oladi, Raspani tashlab o'tadi. Ilova esa Raspa bo'yicha tekshiradi: ikkala hisob farq qiladi | ❌ | 1 soat |
+| 3 | Har filialda bo'limlarning `bosqich` va `tartib` qiymatlarini tekshirish | Server zanjirni `tartib` (teng bo'lsa `id`) bo'yicha quradi. "Кичик омбор" Averlokka birlashtirilgan (2026-12-09 qarori): unga `bosqich = averlok` kerak (`kichik_ombor` emas). Bichuv bo'limlarida `bichuv = 1` bo'lsin: mato chiqimi shunga bog'liq | 🟡 | 30 daqiqa |
+| 4 | Omborchiga `GET /ombor/mato-harakatlari` ruxsati (o'z filiali) | Omborchi mato tarixini ko'rmaydi (403, 2026-12-07) | 🟡 tekshirilmagan | 20 daqiqa |
+| 5 | Sotuvchidan `model_*`, `rang_*`, `tur_*`, `razmer_*`, `malumotnoma` odatiy ruxsatlarini olib tashlash | Sotuvchi model yaratmasligi kerak | 🟡 tekshirilmagan | 15 daqiqa |
+| 6 | Boshqaruvchi o'z filiali ishchilariga avans va oylik to'lovini yozishi | Mijoz talabi (2026-12-08). `POST /oylik/tolovlar` faqat bos uchun edi | 🟡 tekshirilmagan | 2 soat |
+| 7 | Komplektga haq faqat hamma qism qabul qilinganda (4.7) | Mijoz bilan kelishilmagan | 🟡 savol | – |
+| 8 | Hujjatdan yashirilgan eski yo'llarni o'chirish: `/auth/men*`, `/foydalanuvchilar/{id}/bloklash`, `/faollashtirish`, `/ruxsat-turlari` | Ilova 2026-12-11 dan rasmiy yo'llarni ishlatadi (`/profil*`, `PATCH /foydalanuvchilar/{id}/holat`). Eski ilova versiyalari (≤ 1.0.9) hali ularni chaqiradi: hamma telefon yangilangach o'chirilsin | – keyin | 15 daqiqa |
+
+### 0.2. 2026-12-09 ro'yxatidan bajarilganlar (server kodida tekshirildi)
+
+| Ish | Holat |
+|---|---|
+| `PUT /sotuvlar/komplekt/{komplekt_uuid}` | ✅ |
+| `OMBORDAN_KOP_SOTISH = False` (`routers/sotuvlar.py:50`) | ✅ |
+| Zanjir tekshiruvi serverda: kirish va kamaytirish, bo'lim qatorlari qulflanadi, 409 (`services/ish_zanjiri.py`) | ✅ |
+| Bichuv yozuvi va mato chiqimi bitta tranzaksiyada (`mato_harakatlari.ish_yozuvi_id`); yozuv o'chirilsa mato o'zi qaytadi. Ilova 2026-12-11 dan alohida `/ombor/bichuvga` yubormaydi (oldin mato ikki marta ayrilardi) | ✅ |
+| `qaytdi` harakat turi, `POST /ombor/qaytdi`; ilova ulangan | ✅ |
+| Model nomi filial ichida unikal (`uq_modellar_filial_nomi`) | ✅ |
+| Mato filial bo'yicha (`matolar.filial_id` majburiy, `uq_matolar_filial_nomi`); ilova `filial_id` yuboradi, nomga "[N]" yozmaydi | ✅ |
+| `PUT /ish-yozuvlari/{id}` `tur_id`, `rang_id`, `razmer_id` ni qabul qiladi; ilova qism/rang o'zgarishida bitta PUT yuboradi | ✅ |
+| O'z telefonini o'zgartirish: `PUT /profil` `telefon` qabul qiladi | ✅ |
+| `GET /ombor/mato-harakatlari` da `offset` | ✅ |
+| Swagger ochiq: `/docs`, `/openapi.json` (142 yo'l, 203 amal); repodagi `docs/openapi.json` yangilandi | ✅ |
+
+---|---|---|---|---|
 | 1 | `PUT /sotuvlar/komplekt/{komplekt_uuid}` qo'shish | Ilova komplekt narxini shu yo'l bilan o'zgartiradi, serverda esa faqat `POST` bor. Hozir 404 qaytadi | ❌ | 1 soat |
 | 2 | `OMBORDAN_KOP_SOTISH = False` qilib, xizmatni qayta ishga tushirish | Hozir `True`: ombordagidan ko'p sotish mumkin, qoldiq minusga tushadi. Bos bunga qarshi | ❌ | 10 daqiqa |
 | 3 | Zanjir tekshiruvi serverda (4.1, 4.2-qoida) | Ortiqcha yozish faqat telefonda tekshiriladi. Ikki kishi bir vaqtda yoki internetsiz yozsa, tekshiruv o'tib ketadi | ❌ | 5 soat |
@@ -193,7 +219,7 @@ Ilova bilan moslik:
 - `mato_harakatlari` ✅: `mato_id, filial_id, harakat_turi, miqdor, narx, valyuta, kurs, narx_asl, jami_summa, yetkazuvchi_id, rang_id, buyurtma_id, sana, yaratgan_id, izoh`.
   - `harakat_turi` hozir: `kirim|bichuvga|brak|tuzatish`.
   - **Yangi qiymatlar:**
-    - `qaytdi` ❌: bichuvdan omborga qaytgan mato (+);
+    - `qaytdi` ✅: bichuvdan omborga qaytgan mato (+);
     - ixtiyoriy `ish_yozuvi_id`: bichuv yozuviga bog'lash (4.4-qoida).
 - `yetkazib_beruvchilar` ✅.
 
@@ -219,7 +245,7 @@ Ilova bilan moslik:
 
 Har qoida uchun berilgan: formula, misol va xato kodi. Xato matni **kirill o'zbekcha**: ilova uni foydalanuvchiga o'zgartirmasdan ko'rsatadi.
 
-### 4.1. Zanjir qoldig'i va ortiqcha yozish bloki ❌
+### 4.1. Zanjir qoldig'i va ortiqcha yozish bloki ✅ (Raspa yo'q: 0.1-bo'lim, 2-band)
 
 **Bosqichga kelgani** = oldingi bosqichda `qabul_qilindi` bo'lgan `soni` yig'indisi. Kalit: filial, model, qism (`tur_id`), rang.
 
@@ -236,7 +262,7 @@ Misol: Bichuvda Kofta, Qizil, 100 ta qabul qilindi. Tikuvda 70 ta yozilgan. Yang
 - Tekshiruv tranzaksiya ichida, qulf bilan bajarilsin (`SELECT ... FOR UPDATE`). Shunda ikki kishi bir vaqtda yozganda ham o'tib ketmaydi.
 - Bu hisob `GET /hisobotlar/zanjir` da allaqachon bor ✅. O'sha funksiyani qayta ishlatish kifoya.
 
-### 4.2. Kamaytirish, o'chirish va holatni qaytarish bloki ❌
+### 4.2. Kamaytirish, o'chirish va holatni qaytarish bloki ✅
 
 **Keyingi bosqich olgani** = keyingi bosqichdagi yozuvlar yig'indisi, shu kalit bo'yicha.
 
@@ -255,7 +281,7 @@ Misol: Bichuv 100 ta qabul qildi, Tikuv 80 tasini oldi. Bichuv yozuvini 60 ga tu
 - `/hisobotlar/jarayon` buni komplektda hisoblaydi ✅.
 - `/hisobotlar/zanjir` va bosh sahifa ham komplektda bersin 🟡: qism bo'yicha ham, komplekt bo'yicha ham maydon kerak.
 
-### 4.4. Bichuv va mato bitta amalda ❌
+### 4.4. Bichuv va mato bitta amalda ✅
 
 Bichuv yozuvi `mato_id` va `mato_kg` bilan kelganda, server **o'sha tranzaksiyada** `mato_harakatlari` ga yozadi: `bichuvga`, `miqdor = mato_kg`, `ish_yozuvi_id`.
 
@@ -273,7 +299,7 @@ Qoldiq yetmasa → **409** "Омборда етарли эмас: X кг бор"
 
 Ikkalasi bir vaqtda chiqariladi. Ilovadagi o'zgarish 30 daqiqalik ish.
 
-### 4.5. Mato balansi ❌ (`qaytdi`), 🟡 (filial)
+### 4.5. Mato balansi ✅
 
 ```
 Qoldiq   = Kirim + Qaytdi − Bichuvga − Brak ± Tuzatish   (filial bo'yicha)
@@ -323,7 +349,7 @@ PUT /modellar/{id}/narxlar
 
 ### 4.9. Sotuv ✅ / ❌
 - Tayyor ombor qoldig'i = yakuniy bosqichda `qabul_qilindi` bo'lgan son − sotilgan son, filial bo'yicha ✅.
-- ❌ Ombordagidan ko'p sotish taqiqlansin. `routers/sotuvlar.py:50` da `OMBORDAN_KOP_SOTISH = False` qilib, xizmatni qayta ishga tushirish kerak. 14-qatordagi izoh ham teskari yozilgan, uni ham tuzatish kerak.
+- ✅ (2026-12-11) Ombordagidan ko'p sotish taqiqlangan. `routers/sotuvlar.py:50` da `OMBORDAN_KOP_SOTISH = False` qilib, xizmatni qayta ishga tushirish kerak. 14-qatordagi izoh ham teskari yozilgan, uni ham tuzatish kerak.
 - Komplekt sotuvi: `POST /sotuvlar/komplekt` ✅. Bitta `komplekt_uuid` ostida qismlar soni bo'yicha qatorlar yaratiladi. Narx qismlarga tannarx ulushi bo'yicha bo'linadi. Narx tannarxdan past bo'lsa → 400.
 - ❌ `PUT /sotuvlar/komplekt/{komplekt_uuid}` `{komplekt_narx}`: ilova narxni shu yo'l bilan o'zgartiradi. Hamma qism narxi qayta bo'linadi.
 - Ilova `GET /sotuvlar` ni sahifalab o'qiydi (`limit=1000`, `gacha`) ✅.

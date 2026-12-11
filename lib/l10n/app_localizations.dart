@@ -1308,12 +1308,6 @@ abstract class AppL10n {
   /// **'Кейинги кун'**
   String get nextDay;
 
-  /// No description provided for @fabricGeneral.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'Умумий'**
-  String get fabricGeneral;
-
   /// No description provided for @historySubtitle.
   ///
   /// In uz_Cyrl, this message translates to:
