@@ -654,5 +654,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "payConfirmAsk": "«{name}»: {sum} тўлансинми?",
+  "@payConfirmAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "previousPeriod": "Олдинги давр",
+  "nextPeriod": "Кейинги давр"
 }

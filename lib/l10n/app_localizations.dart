@@ -3419,6 +3419,24 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Энг кўпи {n} дона'**
   String defectMax(int n);
+
+  /// No description provided for @payConfirmAsk.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'«{name}»: {sum} тўлансинми?'**
+  String payConfirmAsk(String name, String sum);
+
+  /// No description provided for @previousPeriod.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Олдинги давр'**
+  String get previousPeriod;
+
+  /// No description provided for @nextPeriod.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кейинги давр'**
+  String get nextPeriod;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

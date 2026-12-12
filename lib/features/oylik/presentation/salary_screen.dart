@@ -17,6 +17,8 @@ import '../../xodimlar/data/staff_repository.dart';
 import '../data/salary_repository.dart';
 import '../domain/salary_models.dart';
 import '../../../core/theme/tokens.dart';
+import 'amount_line.dart';
+import 'period_nav.dart';
 
 class SalaryScreen extends ConsumerStatefulWidget {
   const SalaryScreen({super.key});
@@ -77,6 +79,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             (p) => p.id == id,
             orElse: () => list.first,
           );
+          // Ro'yxat yangidan eskiga tartiblangan: keyingi indeks — eskiroq.
+          final at = list.indexOf(period);
           final report = ref.watch(salaryReportProvider(period.id));
           final branches =
               ref.watch(branchesProvider).value ?? const <Branch>[];
@@ -98,13 +102,14 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           return PageList(
             onRefresh: () => ref.invalidate(periodsProvider),
             children: [
-              ChoiceGroup<int>(
-                choices: [
-                  for (final p in list)
-                    Choice(p.id, rangeLabel(context, p.start, p.end)),
-                ],
-                value: period.id,
-                onChanged: (v) => setState(() => _periodId = v),
+              PeriodNav(
+                label: rangeLabel(context, period.start, period.end),
+                onOlder: at < list.length - 1
+                    ? () => setState(() => _periodId = list[at + 1].id)
+                    : null,
+                onNewer: at > 0
+                    ? () => setState(() => _periodId = list[at - 1].id)
+                    : null,
               ),
               if (branches.length > 1)
                 ChoiceGroup<int>(
@@ -124,12 +129,15 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   children: [
                     _TotalCard(report: r),
                     const SizedBox(height: AppSpace.xl),
-                    GroupSection(
-                      children: [
-                        for (final row in r.rows)
-                          _RowTile(row: row, periodId: period.id),
-                      ],
-                    ),
+                    if (r.rows.isEmpty)
+                      const EmptyState()
+                    else
+                      GroupSection(
+                        children: [
+                          for (final row in r.rows)
+                            _RowTile(row: row, periodId: period.id),
+                        ],
+                      ),
                     const SizedBox(height: AppSpace.xl),
                     ExcelButton(
                       path: '/oylik/davrlar/${period.id}/excel',
@@ -140,7 +148,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                       onPressed: _closing ? null : () => _toggleClosed(period),
                       icon: _closing
                           ? const SizedBox.square(
-                              dimension: 18,
+                              dimension: AppIcon.sm,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : Icon(
@@ -173,29 +181,37 @@ class _TotalCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GroupSection(
-          children: [
-            GroupRow(
-              title: l.earned,
-              value: somText(context, report.totalPayable),
-            ),
-            GroupRow(
-              title: l.paidLabel,
-              value: somText(context, report.totalPaid),
-              valueColor: context.appPalette.success,
-            ),
-            GroupRow(
-              title: l.balanceLabel,
-              value: somText(context, report.totalPayable - report.totalPaid),
-              valueColor: context.appPalette.text,
-            ),
-          ],
+        // Eng muhimi — berilishi kerak bo'lgan qoldiq: pastda, katta.
+        SectionCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
+          ),
+          child: Column(
+            children: [
+              AmountLine(
+                label: l.earned,
+                value: somText(context, report.totalPayable),
+              ),
+              AmountLine(
+                label: l.paidLabel,
+                value: somText(context, report.totalPaid),
+                color: context.appPalette.success,
+              ),
+              const Divider(),
+              AmountLine(
+                label: l.balanceLabel,
+                value: somText(context, report.totalPayable - report.totalPaid),
+                big: true,
+              ),
+            ],
+          ),
         ),
         if (report.period.closed || report.unpriced > 0) ...[
           const SizedBox(height: AppSpace.md),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
             children: [
               if (report.period.closed)
                 Pill(
@@ -227,6 +243,51 @@ class _RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final owed = row.balance > Decimal.zero;
+    final p = context.appPalette;
+    // Pastki qatordagi holat: qoldiq, narx qo'yilmagan yoki to'langan.
+    final Widget status;
+    if (owed) {
+      status = Text(
+        l.balanceAmount(fmtNum(row.balance)),
+        maxLines: 1,
+        style: TextStyle(
+          color: p.muted,
+          fontSize: AppFont.label,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+    } else if (!row.fixed && row.pieces > 0 && row.total <= Decimal.zero) {
+      status = Text(
+        l.noRateYet,
+        maxLines: 1,
+        style: const TextStyle(
+          color: AppColors.orange,
+          fontSize: AppFont.label,
+          fontWeight: FontWeight.w600,
+        ),
+      );
+    } else {
+      status = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            CupertinoIcons.checkmark_circle_fill,
+            size: AppIcon.sm,
+            color: p.success,
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Text(
+            l.paidLabel,
+            maxLines: 1,
+            style: TextStyle(
+              color: p.success,
+              fontSize: AppFont.label,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      );
+    }
     return InkWell(
       onTap: () => showModalBottomSheet<void>(
         context: context,
@@ -234,95 +295,87 @@ class _RowTile extends StatelessWidget {
         showDragHandle: true,
         builder: (_) => _RowSheet(periodId: periodId, rowId: row.id),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.lg,
-          AppSpace.md,
-          AppSpace.lg,
-          AppSpace.md,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.lg,
+            AppSpace.md,
+          ),
+          // Summa qator kengligining ko'pi bilan 55% ini oladi: katta son
+          // kichrayadi, ism ustuvor qoladi (kichik telefonda ham sig'adi).
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    context.tr(row.fio),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: AppFont.bodyLarge,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.tr(row.fio),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: AppFont.title,
+                          color: p.text,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: AppSpace.md),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: box.maxWidth * 0.55,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          somText(context, row.total),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                            fontSize: AppFont.titleLarge,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpace.md),
-                Text(
-                  somText(context, row.total),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: context.appPalette.text,
-                    fontSize: AppFont.title,
-                  ),
+                const SizedBox(height: AppSpace.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        row.fixed
+                            ? l.monthlySalary
+                            : l.piecesWorked(row.pieces),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: p.muted,
+                          fontSize: AppFont.label,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: status,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.xxs),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    row.fixed ? l.monthlySalary : l.piecesWorked(row.pieces),
-                    style: TextStyle(
-                      color: context.appPalette.muted,
-                      fontSize: AppFont.label,
-                    ),
-                  ),
-                ),
-                if (owed)
-                  Flexible(
-                    child: Text(
-                      l.balanceAmount(fmtNum(row.balance)),
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        color: context.appPalette.muted,
-                        fontSize: AppFont.label,
-                      ),
-                    ),
-                  )
-                else if (!row.fixed &&
-                    row.pieces > 0 &&
-                    row.total <= Decimal.zero)
-                  Flexible(
-                    child: Text(
-                      l.noRateYet,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        color: AppColors.orange,
-                        fontSize: AppFont.label,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  )
-                else ...[
-                  Icon(
-                    CupertinoIcons.checkmark_circle_fill,
-                    size: 18,
-                    color: context.appPalette.success,
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    l.paidLabel,
-                    style: TextStyle(
-                      color: context.appPalette.success,
-                      fontSize: AppFont.label,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -334,9 +387,12 @@ class _RowSheet extends ConsumerWidget {
   final int periodId;
   final int rowId;
 
+  /// Amalni bajaradi: muvaffaqiyatda "Saqlandi", xatoda xabar.
   Future<void> _run(BuildContext context, Future<void> Function() f) async {
+    final saved = context.l10n.saved;
     try {
       await f();
+      if (context.mounted) context.toast(saved);
     } catch (e) {
       if (context.mounted) context.toastError(e);
     }
@@ -345,43 +401,28 @@ class _RowSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final report = ref.watch(salaryReportProvider(periodId)).value;
+    final async = ref.watch(salaryReportProvider(periodId));
+    final report = async.value;
     final row = report?.rows.where((r) => r.id == rowId).firstOrNull;
-    if (report == null || row == null) return const SizedBox(height: 120);
+    if (report == null) {
+      return async.hasError
+          ? ErrorState(
+              error: async.error!,
+              onRetry: () => ref.invalidate(salaryReportProvider(periodId)),
+            )
+          : const LoadingState();
+    }
+    if (row == null) return const EmptyState();
     final repo = ref.read(salaryRepositoryProvider);
     final closed = report.period.closed;
 
-    Widget line(String label, Object value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: AppFont.body,
-                color: context.appPalette.muted,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                somText(context, value),
-                style: TextStyle(
-                  fontSize: AppFont.title,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    Widget line(String label, Object value, {Color? color, bool big = false}) =>
+        AmountLine(
+          label: label,
+          value: somText(context, value),
+          color: color,
+          big: big,
+        );
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -425,9 +466,9 @@ class _RowSheet extends ConsumerWidget {
             line(l.bonus, row.bonus, color: context.appPalette.success),
             line(l.penalty, row.penalty, color: context.appPalette.danger),
             const Divider(),
-            line(l.salaryTotal, row.total, color: context.appPalette.text),
-            line(l.paidLabel, row.paid),
-            line(l.balanceLabel, row.balance),
+            line(l.salaryTotal, row.total, big: true),
+            line(l.paidLabel, row.paid, color: context.appPalette.success),
+            line(l.balanceLabel, row.balance, big: true),
             const SizedBox(height: AppSpace.lg),
             Row(
               children: [
@@ -516,6 +557,15 @@ class _RowSheet extends ConsumerWidget {
                         context.toast(l.invalidAmount);
                         return;
                       }
+                      // To'lov qaytarilmaydi: summani yana bir bor tasdiqlatamiz.
+                      final ok = await confirmDialog(
+                        context,
+                        l.payConfirmAsk(
+                          context.tr(row.fio),
+                          somText(context, v),
+                        ),
+                      );
+                      if (!ok || !context.mounted) return;
                       await _run(context, () => repo.pay(periodId, rowId, v));
                     },
             ),

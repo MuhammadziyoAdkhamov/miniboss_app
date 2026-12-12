@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../../core/theme/tokens.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../profil/presentation/profile_screen.dart';
 import '../data/staff_repository.dart';
@@ -31,29 +32,47 @@ class PasswordsScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(staffProvider),
         builder: (all) {
           final people = staffHeads(all);
+          // Lavozim bo'yicha guruhlar (staffHeads lavozim tartibida keladi).
+          final roles = {for (final m in people) m.role};
           return PageList(
             onRefresh: () => ref.invalidate(staffProvider),
+            spacing: AppSpace.xl,
             children: [
-              GroupSection(
-                title: l.passwordsHint,
-                children: [
-                  for (final m in people)
-                    GroupRow(
-                      icon: CupertinoIcons.lock_fill,
-                      iconColor: m.id == me ? AppColors.blue : AppColors.gray,
-                      title: context.tr(m.fio),
-                      subtitle: '${roleLabel(l, m.role)} · ${m.phone}',
-                      onTap: () => m.id == me
-                          ? _changeOwn(context)
-                          : resetStaffPassword(
-                              context,
-                              ref,
-                              m.id,
-                              title: l.newPasswordFor(context.tr(m.fio)),
-                            ),
-                    ),
-                ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                child: Text(
+                  l.passwordsHint,
+                  style: TextStyle(
+                    fontSize: AppFont.body,
+                    color: context.appPalette.muted,
+                  ),
+                ),
               ),
+              if (people.isEmpty) const EmptyState(icon: CupertinoIcons.lock),
+              for (final r in roles)
+                GroupSection(
+                  title: roleLabel(l, r),
+                  children: [
+                    for (final m in people)
+                      if (m.role == r)
+                        GroupRow(
+                          icon: CupertinoIcons.lock_fill,
+                          iconColor: m.id == me
+                              ? AppColors.blue
+                              : AppColors.gray,
+                          title: context.tr(m.fio),
+                          subtitle: m.phone.isEmpty ? null : m.phone,
+                          onTap: () => m.id == me
+                              ? _changeOwn(context)
+                              : resetStaffPassword(
+                                  context,
+                                  ref,
+                                  m.id,
+                                  title: l.newPasswordFor(context.tr(m.fio)),
+                                ),
+                        ),
+                  ],
+                ),
             ],
           );
         },

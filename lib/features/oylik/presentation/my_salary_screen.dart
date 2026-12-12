@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +12,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/presentation/model_work_card.dart';
 import '../data/salary_repository.dart';
 import '../../../core/theme/tokens.dart';
+import 'amount_line.dart';
 
 class MySalaryScreen extends ConsumerWidget {
   const MySalaryScreen({super.key});
@@ -22,37 +24,13 @@ class MySalaryScreen extends ConsumerWidget {
     if (state is! AuthLoggedIn) return const SizedBox.shrink();
     final mine = ref.watch(mySalaryProvider(state.user.id));
 
-    Widget line(String label, Object value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: AppFont.body,
-                color: context.appPalette.muted,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                somText(context, value),
-                style: TextStyle(
-                  fontSize: AppFont.title,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    Widget line(String label, Object value, {Color? color, bool big = false}) =>
+        AmountLine(
+          label: label,
+          value: somText(context, value),
+          color: color,
+          big: big,
+        );
 
     return AppShell(
       title: l.mySalary,
@@ -63,7 +41,8 @@ class MySalaryScreen extends ConsumerWidget {
         builder: (list) => PageList(
           onRefresh: () => ref.invalidate(mySalaryProvider(state.user.id)),
           children: [
-            if (list.isEmpty) const EmptyState(),
+            if (list.isEmpty)
+              const EmptyState(icon: CupertinoIcons.money_dollar_circle),
             for (final m in list)
               SectionCard(
                 title: rangeLabel(context, m.period.start, m.period.end),
@@ -73,16 +52,10 @@ class MySalaryScreen extends ConsumerWidget {
                       ? context.appPalette.muted
                       : context.appPalette.success,
                 ),
+                // Avval pul (eng muhimi), keyin qilingan ish ro'yxati.
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!m.row.fixed) ...[
-                      WorkBreakdown(
-                        workerId: m.row.workerId,
-                        from: m.period.start,
-                        to: m.period.end,
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                    ],
                     line(l.earnedForWork, m.row.earned),
                     line(
                       l.bonus,
@@ -95,13 +68,30 @@ class MySalaryScreen extends ConsumerWidget {
                       color: context.appPalette.danger,
                     ),
                     const Divider(),
+                    line(l.salaryTotal, m.row.total, big: true),
                     line(
-                      l.salaryTotal,
-                      m.row.total,
-                      color: context.appPalette.text,
+                      l.paidLabel,
+                      m.row.paid,
+                      color: context.appPalette.success,
                     ),
-                    line(l.paidLabel, m.row.paid),
-                    line(l.balanceLabel, m.row.balance),
+                    line(l.balanceLabel, m.row.balance, big: true),
+                    if (!m.row.fixed) ...[
+                      const SizedBox(height: AppSpace.lg),
+                      Text(
+                        l.workDone,
+                        style: TextStyle(
+                          fontSize: AppFont.bodyLarge,
+                          fontWeight: FontWeight.w700,
+                          color: context.appPalette.text,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      WorkBreakdown(
+                        workerId: m.row.workerId,
+                        from: m.period.start,
+                        to: m.period.end,
+                      ),
+                    ],
                   ],
                 ),
               ),

@@ -31,7 +31,9 @@ class PermissionsScreen extends ConsumerWidget {
             for (final m in all)
               if (m.role == Role.boshqaruvchi && m.active) m,
           ];
-          if (heads.isEmpty) return Center(child: Text(l.noData));
+          if (heads.isEmpty) {
+            return const EmptyState(icon: CupertinoIcons.lock_shield);
+          }
           return PageList(
             children: [
               GroupSection(
@@ -112,51 +114,43 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
           children: [
             Text(
               widget.name,
-              style: const TextStyle(
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
                 fontSize: AppFont.titleLarge,
                 fontWeight: FontWeight.w700,
+                color: context.appPalette.text,
               ),
             ),
-            const SizedBox(height: AppSpace.sm),
+            const SizedBox(height: AppSpace.lg),
             if (picked == null && current.hasError)
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                child: Column(
-                  children: [
-                    Text(
-                      context.errorText(current.error!),
-                      textAlign: TextAlign.center,
-                    ),
-                    TextButton(
-                      onPressed: () => ref.invalidate(
-                        staffDepartmentsProvider(widget.userId),
-                      ),
-                      child: Text(l.retry),
-                    ),
-                  ],
-                ),
+              ErrorState(
+                error: current.error!,
+                onRetry: () =>
+                    ref.invalidate(staffDepartmentsProvider(widget.userId)),
               )
             else if (picked == null)
-              const Padding(
-                padding: EdgeInsets.all(AppSpace.xl),
-                child: Center(child: CupertinoActivityIndicator()),
-              )
+              const LoadingState()
             else ...[
-              for (final d in depts)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    context.tr(d.fullName),
-                    style: const TextStyle(fontSize: AppFont.bodyLarge),
-                  ),
-                  value: picked.contains(d.id),
-                  onChanged: (v) => setState(() {
-                    final s = {...picked};
-                    v == true ? s.add(d.id) : s.remove(d.id);
-                    _picked = s;
-                  }),
+              // Har bo'lim — alohida qator, o'ngda kalit (qator to'liq bosiladi).
+              if (depts.isEmpty)
+                const EmptyState()
+              else
+                GroupSection(
+                  children: [
+                    for (final d in depts)
+                      _SwitchRow(
+                        title: context.tr(d.fullName),
+                        value: picked.contains(d.id),
+                        onChanged: (v) => setState(() {
+                          final s = {...picked};
+                          v ? s.add(d.id) : s.remove(d.id);
+                          _picked = s;
+                        }),
+                      ),
+                  ],
                 ),
-              const SizedBox(height: AppSpace.md),
+              const SizedBox(height: AppSpace.xl),
               AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
@@ -169,4 +163,51 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
       ),
     );
   }
+}
+
+/// Kalitli qator: nom va o'ngda iOS kaliti. Butun qator bosiladi (≥48 px).
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap + AppSpace.md),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: AppFont.bodyLarge,
+                    color: context.appPalette.text,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              CupertinoSwitch(
+                value: value,
+                activeTrackColor: context.appPalette.success,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

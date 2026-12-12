@@ -41,13 +41,12 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     final staff = ref.watch(source);
     final depts = ref.watch(departmentsProvider).value ?? const <Department>[];
 
-    GroupRow row(StaffMember m, {required String subtitle}) {
+    Widget row(StaffMember m, {required String subtitle}) {
       final editable = !manager || m.role == Role.tikuvchi;
-      return GroupRow(
-        title: context.tr(m.fio),
+      return _StaffRow(
+        member: m,
         subtitle: subtitle,
         onTap: editable ? () => showStaffForm(context, member: m) : null,
-        onLongPress: editable ? () => showStaffForm(context, member: m) : null,
       );
     }
 
@@ -84,7 +83,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
           return PageList(
             onRefresh: () => ref.invalidate(source),
             withFab: true,
-            spacing: 22,
+            spacing: AppSpace.xl,
             children: [
               if (allBranches && (branches?.length ?? 0) > 1)
                 ChoiceGroup<int>(
@@ -96,9 +95,9 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                   value: _branch,
                   onChanged: (v) => setState(() => _branch = v),
                 ),
-              if (all.isEmpty) const EmptyState(),
+              if (all.isEmpty) const EmptyState(icon: CupertinoIcons.person_2),
               if (heads.isNotEmpty)
-                GroupSection(
+                _StaffSection(
                   children: [
                     for (final m in heads)
                       row(m, subtitle: roleLabel(l, m.role) + branchText(m)),
@@ -107,7 +106,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
               for (final d in depts)
                 if (workers.where((m) => m.departmentId == d.id).toList()
                     case final list when list.isNotEmpty)
-                  GroupSection(
+                  _StaffSection(
                     title:
                         '${context.tr(d.fullName)} · ${context.l10n.workersCount(list.length)}',
                     children: [
@@ -121,7 +120,7 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
                     ],
                   ),
               if (noDept.isNotEmpty)
-                GroupSection(
+                _StaffSection(
                   title: roleLabel(l, Role.tikuvchi),
                   children: [
                     for (final m in noDept)
@@ -131,6 +130,133 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Xodimlar guruhi (GroupSection ko'rinishida): ajratuvchi chiziq avatar
+/// ostidan emas, ism boshidan boshlanadi (iOS Kontaktlardagidek).
+class _StaffSection extends StatelessWidget {
+  const _StaffSection({this.title, required this.children});
+  final String? title;
+  final List<Widget> children;
+
+  /// Qator chekkasi + avatar diametri (Avatar radiusi 22) + oraliq.
+  static const double _indent = AppSpace.lg + AppRadius.round * 2 + AppSpace.md;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (title != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            0,
+            AppSpace.xs,
+            AppSpace.sm,
+          ),
+          child: Text(
+            title!,
+            style: TextStyle(
+              fontSize: AppFont.titleLarge,
+              fontWeight: FontWeight.w700,
+              color: context.appPalette.text,
+            ),
+          ),
+        ),
+      Material(
+        color: context.appPalette.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(indent: _indent, height: 0.5),
+              children[i],
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Xodim qatori: avatar, ism, pastida lavozim/bo'lim. Tahrirlash mumkin
+/// bo'lsa — bosish ham, bosib turish ham formani ochadi.
+class _StaffRow extends StatelessWidget {
+  const _StaffRow({required this.member, required this.subtitle, this.onTap});
+  final StaffMember member;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onTap == null
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              onTap!();
+            },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.md,
+            AppSpace.md,
+          ),
+          child: Row(
+            children: [
+              Avatar(name: member.fio),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr(member.fio),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFont.title,
+                        fontWeight: FontWeight.w500,
+                        color: p.text,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFont.label,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: AppSpace.sm),
+                  child: Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: AppIcon.sm,
+                    color: p.chevron,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -297,9 +423,10 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     final l = context.l10n;
     final m = widget.member!;
     if (!await confirmDialog(
-      context,
-      l.forceLogoutQuestion(context.tr(m.fio)),
-    )) {
+          context,
+          l.forceLogoutQuestion(context.tr(m.fio)),
+        ) ||
+        !mounted) {
       return;
     }
     try {
@@ -332,156 +459,172 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
         (!logsIn || !_isNew || _password.text.length >= 8) &&
         (_role != Role.tikuvchi || _dept != null) &&
         !salaryBad;
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpace.lg,
+        bottom: AppSpace.sm,
+        left: AppSpace.xs,
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: AppFont.bodyLarge,
+          fontWeight: FontWeight.w600,
+          color: context.appPalette.text,
+        ),
+      ),
+    );
+    // Klaviatura ochilganda forma uning ustida qoladi va skroll bo'ladi.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.xl,
-          0,
-          AppSpace.xl,
-          AppSpace.xl,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _isNew ? l.addStaff : context.tr(widget.member!.fio),
-              style: TextStyle(
-                fontSize: AppFont.title,
-                fontWeight: FontWeight.w700,
-                color: context.appPalette.text,
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _fio,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l.fullName),
-            ),
-            const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: l.phone),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            Text(l.role, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: AppSpace.md),
-            ChoiceGroup<Role>(
-              choices: [for (final r in roles) Choice(r, roleLabel(l, r))],
-              value: _role,
-              onChanged: (v) => setState(() => _role = v),
-            ),
-            if (_role == Role.tikuvchi || _role == Role.admin) ...[
-              const SizedBox(height: AppSpace.lg),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Text(
-                l.department,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                _isNew ? l.addStaff : context.tr(widget.member!.fio),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFont.titleLarge,
+                  fontWeight: FontWeight.w700,
+                  color: context.appPalette.text,
+                ),
+              ),
+              const SizedBox(height: AppSpace.lg),
+              // 1) Kim: ism va telefon.
+              TextField(
+                controller: _fio,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l.fullName),
               ),
               const SizedBox(height: AppSpace.md),
-              ChoiceGroup<int>(
-                choices: [
-                  for (final d in depts) Choice(d.id, context.tr(d.fullName)),
-                ],
-                value: _dept,
-                onChanged: (v) => setState(() => _dept = v),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: l.phone),
               ),
-            ],
-            if (_hasBranch && _ownBranch == null) ...[
-              const SizedBox(height: AppSpace.lg),
-              Text(
-                l.branchLabel,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+              // 2) Qayerda: lavozim, bo'lim, filial.
+              label(l.role),
+              ChoiceGroup<Role>(
+                choices: [for (final r in roles) Choice(r, roleLabel(l, r))],
+                value: _role,
+                onChanged: (v) => setState(() => _role = v),
               ),
-              const SizedBox(height: AppSpace.md),
-              ChoiceGroup<int>(
-                choices: _api
-                    ? [
-                        Choice(0, l.allBranches),
-                        for (final b in branches ?? const <Branch>[])
-                          Choice(b.id, branchName(context, b.id, branches)),
-                      ]
-                    : [
-                        for (final b in const [1, 2]) Choice(b, l.branchN(b)),
-                      ],
-                value: _branch ?? (_api ? 0 : 1),
-                onChanged: (v) => setState(() => _branch = v),
-              ),
-              if (_api && isBoss)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _addBranch,
-                    icon: const Icon(CupertinoIcons.add),
-                    label: Text(l.addBranch),
+              if (_role == Role.tikuvchi || _role == Role.admin) ...[
+                label(l.department),
+                ChoiceGroup<int>(
+                  choices: [
+                    for (final d in depts) Choice(d.id, context.tr(d.fullName)),
+                  ],
+                  value: _dept,
+                  onChanged: (v) => setState(() => _dept = v),
+                ),
+              ],
+              if (_hasBranch && _ownBranch == null) ...[
+                label(l.branchLabel),
+                ChoiceGroup<int>(
+                  choices: _api
+                      ? [
+                          Choice(0, l.allBranches),
+                          for (final b in branches ?? const <Branch>[])
+                            Choice(b.id, branchName(context, b.id, branches)),
+                        ]
+                      : [
+                          for (final b in const [1, 2]) Choice(b, l.branchN(b)),
+                        ],
+                  value: _branch ?? (_api ? 0 : 1),
+                  onChanged: (v) => setState(() => _branch = v),
+                ),
+                if (_api && isBoss)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _addBranch,
+                      icon: const Icon(CupertinoIcons.add),
+                      label: Text(l.addBranch),
+                    ),
+                  ),
+              ],
+              // 3) Oylik va kirish paroli.
+              if (seesMoney || (_isNew && logsIn))
+                const SizedBox(height: AppSpace.lg),
+              if (seesMoney)
+                TextField(
+                  controller: _salary,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9 .,]')),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: l.monthlySalary,
+                    suffixText: l.som,
+                    errorText: salaryBad ? l.invalidAmount : null,
                   ),
                 ),
-            ],
-            const SizedBox(height: AppSpace.lg),
-            if (seesMoney)
-              TextField(
-                controller: _salary,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              if (_isNew && logsIn) ...[
+                if (seesMoney) const SizedBox(height: AppSpace.md),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(labelText: l.password),
                 ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9 .,]')),
-                ],
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l.monthlySalary,
-                  suffixText: l.som,
-                  errorText: salaryBad ? l.invalidAmount : null,
-                ),
-              ),
-            if (_isNew && logsIn) ...[
-              const SizedBox(height: AppSpace.md),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(labelText: l.password),
-              ),
-            ],
-            if (!_isNew) ...[
-              const SizedBox(height: AppSpace.sm),
-              if (logsIn && isBoss)
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+              ],
+              // 4) Mavjud xodim: hisob amallari (har biri tasdiq so'raydi).
+              if (!_isNew) ...[
+                const SizedBox(height: AppSpace.xl),
+                GroupSection(
                   children: [
-                    OutlinedButton(
-                      onPressed: _resetPassword,
-                      child: Text(l.resetPassword),
-                    ),
-                    OutlinedButton(
-                      onPressed: _forceLogout,
-                      child: Text(l.forceLogout),
+                    if (logsIn && isBoss) ...[
+                      GroupRow(
+                        icon: CupertinoIcons.lock_rotation,
+                        iconColor: AppColors.blue,
+                        title: l.resetPassword,
+                        onTap: _busy ? null : _resetPassword,
+                      ),
+                      GroupRow(
+                        icon: CupertinoIcons.square_arrow_right,
+                        iconColor: AppColors.orange,
+                        title: l.forceLogout,
+                        onTap: _busy ? null : _forceLogout,
+                      ),
+                    ],
+                    GroupRow(
+                      icon: CupertinoIcons.delete,
+                      iconColor: context.appPalette.danger,
+                      title: l.delete,
+                      onTap: _busy ? null : _delete,
                     ),
                   ],
                 ),
-            ],
-            const SizedBox(height: AppSpace.lg),
-            AppButton(
-              label: l.save,
-              icon: CupertinoIcons.checkmark,
-              busy: _busy,
-              onPressed: valid ? _save : null,
-            ),
-            if (!_isNew) ...[
-              const SizedBox(height: AppSpace.md),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: context.appPalette.danger,
-                  side: BorderSide(color: context.appPalette.danger),
-                ),
-                onPressed: _busy ? null : _delete,
-                icon: const Icon(CupertinoIcons.delete),
-                label: Text(l.delete),
+              ],
+              // Asosiy harakat — eng pastda, barmoq yetadigan joyda.
+              const SizedBox(height: AppSpace.xl),
+              AppButton(
+                label: l.save,
+                icon: CupertinoIcons.checkmark,
+                busy: _busy,
+                onPressed: valid ? _save : null,
               ),
             ],
-          ],
+          ),
         ),
       ),
     );

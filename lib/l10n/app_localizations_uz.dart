@@ -1859,6 +1859,17 @@ class AppL10nUz extends AppL10n {
   String defectMax(int n) {
     return 'Eng ko‘pi $n dona';
   }
+
+  @override
+  String payConfirmAsk(String name, String sum) {
+    return '«$name»: $sum toʻlansinmi?';
+  }
+
+  @override
+  String get previousPeriod => 'Oldingi davr';
+
+  @override
+  String get nextPeriod => 'Keyingi davr';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -3710,4 +3721,15 @@ class AppL10nUzCyrl extends AppL10nUz {
   String defectMax(int n) {
     return 'Энг кўпи $n дона';
   }
+
+  @override
+  String payConfirmAsk(String name, String sum) {
+    return '«$name»: $sum тўлансинми?';
+  }
+
+  @override
+  String get previousPeriod => 'Олдинги давр';
+
+  @override
+  String get nextPeriod => 'Кейинги давр';
 }

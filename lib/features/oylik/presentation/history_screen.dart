@@ -1,13 +1,14 @@
 import 'package:decimal/decimal.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/branch_repository.dart';
 import '../../../core/data/catalog_repository.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_text.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/domain/user.dart';
@@ -17,6 +18,7 @@ import '../../ish_yozish/domain/work_models.dart';
 import '../data/salary_repository.dart';
 import '../domain/salary_models.dart';
 import '../../../core/theme/tokens.dart';
+import 'period_nav.dart';
 
 /// 15 kunlik davr: 1–15 yoki 16–oy oxiri.
 typedef HalfMonth = ({DateTime start, DateTime end});
@@ -84,16 +86,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     while (halves.length < 6) {
       halves.add(previousHalf(halves.last));
     }
+    // halves yangidan eskiga: keyingi indeks — eskiroq davr.
+    final at = halves.indexWhere((h) => h.start == _period.start);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.history),
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.chevron_back),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-      ),
-      body: AsyncValueView(
+    return AppShell(
+      title: l.history,
+      activePath: Routes.history,
+      child: AsyncValueView(
         value: entries,
         onRetry: () => ref.invalidate(allEntriesProvider),
         builder: (list) {
@@ -143,123 +142,130 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             (a, r) => a + (paid[r.key] ?? Decimal.zero),
           );
 
-          Widget card(String title, String value, Color color) => Container(
-            width: 160,
-            padding: const EdgeInsets.all(AppSpace.lg),
-            decoration: BoxDecoration(
-              color: context.appPalette.surface,
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-              border: Border.all(color: color.withValues(alpha: 0.4)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppFont.caption,
-                    color: context.appPalette.muted,
-                  ),
+          // Qisqa hisob: o'ngda katta son (raqamlar ustma-ust tekis).
+          final summary = GroupSection(
+            children: [
+              if (money)
+                GroupRow(title: l.salaryEarned, value: somText(context, total)),
+              if (role == Role.bos) ...[
+                GroupRow(
+                  title: l.salaryPaid,
+                  value: somText(context, paidTotal),
+                  valueColor: context.appPalette.success,
                 ),
-                const SizedBox(height: AppSpace.sm),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: AppFont.headline,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                GroupRow(
+                  title: l.salaryLeft,
+                  value: somText(context, total - paidTotal),
+                  valueColor: AppColors.orange,
                 ),
               ],
+              GroupRow(title: l.workersLabel, value: '${rows.length}'),
+              GroupRow(title: l.piecesLabel, value: l.pcsShort(pieces)),
+            ],
+          );
+
+          void openWorker(int id) => showModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            isScrollControlled: true,
+            builder: (_) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  0,
+                  AppSpace.lg,
+                  AppSpace.lg,
+                ),
+                children: [
+                  Text(
+                    context.tr(names[id] ?? '#$id'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFont.titleLarge,
+                      fontWeight: FontWeight.w700,
+                      color: context.appPalette.text,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                  GroupSection(
+                    children: [
+                      for (final MapEntry(key: (m, t), value: v)
+                          in byWorkerItem[id]!.entries)
+                        GroupRow(
+                          title: catalog == null
+                              ? '#$m'
+                              : '${context.tr(catalog.model(m))} · ${context.tr(catalog.type(t))}',
+                          subtitle: money && v.pieces > 0
+                              ? '${l.pcsShort(v.pieces)} × ${fmtNum((v.sum / Decimal.fromInt(v.pieces)).toDecimal(scaleOnInfinitePrecision: 0))}'
+                              : null,
+                          value: money
+                              ? somText(context, v.sum)
+                              : l.pcsShort(v.pieces),
+                        ),
+                    ],
+                  ),
+                  if (role == Role.bos && paid[id] != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    GroupSection(
+                      children: [
+                        GroupRow(
+                          title: l.salaryPaid,
+                          value: somText(context, paid[id]!),
+                          valueColor: context.appPalette.success,
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           );
 
-          return ListView(
-            padding: const EdgeInsets.all(AppSpace.lg),
+          return PageList(
+            spacing: AppSpace.lg,
+            onRefresh: () => ref.invalidate(allEntriesProvider),
             children: [
-              // Davr tanlovi: joriy va oldingi 15 kunliklar.
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final h in halves)
-                      Padding(
-                        padding: const EdgeInsets.only(right: AppSpace.sm),
-                        child: ChoiceChip(
-                          label: Text(
-                            '${shortDate(h.start)} – ${shortDate(h.end)}',
-                            style: const TextStyle(fontSize: AppFont.label),
-                          ),
-                          selected: h.start == _period.start,
-                          onSelected: (_) => setState(() => _period = h),
-                        ),
-                      ),
-                  ],
-                ),
+              // Davr tanlovi: joriy va oldingi 15 kunliklar (‹ ›).
+              PeriodNav(
+                label: rangeLabel(context, _period.start, _period.end),
+                onOlder: at >= 0 && at < halves.length - 1
+                    ? () => setState(() => _period = halves[at + 1])
+                    : null,
+                // Tanlangan davr ro'yxatdan chiqib qolgan bo'lsa (sahifa uzoq
+                // ochiq turgan) — "keyingi" joriy davrga qaytaradi.
+                onNewer: at > 0
+                    ? () => setState(() => _period = halves[at - 1])
+                    : at < 0
+                    ? () => setState(() => _period = halves.first)
+                    : null,
               ),
               if ((role == Role.bos || role == Role.admin) &&
-                  branches.length > 1) ...[
-                const SizedBox(height: AppSpace.sm),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: Text(l.allBranches),
-                      selected: _branch == null,
-                      onSelected: (_) => setState(() => _branch = null),
-                    ),
+                  branches.length > 1)
+                ChoiceGroup<int>(
+                  choices: [
+                    Choice(0, l.allBranches),
                     for (final b in branches)
-                      ChoiceChip(
-                        label: Text(context.tr(b.name)),
-                        selected: _branch == b.id,
-                        onSelected: (_) => setState(() => _branch = b.id),
-                      ),
+                      Choice(b.id, branchName(context, b.id, branches)),
                   ],
+                  value: _branch ?? 0,
+                  onChanged: (v) => setState(() => _branch = v == 0 ? null : v),
                 ),
-              ],
-              const SizedBox(height: AppSpace.lg),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  if (money)
-                    card(l.salaryEarned, somText(context, total), Colors.green),
-                  if (role == Role.bos) ...[
-                    card(
-                      l.salaryPaid,
-                      somText(context, paidTotal),
-                      Colors.blue,
-                    ),
-                    card(
-                      l.salaryLeft,
-                      somText(context, total - paidTotal),
-                      Colors.orange,
-                    ),
-                  ],
-                  card(l.workersLabel, '${rows.length}', Colors.purple),
-                  card(l.piecesLabel, l.pcsShort(pieces), Colors.teal),
-                ],
-              ),
+              summary,
               if (!money)
                 Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                   child: Text(
                     l.salaryNeedsServer,
                     style: TextStyle(
-                      fontSize: AppFont.caption,
+                      fontSize: AppFont.label,
                       color: context.appPalette.muted,
                     ),
                   ),
                 ),
-              const SizedBox(height: AppSpace.lg),
               if (rows.isEmpty)
-                Text(
-                  l.noEntriesPeriod,
-                  style: const TextStyle(fontSize: AppFont.body),
-                )
+                EmptyState(message: l.noEntriesPeriod)
               else
                 GroupSection(
                   title: l.byWorkers,
@@ -267,54 +273,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     for (final r in rows)
                       GroupRow(
                         title: context.tr(names[r.key] ?? '#${r.key}'),
-                        subtitle: l.pcsShort(r.value.pieces),
+                        // Pul ko'rinmasa dona o'ngda — pastda takrorlanmaydi.
+                        subtitle: money ? l.pcsShort(r.value.pieces) : null,
                         value: money
                             ? somText(context, r.value.sum)
                             : l.pcsShort(r.value.pieces),
-                        onTap: () => showModalBottomSheet<void>(
-                          context: context,
-                          showDragHandle: true,
-                          isScrollControlled: true,
-                          builder: (_) => SafeArea(
-                            child: ListView(
-                              shrinkWrap: true,
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpace.lg,
-                                0,
-                                AppSpace.lg,
-                                AppSpace.lg,
-                              ),
-                              children: [
-                                Text(
-                                  context.tr(names[r.key] ?? '#${r.key}'),
-                                  style: const TextStyle(
-                                    fontSize: AppFont.titleLarge,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpace.md),
-                                for (final MapEntry(key: (m, t), value: v)
-                                    in byWorkerItem[r.key]!.entries)
-                                  GroupRow(
-                                    title: catalog == null
-                                        ? '#$m'
-                                        : '${context.tr(catalog.model(m))} · ${context.tr(catalog.type(t))}',
-                                    subtitle: money && v.pieces > 0
-                                        ? '${l.pcsShort(v.pieces)} × ${fmtNum((v.sum / Decimal.fromInt(v.pieces)).toDecimal(scaleOnInfinitePrecision: 0))}'
-                                        : null,
-                                    value: money
-                                        ? somText(context, v.sum)
-                                        : l.pcsShort(v.pieces),
-                                  ),
-                                if (role == Role.bos && paid[r.key] != null)
-                                  GroupRow(
-                                    title: l.salaryPaid,
-                                    value: somText(context, paid[r.key]!),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        onTap: () => openWorker(r.key),
                       ),
                   ],
                 ),

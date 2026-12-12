@@ -587,5 +587,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "payConfirmAsk": "«{name}»: {sum} toʻlansinmi?",
+  "@payConfirmAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "previousPeriod": "Oldingi davr",
+  "nextPeriod": "Keyingi davr"
 }
