@@ -750,12 +750,6 @@ abstract class AppL10n {
   /// **'Қисмлар (бир нечтасини танлаш мумкин)'**
   String get partLabelMulti;
 
-  /// No description provided for @allTimePcs.
-  ///
-  /// In uz_Cyrl, this message translates to:
-  /// **'бошидан бери {n} та'**
-  String allTimePcs(Object n);
-
   /// No description provided for @ringsTitle.
   ///
   /// In uz_Cyrl, this message translates to:
@@ -1373,6 +1367,18 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Бу даврда ёзув йўқ'**
   String get noEntriesPeriod;
+
+  /// No description provided for @noMoneyPeriod.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бу даврда сотув ва чиқим йўқ'**
+  String get noMoneyPeriod;
+
+  /// No description provided for @salePrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотув нархи'**
+  String get salePrice;
 
   /// No description provided for @byWorkers.
   ///

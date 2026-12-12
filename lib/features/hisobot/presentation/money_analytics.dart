@@ -31,9 +31,17 @@ class MoneyAnalytics extends ConsumerWidget {
     if (stock == null) return const SizedBox.shrink();
     final rate = ref.watch(usdRateProvider).value;
     final catalog = ref.watch(catalogProvider).value;
-    String money(Decimal v) {
-      final s = somText(context, v.round());
-      return rate == null ? s : '$s · ${fmtNum(rate.toUsd(v))} \$';
+    // So'm — o'ng tomonda katta; dollar — nom ostida (uzun qiymat
+    // kichrayib, o'qilmay qolmasin).
+    String som(Decimal v) => somText(context, v.round());
+    String? usd(Decimal? v) =>
+        rate == null || v == null ? null : '${fmtNum(rate.toUsd(v))} \$';
+    String? sub(List<String?> parts) {
+      final t = parts
+          .whereType<String>()
+          .where((e) => e.isNotEmpty)
+          .join(' · ');
+      return t.isEmpty ? null : t;
     }
 
     // Xomashyo: mato qoldig'i × o'rtacha kg narxi (serverda hisoblangan).
@@ -45,9 +53,11 @@ class MoneyAnalytics extends ConsumerWidget {
       for (final f in stock.fabrics)
         GroupRow(
           title: context.tr(fabricInfo[f.fabricId]?.name ?? '#${f.fabricId}'),
-          subtitle: '${fmtNum(f.stock)} ${fabricInfo[f.fabricId]?.unit ?? ''}'
-              .trim(),
-          value: f.value == null ? '—' : money(f.value!),
+          subtitle: sub([
+            '${fmtNum(f.stock)} ${fabricInfo[f.fabricId]?.unit ?? ''}'.trim(),
+            usd(f.value),
+          ]),
+          value: f.value == null ? '—' : som(f.value!),
         ),
     ];
 
@@ -73,7 +83,8 @@ class MoneyAnalytics extends ConsumerWidget {
           children: [
             GroupRow(
               title: l.fabricValue,
-              value: money(fabricTotal),
+              subtitle: usd(fabricTotal),
+              value: som(fabricTotal),
               valueColor: AppColors.orange,
             ),
             ...fabricRows,
@@ -85,7 +96,8 @@ class MoneyAnalytics extends ConsumerWidget {
             children: [
               GroupRow(
                 title: l.stockValue,
-                value: money(stockValue),
+                subtitle: usd(stockValue),
+                value: som(stockValue),
                 valueColor: AppColors.indigo,
               ),
             ],
@@ -94,13 +106,16 @@ class MoneyAnalytics extends ConsumerWidget {
         if (models.isNotEmpty && catalog != null) ...[
           const SizedBox(height: AppSpace.xl),
           GroupSection(
-            title: '${l.modelProfitTitle} · ${_periodLabel(context, ref)}',
+            title: sub([l.modelProfitTitle, _periodLabel(context, ref)]),
             children: [
               for (final MapEntry(key: id, value: m) in models)
                 GroupRow(
                   title: context.tr(catalog.model(id)),
-                  subtitle: l.soldPcs(m.parts),
-                  value: m.costKnown ? money(m.profit) : '—',
+                  subtitle: sub([
+                    l.soldPcs(m.parts),
+                    if (m.costKnown) usd(m.profit),
+                  ]),
+                  value: m.costKnown ? som(m.profit) : '—',
                   valueColor: m.profit < Decimal.zero ? p.danger : p.success,
                 ),
             ],

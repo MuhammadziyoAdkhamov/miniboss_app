@@ -16,6 +16,7 @@ import '../data/finance_repository.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/production_repository.dart';
+import 'bar_chart.dart';
 import '../../../core/theme/tokens.dart';
 
 /// Bos uchun "Hisobotlar": davr yoki istalgan aniq kun tanlanadi.
@@ -52,46 +53,9 @@ class FinanceScreen extends ConsumerWidget {
             onChanged: ref.read(financePeriodProvider.notifier).set,
           ),
           if (period == FinancePeriod.specificDate)
-            Row(
-              children: [
-                IconButton(
-                  tooltip: l.previousDay,
-                  onPressed: selectedDate.isAfter(DateTime(2000, 1, 1))
-                      ? () => ref
-                            .read(financeSelectedDateProvider.notifier)
-                            .set(selectedDate.subtract(const Duration(days: 1)))
-                      : null,
-                  icon: const Icon(CupertinoIcons.chevron_left),
-                ),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final day = await showDatePicker(
-                        context: context,
-                        initialDate: selectedDate,
-                        firstDate: DateTime(2000, 1, 1),
-                        lastDate: tashkentToday(),
-                      );
-                      if (day != null) {
-                        ref.read(financeSelectedDateProvider.notifier).set(day);
-                      }
-                    },
-                    icon: const Icon(CupertinoIcons.calendar),
-                    label: Text(
-                      rangeLabel(context, selectedDate, selectedDate),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l.nextDay,
-                  onPressed: selectedDate.isBefore(tashkentToday())
-                      ? () => ref
-                            .read(financeSelectedDateProvider.notifier)
-                            .set(selectedDate.add(const Duration(days: 1)))
-                      : null,
-                  icon: const Icon(CupertinoIcons.chevron_right),
-                ),
-              ],
+            _DayPicker(
+              day: selectedDate,
+              onChanged: ref.read(financeSelectedDateProvider.notifier).set,
             ),
           AsyncValueView(
             value: ref.watch(financeProvider),
@@ -133,6 +97,81 @@ class FinanceScreen extends ConsumerWidget {
   }
 }
 
+/// Aniq kun tanlash: ‹ oldingi kun · [sana] · keyingi kun ›.
+/// Hamma tugma ≥48 px, sana tugmasi o'rtada keng.
+class _DayPicker extends StatelessWidget {
+  const _DayPicker({required this.day, required this.onChanged});
+  final DateTime day;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final today = tashkentToday();
+    final canBack = day.isAfter(DateTime(2000, 1, 1));
+    final canForward = day.isBefore(today);
+    Widget arrow(IconData icon, String tip, VoidCallback? onTap) => IconButton(
+      tooltip: tip,
+      onPressed: onTap,
+      constraints: const BoxConstraints(minWidth: kMinTap, minHeight: kMinTap),
+      color: p.accent,
+      disabledColor: p.chevron,
+      icon: Icon(icon, size: AppIcon.md),
+    );
+    return Row(
+      children: [
+        arrow(
+          CupertinoIcons.chevron_left,
+          l.previousDay,
+          canBack
+              ? () => onChanged(day.subtract(const Duration(days: 1)))
+              : null,
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: SizedBox(
+            width: double.infinity,
+            child: AppButton(
+              label: rangeLabel(context, day, day),
+              icon: CupertinoIcons.calendar,
+              kind: AppButtonKind.secondary,
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: day,
+                  firstDate: DateTime(2000, 1, 1),
+                  lastDate: today,
+                );
+                if (picked != null) onChanged(picked);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        arrow(
+          CupertinoIcons.chevron_right,
+          l.nextDay,
+          canForward ? () => onChanged(day.add(const Duration(days: 1))) : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Davrda hech narsa bo'lmasa: bitta aniq xabar (nol ustunlar o'rniga).
+class _PeriodEmpty extends StatelessWidget {
+  const _PeriodEmpty(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: context.appPalette.surface,
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    child: EmptyState(icon: CupertinoIcons.chart_bar, message: message),
+  );
+}
+
 class _Money extends StatelessWidget {
   const _Money({
     required this.s,
@@ -152,6 +191,18 @@ class _Money extends StatelessWidget {
     final l = context.l10n;
     final p = context.appPalette;
     final loss = s.profit < Decimal.zero;
+    // Davrda sotuv ham, chiqim ham bo'lmasa — nol ustunlar va nol qatorlar
+    // o'rniga bitta aniq xabar.
+    final empty =
+        s.salesPieces == 0 &&
+        s.income == Decimal.zero &&
+        s.expense == Decimal.zero &&
+        s.fabricCost == Decimal.zero &&
+        s.laborCost == Decimal.zero &&
+        s.purchases == Decimal.zero &&
+        s.entries.isEmpty &&
+        s.topModels.isEmpty &&
+        s.topCustomers.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -189,71 +240,78 @@ class _Money extends StatelessWidget {
           _Warning(l.unpricedSalesWarn(s.unpricedSales)),
         ],
         const SizedBox(height: AppSpace.lg),
-        _Title(l.sales),
-        SectionCard(
-          title: [
-            l.soldPieces(s.salesPieces),
-            if (prev case final v?)
-              if (percentChange(s.salesPieces, v.pieces) case final c?)
-                l.vsPrevious(c),
-          ].join(' · '),
-          child: _Bars(
-            buckets: _bucketize(
-              {for (final d in s.salesDaily) d.date: d.pieces},
-              range,
-              yearly,
+        if (empty) _PeriodEmpty(l.noMoneyPeriod),
+        if (!empty) ...[
+          _Title(l.sales),
+          SectionCard(
+            title: [
+              l.soldPieces(s.salesPieces),
+              if (prev case final v?)
+                if (percentChange(s.salesPieces, v.pieces) case final c?)
+                  l.vsPrevious(c),
+            ].join(' · '),
+            child: _SalesBars(
+              pieces: s.salesPieces,
+              buckets: _bucketize(
+                {for (final d in s.salesDaily) d.date: d.pieces},
+                range,
+                yearly,
+              ),
+              color: p.accent,
             ),
-            color: p.accent,
           ),
-        ),
-        if (s.topModels.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          GroupSection(
-            title: l.topModels,
-            children: [
-              for (final m in s.topModels.take(5))
-                GroupRow(
-                  title: context.tr(m.name),
-                  subtitle: somText(context, m.sum),
-                  value: l.pcs(m.pieces),
-                ),
-            ],
-          ),
-        ],
-        if (s.topCustomers.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          GroupSection(
-            title: l.topCustomers,
-            children: [
-              for (final c in s.topCustomers.take(5))
-                GroupRow(
-                  title: context.tr(c.name),
-                  subtitle: l.pcs(c.pieces),
-                  value: somText(context, c.sum),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppSpace.lg),
-        _Title(l.expenseBreakdown),
-        GroupSection(
-          children: [
-            GroupRow(
-              title: l.fabricPurchase,
-              value: somText(context, s.fabricCost),
-            ),
-            GroupRow(
-              title: s.labor == null ? l.salaryPaid : l.laborCost,
-              value: somText(context, s.laborCost),
-            ),
-            GroupRow(title: l.purchases, value: somText(context, s.purchases)),
-            GroupRow(
-              title: l.expense,
-              value: somText(context, s.expense),
-              valueColor: p.danger,
+          if (s.topModels.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            GroupSection(
+              title: l.topModels,
+              children: [
+                for (final m in s.topModels.take(5))
+                  GroupRow(
+                    title: context.tr(m.name),
+                    subtitle: somText(context, m.sum),
+                    value: l.pcs(m.pieces),
+                  ),
+              ],
             ),
           ],
-        ),
+          if (s.topCustomers.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            GroupSection(
+              title: l.topCustomers,
+              children: [
+                for (final c in s.topCustomers.take(5))
+                  GroupRow(
+                    title: context.tr(c.name),
+                    subtitle: l.pcs(c.pieces),
+                    value: somText(context, c.sum),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpace.lg),
+          _Title(l.expenseBreakdown),
+          GroupSection(
+            children: [
+              GroupRow(
+                title: l.fabricPurchase,
+                value: somText(context, s.fabricCost),
+              ),
+              GroupRow(
+                title: s.labor == null ? l.salaryPaid : l.laborCost,
+                value: somText(context, s.laborCost),
+              ),
+              GroupRow(
+                title: l.purchases,
+                value: somText(context, s.purchases),
+              ),
+              GroupRow(
+                title: l.expense,
+                value: somText(context, s.expense),
+                valueColor: p.danger,
+              ),
+            ],
+          ),
+        ],
         // Qarz chiqim emas va davrga bog'liq emas — alohida.
         if (s.debt > Decimal.zero) ...[
           const SizedBox(height: AppSpace.lg),
@@ -351,16 +409,16 @@ class _Production extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(
             left: AppSpace.xs,
-            bottom: AppSpace.sm,
+            bottom: AppSpace.lg,
           ),
           child: Text(
             l.stageHint,
             style: TextStyle(fontSize: AppFont.caption, color: p.muted),
           ),
         ),
-        if (groups.isEmpty && other.isEmpty)
-          SectionCard(title: l.homeDepartments, child: Text(l.noData)),
-        for (final MapEntry(:key, :value) in groups.entries)
+        if (groups.isEmpty && other.isEmpty) _PeriodEmpty(l.noEntriesPeriod),
+        for (final (i, MapEntry(:key, :value)) in groups.entries.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.lg),
           GroupSection(
             title: title(key),
             children: [
@@ -368,13 +426,16 @@ class _Production extends ConsumerWidget {
                 GroupRow(title: name, value: l.pcs(pieces)),
             ],
           ),
-        if (other.isNotEmpty)
+        ],
+        if (other.isNotEmpty) ...[
+          if (groups.isNotEmpty) const SizedBox(height: AppSpace.lg),
           GroupSection(
             children: [
               for (final (name, pieces) in other)
                 GroupRow(title: name, value: l.pcs(pieces)),
             ],
           ),
+        ],
         if (r.writers.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
           GroupSection(
@@ -485,7 +546,7 @@ class _Hero extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: AppFont.body,
+            fontSize: AppFont.bodyLarge,
             fontWeight: FontWeight.w600,
             color: context.appPalette.muted,
           ),
@@ -495,8 +556,9 @@ class _Hero extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             somText(context, value),
+            maxLines: 1,
             style: TextStyle(
-              fontSize: AppFont.display,
+              fontSize: AppFont.hero,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -543,8 +605,11 @@ class _Tile extends StatelessWidget {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: AppFont.label,
+            fontSize: AppFont.body,
+            fontWeight: FontWeight.w600,
             color: context.appPalette.muted,
           ),
         ),
@@ -553,6 +618,7 @@ class _Tile extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             somText(context, value),
+            maxLines: 1,
             style: TextStyle(
               fontSize: AppFont.headline,
               fontWeight: FontWeight.w800,
@@ -609,57 +675,37 @@ List<_Bucket> _bucketize(
   ];
 }
 
-class _Bars extends StatelessWidget {
-  const _Bars({required this.buckets, required this.color});
+class _SalesBars extends StatelessWidget {
+  const _SalesBars({
+    required this.pieces,
+    required this.buckets,
+    required this.color,
+  });
+
+  /// Davrdagi jami sotilgan dona (sarlavhadagi son).
+  final int pieces;
   final List<_Bucket> buckets;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    if (buckets.isEmpty) return Text(context.l10n.noData);
-    final max = buckets.fold<int>(1, (a, b) => b.value > a ? b.value : a);
-    final many = buckets.length > 16;
-    return SizedBox(
-      height: 130,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final b in buckets)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: many ? 1 : 3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: FractionallySizedBox(
-                        heightFactor: b.value == 0
-                            ? 0.0
-                            : (b.value / max).clamp(0.03, 1.0),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(AppRadius.xs),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    if (!many)
-                      Text(
-                        b.label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: AppFont.caption,
-                          color: context.appPalette.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+    // Davrda sotuv yo'q bo'lsa — bo'sh ustunlar emas, aniq matn.
+    if (pieces == 0 && buckets.every((b) => b.value == 0)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Text(
+          context.l10n.noData,
+          style: TextStyle(
+            fontSize: AppFont.body,
+            color: context.appPalette.muted,
+          ),
+        ),
+      );
+    }
+    return PeriodBars(
+      labels: [for (final b in buckets) b.label],
+      values: [for (final b in buckets) b.value],
+      color: color,
     );
   }
 }

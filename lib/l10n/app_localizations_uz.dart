@@ -374,11 +374,6 @@ class AppL10nUz extends AppL10n {
   String get partLabelMulti => 'Qismlar (bir nechtasini tanlash mumkin)';
 
   @override
-  String allTimePcs(Object n) {
-    return 'boshidan beri $n ta';
-  }
-
-  @override
   String get ringsTitle => 'Bichilganga nisbatan, boshidan beri';
 
   @override
@@ -725,6 +720,12 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get noEntriesPeriod => 'Bu davrda yozuv yoʻq';
+
+  @override
+  String get noMoneyPeriod => 'Bu davrda sotuv va chiqim yoʻq';
+
+  @override
+  String get salePrice => 'Sotuv narxi';
 
   @override
   String get byWorkers => 'Ishchilar boʻyicha';
@@ -2228,11 +2229,6 @@ class AppL10nUzCyrl extends AppL10nUz {
   String get partLabelMulti => 'Қисмлар (бир нечтасини танлаш мумкин)';
 
   @override
-  String allTimePcs(Object n) {
-    return 'бошидан бери $n та';
-  }
-
-  @override
   String get ringsTitle => 'Бичилганга нисбатан, бошидан бери';
 
   @override
@@ -2579,6 +2575,12 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get noEntriesPeriod => 'Бу даврда ёзув йўқ';
+
+  @override
+  String get noMoneyPeriod => 'Бу даврда сотув ва чиқим йўқ';
+
+  @override
+  String get salePrice => 'Сотув нархи';
 
   @override
   String get byWorkers => 'Ишчилар бўйича';

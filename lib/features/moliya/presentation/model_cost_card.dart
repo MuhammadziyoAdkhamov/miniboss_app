@@ -34,7 +34,7 @@ class ModelCostCard extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
             child: Text(
               l.costNotReady,
-              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+              style: TextStyle(fontSize: AppFont.body, color: p.muted),
             ),
           );
         }
@@ -48,9 +48,14 @@ class ModelCostCard extends ConsumerWidget {
             ? null
             : c.overheadPerPart! * parts;
         final total = c.setCost!;
-        String money(Decimal v) {
-          final som = somText(context, v.round());
-          return rate == null ? som : '$som · ${fmtNum(rate.toUsd(v))} \$';
+        // So'm — o'ng tomonda katta; dollar — nom ostida (uzun qator
+        // kichrayib, o'qilmay qolmasin).
+        String som(Decimal v) => somText(context, v.round());
+        String? usd(Decimal v) =>
+            rate == null ? null : '${fmtNum(rate.toUsd(v))} \$';
+        String? sub(List<String?> parts) {
+          final t = parts.whereType<String>().join(' · ');
+          return t.isEmpty ? null : t;
         }
 
         // Oxirgi narxli sotuv: komplekt narxi = shu kun shu mijozga sotilgan
@@ -79,36 +84,48 @@ class ModelCostCard extends ConsumerWidget {
           children: [
             GroupRow(
               title: l.materialPerPiece,
-              subtitle: c.materialFromStandard ? l.estimated : null,
-              value: money(material),
+              subtitle: sub([
+                if (c.materialFromStandard) l.estimated,
+                usd(material),
+              ]),
+              value: som(material),
             ),
-            GroupRow(title: l.laborPerPiece, value: money(labor)),
+            GroupRow(
+              title: l.laborPerPiece,
+              subtitle: usd(labor),
+              value: som(labor),
+            ),
             if (extra > Decimal.zero)
               GroupRow(
                 title: c.extraServiceName?.isNotEmpty == true
                     ? context.tr(c.extraServiceName!)
                     : l.extraService,
-                value: money(extra),
+                subtitle: usd(extra),
+                value: som(extra),
               ),
             GroupRow(
               title: l.setCostPrice(c.partCount),
-              value: money(total),
+              subtitle: usd(total),
+              value: som(total),
               valueColor: p.accent,
             ),
             if (setPrice != null && profit != null)
               GroupRow(
                 title: l.profit,
-                subtitle: somText(context, setPrice.round()),
+                subtitle: sub([
+                  '${l.salePrice}: ${somText(context, setPrice.round())}',
+                  usd(profit),
+                ]),
                 value:
-                    '${money(profit)}'
+                    '${som(profit)}'
                     '${setPrice == Decimal.zero ? '' : ' (${(profit * Decimal.fromInt(100) / setPrice).toDecimal(scaleOnInfinitePrecision: 0)}%)'}',
                 valueColor: profit < Decimal.zero ? p.danger : p.success,
               ),
             if (over != null)
               GroupRow(
                 title: l.overheadPerPiece,
-                subtitle: l.overheadInfoHint,
-                value: money(over),
+                subtitle: sub([usd(over), l.overheadInfoHint]),
+                value: som(over),
               ),
           ],
         );

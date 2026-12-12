@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/branch_repository.dart';
@@ -15,6 +15,7 @@ import '../../../core/widgets/ui.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
+import '../../moliya/presentation/bar_chart.dart';
 import 'money_analytics.dart';
 import '../../../core/theme/tokens.dart';
 
@@ -118,7 +119,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           }
           final total = byDay.values.fold(0, (a, b) => a + b);
           return PageList(
-            spacing: 22,
+            spacing: AppSpace.xl,
             onRefresh: () => ref.invalidate(allEntriesProvider),
             children: [
               if (allBranches && branches.length > 1)
@@ -216,54 +217,61 @@ class _Rings extends StatelessWidget {
     final l = context.l10n;
     int totalOf(ChainStep s) => totals[s] ?? 0;
     final base = totalOf(ChainStep.cutting);
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Halqalar davr tanlovidan qat'i nazar — boshidan beri jami.
-        SizedBox(
-          width: double.infinity,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpace.xs,
+            bottom: AppSpace.md,
+          ),
           child: Text(
             l.ringsTitle,
             style: TextStyle(
-              fontSize: AppFont.caption,
+              fontSize: AppFont.label,
               color: context.appPalette.muted,
             ),
           ),
         ),
-        for (final s in steps)
-          SizedBox(
-            width: 96,
-            child: Column(
-              children: [
-                ProgressRing(
-                  size: 84,
-                  stroke: 10,
-                  color: _stepColor(s),
-                  percent: s == ChainStep.cutting
-                      ? 100
-                      : (base == 0 ? 0 : totalOf(s) * 100 / base),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  name(s),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: AppFont.caption,
-                    fontWeight: FontWeight.w600,
+        TileGrid(
+          gap: AppSpace.lg,
+          children: [
+            for (final s in steps)
+              Column(
+                children: [
+                  ProgressRing(
+                    size: 84,
+                    stroke: 10,
+                    color: _stepColor(s),
+                    percent: s == ChainStep.cutting
+                        ? 100
+                        : (base == 0 ? 0 : totalOf(s) * 100 / base),
                   ),
-                ),
-                Text(
-                  l.allTimePcs(totalOf(s)),
-                  style: TextStyle(
-                    fontSize: AppFont.caption,
-                    color: context.appPalette.muted,
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    name(s),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFont.label,
+                      fontWeight: FontWeight.w600,
+                      color: context.appPalette.text,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                  Text(
+                    l.pcsShort(totalOf(s)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFont.caption,
+                      color: context.appPalette.muted,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -295,13 +303,20 @@ class _Summary extends StatelessWidget {
           children: [
             Text(
               label,
-              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFont.label,
+                fontWeight: FontWeight.w600,
+                color: p.muted,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 value,
+                maxLines: 1,
                 style: TextStyle(
                   fontSize: AppFont.headlineLarge,
                   fontWeight: FontWeight.w800,
@@ -313,12 +328,16 @@ class _Summary extends StatelessWidget {
         ),
       ),
     );
-    return Row(
-      children: [
-        card(l.pcsTotal, l.pcsShort(total)),
-        const SizedBox(width: AppSpace.md),
-        card(l.perDayAvg, l.pcsShort(days == 0 ? 0 : (total / days).round())),
-      ],
+    // Ikkala karta bir xil balandlikda (yorliq ikki qatorga tushsa ham).
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          card(l.pcsTotal, l.pcsShort(total)),
+          const SizedBox(width: AppSpace.md),
+          card(l.perDayAvg, l.pcsShort(days == 0 ? 0 : (total / days).round())),
+        ],
+      ),
     );
   }
 }
@@ -345,6 +364,17 @@ class _BarsState extends State<_Bars> {
   int? _picked;
 
   @override
+  void didUpdateWidget(_Bars old) {
+    super.didUpdateWidget(old);
+    // Davr yoki bosqich almashsa, eski tanlangan kun unutiladi.
+    if (old.days != widget.days ||
+        old.from != widget.from ||
+        old.color != widget.color) {
+      _picked = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final p = context.appPalette;
@@ -352,8 +382,10 @@ class _BarsState extends State<_Bars> {
       for (var i = 0; i < widget.days; i++)
         DateTime(widget.from.year, widget.from.month, widget.from.day + i),
     ];
-    final max = widget.byDay.values.fold(0, (a, b) => a > b ? a : b);
-    final pick = _picked;
+    final values = [for (final d in days) widget.byDay[d] ?? 0];
+    final empty = values.every((v) => v == 0);
+    // Davr qisqarsa, eski tanlov ro'yxatdan tashqarida qolmasin.
+    final pick = empty || (_picked ?? 0) >= days.length ? null : _picked;
     return Container(
       padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
@@ -366,63 +398,29 @@ class _BarsState extends State<_Bars> {
           Text(
             pick == null
                 ? l.byDays
-                : '${dayHeading(context, days[pick])}: ${l.pcsShort(widget.byDay[days[pick]] ?? 0)}',
-            style: const TextStyle(
-              fontSize: AppFont.body,
+                : '${dayHeading(context, days[pick])}: ${l.pcsShort(values[pick])}',
+            style: TextStyle(
+              fontSize: AppFont.title,
               fontWeight: FontWeight.w700,
+              color: p.text,
             ),
           ),
           const SizedBox(height: AppSpace.lg),
-          SizedBox(
-            height: 140,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < days.length; i++)
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _picked = i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.xxs,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Container(
-                              height: max == 0
-                                  ? 3
-                                  : 3 +
-                                        110 *
-                                            ((widget.byDay[days[i]] ?? 0) /
-                                                max),
-                              decoration: BoxDecoration(
-                                color: i == days.length - 1 || i == pick
-                                    ? widget.color
-                                    : widget.color.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpace.sm),
-                            if (widget.days <= 14)
-                              Text(
-                                '${days[i].day}',
-                                style: TextStyle(
-                                  fontSize: AppFont.caption,
-                                  color: p.muted,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+          // Davrda ish yo'q bo'lsa — bo'sh ustunlar emas, aniq xabar.
+          if (empty)
+            EmptyState(
+              icon: CupertinoIcons.chart_bar,
+              message: l.noEntriesPeriod,
+            )
+          else
+            PeriodBars(
+              labels: [for (final d in days) '${d.day}'],
+              values: values,
+              color: widget.color,
+              // Bugun va tanlangan kun to'liq rangda, qolganlari och.
+              strong: (i) => i == days.length - 1 || i == pick,
+              onTap: (i) => setState(() => _picked = i),
             ),
-          ),
         ],
       ),
     );
