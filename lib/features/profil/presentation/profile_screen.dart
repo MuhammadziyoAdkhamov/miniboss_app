@@ -111,6 +111,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final canManageOutbox = user.role != Role.tikuvchi;
     final api = ref.watch(apiModeProvider);
 
+    // Sozlama qatorlari: ruxsatlar, parol, yuborilmaganlar.
+    final rows = <Widget>[
+      if (user.role == Role.bos && api)
+        GroupRow(
+          icon: CupertinoIcons.lock_shield_fill,
+          iconColor: AppColors.indigo,
+          title: l.staffPermissions,
+          onTap: () => context.push(Routes.permissions),
+        ),
+      // Bos o'z parolini "Parollar" sahifasida o'zgartiradi; qolganlar shu yerda.
+      if (user.role == Role.bos && api)
+        GroupRow(
+          icon: CupertinoIcons.lock_fill,
+          iconColor: AppColors.gray,
+          title: l.passwords,
+          onTap: () => context.push(Routes.passwords),
+        )
+      else if (api)
+        GroupRow(
+          icon: CupertinoIcons.lock_fill,
+          iconColor: AppColors.gray,
+          title: l.changePassword,
+          onTap: _changePassword,
+        ),
+      if (canManageOutbox)
+        GroupRow(
+          icon: CupertinoIcons.cloud_upload_fill,
+          iconColor: AppColors.blue,
+          title: l.unsent,
+          badge: sync.pendingCount,
+          onTap: () => context.push(Routes.outbox),
+        ),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l.profile),
@@ -122,36 +156,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
           child: PageList(
+            spacing: AppSpace.xl,
             children: [
-              Column(
-                children: [
-                  Avatar(name: context.tr(user.fio), radius: 40),
-                  const SizedBox(height: AppSpace.md),
-                  Text(
-                    context.tr(user.fio),
-                    style: const TextStyle(
-                      fontSize: AppFont.titleLarge,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    roleLabel(l, user.role),
-                    style: TextStyle(color: context.appPalette.accent),
-                  ),
-                ],
-              ),
+              _ProfileHeader(user: user),
               SectionCard(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextField(
                       controller: _first,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
                       decoration: InputDecoration(labelText: l.firstName),
                     ),
                     const SizedBox(height: AppSpace.md),
                     TextField(
                       controller: _last,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.done,
                       decoration: InputDecoration(labelText: l.lastName),
                     ),
                     const SizedBox(height: AppSpace.md),
@@ -161,7 +185,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       decoration: InputDecoration(
                         labelText: l.phone,
                         helperText: l.phoneReadonly,
-                        suffixIcon: const Icon(CupertinoIcons.lock, size: 18),
+                        helperMaxLines: 2,
+                        helperStyle: TextStyle(
+                          fontSize: AppFont.label,
+                          color: context.appPalette.muted,
+                        ),
+                        suffixIcon: const Icon(
+                          CupertinoIcons.lock,
+                          size: AppIcon.sm,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpace.lg),
@@ -174,13 +206,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ],
                 ),
               ),
-              SectionCard(
-                title: l.language,
-                child: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: LanguageSwitch(),
-                ),
-              ),
+              if (rows.isNotEmpty) GroupSection(children: rows),
               SectionCard(
                 title: l.appearance,
                 child: ChoiceGroup<AppThemeMode>(
@@ -193,91 +219,66 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onChanged: ref.read(settingsProvider.notifier).setTheme,
                 ),
               ),
-              if (user.role == Role.bos && api)
-                SectionCard(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      CupertinoIcons.lock_shield,
-                      color: context.appPalette.accent,
-                    ),
-                    title: Text(l.staffPermissions),
-                    trailing: const Icon(CupertinoIcons.chevron_forward),
-                    onTap: () => context.push(Routes.permissions),
-                  ),
+              SectionCard(
+                title: l.language,
+                child: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: LanguageSwitch(),
                 ),
-              // Bos o'z parolini "Parollar" sahifasida o'zgartiradi; qolganlar shu yerda.
-              if (user.role == Role.bos && api)
-                SectionCard(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      CupertinoIcons.lock,
-                      color: context.appPalette.accent,
-                    ),
-                    title: Text(l.passwords),
-                    trailing: const Icon(CupertinoIcons.chevron_forward),
-                    onTap: () => context.push(Routes.passwords),
-                  ),
-                )
-              else if (api)
-                SectionCard(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      CupertinoIcons.lock,
-                      color: context.appPalette.accent,
-                    ),
-                    title: Text(l.changePassword),
-                    trailing: const Icon(CupertinoIcons.chevron_forward),
-                    onTap: _changePassword,
-                  ),
-                ),
-              if (canManageOutbox)
-                SectionCard(
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      CupertinoIcons.cloud_upload,
-                      color: context.appPalette.accent,
-                    ),
-                    title: Text(l.unsent),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (sync.pendingCount > 0)
-                          Container(
-                            margin: const EdgeInsets.only(right: AppSpace.sm),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpace.sm,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.appPalette.danger,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                            child: Text(
-                              '${sync.pendingCount}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        const Icon(CupertinoIcons.chevron_forward),
-                      ],
-                    ),
-                    onTap: () => context.push(Routes.outbox),
-                  ),
-                ),
-              OutlinedButton.icon(
+              ),
+              AppButton(
+                label: l.logout,
+                icon: CupertinoIcons.square_arrow_right,
+                kind: AppButtonKind.secondary,
                 onPressed: () => confirmLogout(context, ref),
-                icon: const Icon(CupertinoIcons.square_arrow_right),
-                label: Text(l.logout),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Profil sahifasi planshetda shundan kengaymaydi.
+const double _maxWidth = 640;
+
+/// Tepada: rasm o'rnida bosh harflar, ism va rol.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user});
+  final AuthUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.tr(user.fio);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Column(
+        children: [
+          Avatar(name: name, radius: 40),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: AppFont.headline,
+              fontWeight: FontWeight.w700,
+              color: context.appPalette.text,
+            ),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            roleLabel(context.l10n, user.role),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: AppFont.bodyLarge,
+              fontWeight: FontWeight.w500,
+              color: context.appPalette.accent,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -322,54 +323,86 @@ class _PasswordSheetState extends ConsumerState<PasswordSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final ready = _old.text.isNotEmpty && _new.text.length >= 8;
+    // Parollar faqat yuboriladi: hech qayerda saqlanmaydi va ko'rsatilmaydi.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.xl,
-            0,
-            AppSpace.xl,
-            AppSpace.xl,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.md,
+              ),
+              child: Text(
                 l.changePassword,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: AppSpace.lg),
-              TextField(
-                controller: _old,
-                obscureText: true,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(labelText: l.oldPassword),
-              ),
-              const SizedBox(height: AppSpace.md),
-              TextField(
-                controller: _new,
-                obscureText: true,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l.newPassword,
-                  helperText: l.passwordMin8,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _old,
+                      obscureText: true,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      autofocus: true,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(labelText: l.oldPassword),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    TextField(
+                      controller: _new,
+                      obscureText: true,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) {
+                        if (ready) _save();
+                      },
+                      decoration: InputDecoration(
+                        labelText: l.newPassword,
+                        helperText: l.passwordMin8,
+                        helperMaxLines: 2,
+                        helperStyle: TextStyle(
+                          fontSize: AppFont.label,
+                          color: context.appPalette.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpace.lg),
-              AppButton(
+            ),
+            // "Saqlash" doim pastda, klaviatura ustida.
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,
-                onPressed: _old.text.isNotEmpty && _new.text.length >= 8
-                    ? _save
-                    : null,
+                onPressed: ready ? _save : null,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

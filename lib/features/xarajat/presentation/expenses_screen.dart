@@ -60,15 +60,49 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         withFab: true,
         onRefresh: () => ref.invalidate(expensesProvider(_period)),
         children: [
-          ChoiceGroup<ExpensePeriod>(
-            choices: [
-              Choice(ExpensePeriod.day, l.today),
-              Choice(ExpensePeriod.week, l.thisWeekShort),
-              Choice(ExpensePeriod.month, l.thisMonth),
-              Choice(ExpensePeriod.year, l.thisYear),
+          // Filtrlar bir joyda: davr, filial (bos/admin), tur.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FilterRow(
+                child: ChoiceGroup<ExpensePeriod>(
+                  choices: [
+                    Choice(ExpensePeriod.day, l.today),
+                    Choice(ExpensePeriod.week, l.thisWeekShort),
+                    Choice(ExpensePeriod.month, l.thisMonth),
+                    Choice(ExpensePeriod.year, l.thisYear),
+                  ],
+                  value: _period,
+                  onChanged: (p) => setState(() => _period = p),
+                ),
+              ),
+              if (allBranches && branches.length > 1) ...[
+                const SizedBox(height: AppSpace.sm),
+                _FilterRow(
+                  child: ChoiceGroup<int>(
+                    choices: [
+                      Choice(0, l.allBranches),
+                      for (final b in branches)
+                        Choice(b.id, branchName(context, b.id, branches)),
+                    ],
+                    value: _branch,
+                    onChanged: (v) => setState(() => _branch = v),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpace.sm),
+              _FilterRow(
+                child: ChoiceGroup<int>(
+                  choices: [
+                    Choice(-1, l.all),
+                    for (final k in ExpenseKind.values)
+                      Choice(k.index, expenseKindLabel(context, k)),
+                  ],
+                  value: _kind,
+                  onChanged: (v) => setState(() => _kind = v),
+                ),
+              ),
             ],
-            value: _period,
-            onChanged: (p) => setState(() => _period = p),
           ),
           AsyncValueView(
             value: value,
@@ -83,25 +117,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (allBranches && branches.length > 1)
-                    ChoiceGroup<int>(
-                      choices: [
-                        Choice(0, l.allBranches),
-                        for (final b in branches)
-                          Choice(b.id, branchName(context, b.id, branches)),
-                      ],
-                      value: _branch,
-                      onChanged: (v) => setState(() => _branch = v),
-                    ),
-                  ChoiceGroup<int>(
-                    choices: [
-                      Choice(-1, l.all),
-                      for (final k in ExpenseKind.values)
-                        Choice(k.index, expenseKindLabel(context, k)),
-                    ],
-                    value: _kind,
-                    onChanged: (v) => setState(() => _kind = v),
-                  ),
                   GroupSection(
                     children: [
                       GroupRow(
@@ -139,11 +154,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ),
                   if (isBos && list.any((e) => !e.cancelled)) ...[
                     const SizedBox(height: AppSpace.sm),
-                    Text(
-                      l.longPressCancel,
-                      style: TextStyle(
-                        fontSize: AppFont.caption,
-                        color: context.appPalette.muted,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.xs,
+                      ),
+                      child: Text(
+                        l.longPressCancel,
+                        style: TextStyle(
+                          fontSize: AppFont.caption,
+                          color: context.appPalette.muted,
+                        ),
                       ),
                     ),
                   ],
@@ -299,187 +319,260 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               const <Expense>[])
         if (!e.cancelled) e.name,
     }.take(8);
+    final rate = ref.watch(usdRateProvider).value;
+    // Tartib: qayerga (filial) → qanday xarajat → nima → qancha → izoh.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.lg,
-        0,
-        AppSpace.lg,
-        AppSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              l.addPurchase,
-              style: const TextStyle(
-                fontSize: AppFont.title,
-                fontWeight: FontWeight.w700,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.sm,
+              ),
+              child: Text(
+                l.addPurchase,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: AppFont.titleLarge,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(height: AppSpace.md),
-            Text(
-              l.expenseKind,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final k in ExpenseKind.values)
-                  ChoiceChip(
-                    label: Text(expenseKindLabel(context, k)),
-                    selected: _kind == k,
-                    onSelected: (_) => setState(() {
-                      // Ijara, svet kabi turlarda nom o'zi yoziladi.
-                      if (_name.text.trim().isEmpty ||
-                          ExpenseKind.values.any(
-                            (x) => expenseKindLabel(context, x) == _name.text,
-                          )) {
-                        _name.text =
-                            k == ExpenseKind.market || k == ExpenseKind.other
-                            ? ''
-                            : expenseKindLabel(context, k);
-                      }
-                      _kind = k;
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: _name,
-              autofocus: true,
-              maxLength: 255,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: AppFont.bodyLarge),
-              decoration: InputDecoration(
-                labelText: l.purchaseName,
-                counterText: '',
-              ),
-            ),
-            if (canChooseBranch) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                l.branchLabel,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              branchesState.when(
-                data: (loaded) => loaded.isEmpty
-                    ? Text(l.branchUnavailable)
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canChooseBranch) ...[
+                      _FieldLabel(l.branchLabel),
+                      branchesState.when(
+                        data: (loaded) => loaded.isEmpty
+                            ? Text(
+                                l.branchUnavailable,
+                                style: TextStyle(
+                                  fontSize: AppFont.body,
+                                  color: context.appPalette.muted,
+                                ),
+                              )
+                            : Wrap(
+                                spacing: AppSpace.sm,
+                                runSpacing: AppSpace.sm,
+                                children: [
+                                  for (final b in loaded)
+                                    ChoiceChip(
+                                      label: Text(
+                                        branchName(context, b.id, loaded),
+                                      ),
+                                      selected: _branch == b.id,
+                                      onSelected: (_) =>
+                                          setState(() => _branch = b.id),
+                                    ),
+                                ],
+                              ),
+                        error: (_, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => ref.invalidate(branchesProvider),
+                            icon: const Icon(CupertinoIcons.refresh),
+                            label: Text(l.retry),
+                          ),
+                        ),
+                        loading: () => const LinearProgressIndicator(),
+                      ),
+                    ],
+                    if (!canChooseBranch && !branchReady)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.sm),
+                        child: Text(
+                          l.branchNotAssigned,
+                          style: TextStyle(
+                            fontSize: AppFont.body,
+                            color: context.appPalette.danger,
+                          ),
+                        ),
+                      ),
+                    _FieldLabel(l.expenseKind),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.sm,
+                      children: [
+                        for (final k in ExpenseKind.values)
+                          ChoiceChip(
+                            label: Text(expenseKindLabel(context, k)),
+                            selected: _kind == k,
+                            onSelected: (_) => setState(() {
+                              // Ijara, svet kabi turlarda nom o'zi yoziladi.
+                              if (_name.text.trim().isEmpty ||
+                                  ExpenseKind.values.any(
+                                    (x) =>
+                                        expenseKindLabel(context, x) ==
+                                        _name.text,
+                                  )) {
+                                _name.text =
+                                    k == ExpenseKind.market ||
+                                        k == ExpenseKind.other
+                                    ? ''
+                                    : expenseKindLabel(context, k);
+                              }
+                              _kind = k;
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    TextField(
+                      controller: _name,
+                      autofocus: true,
+                      maxLength: 255,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                      style: const TextStyle(fontSize: AppFont.bodyLarge),
+                      decoration: InputDecoration(
+                        labelText: l.purchaseName,
+                        counterText: '',
+                      ),
+                    ),
+                    // Tez-tez olinadiganlar: bosilsa nom maydoniga tushadi.
+                    if (recent.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      Wrap(
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.sm,
                         children: [
-                          for (final b in loaded)
-                            ChoiceChip(
-                              label: Text(branchName(context, b.id, loaded)),
-                              selected: _branch == b.id,
-                              onSelected: (_) => setState(() => _branch = b.id),
+                          for (final n in recent)
+                            ActionChip(
+                              label: Text(n),
+                              onPressed: () => setState(() => _name.text = n),
                             ),
                         ],
                       ),
-                error: (_, _) => TextButton.icon(
-                  onPressed: () => ref.invalidate(branchesProvider),
-                  icon: const Icon(CupertinoIcons.refresh),
-                  label: Text(l.retry),
-                ),
-                loading: () => const LinearProgressIndicator(),
-              ),
-            ],
-            if (!canChooseBranch && !branchReady) ...[
-              const SizedBox(height: AppSpace.sm),
-              Text(l.branchNotAssigned),
-            ],
-            if (recent.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.md),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final n in recent)
-                    ActionChip(
-                      label: Text(
-                        n,
-                        style: const TextStyle(fontSize: AppFont.caption),
-                      ),
-                      onPressed: () => setState(() => _name.text = n),
+                    ],
+                    const SizedBox(height: AppSpace.xl),
+                    ChoiceGroup<bool>(
+                      choices: [
+                        Choice(false, l.currencySom),
+                        Choice(true, l.currencyUsd),
+                      ],
+                      value: _usd,
+                      onChanged: (v) => setState(() => _usd = v),
                     ),
-                ],
-              ),
-            ],
-            const SizedBox(height: AppSpace.lg),
-            ChoiceGroup<bool>(
-              choices: [
-                Choice(false, l.currencySom),
-                Choice(true, l.currencyUsd),
-              ],
-              value: _usd,
-              onChanged: (v) => setState(() => _usd = v),
-            ),
-            const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
-              ],
-              onChanged: (_) => setState(() {}),
-              style: TextStyle(
-                fontSize: AppFont.headlineLarge,
-                color: context.appPalette.text,
-              ),
-              decoration: InputDecoration(
-                labelText: l.purchaseAmount,
-                suffixText: _usd ? l.currencyUsd : l.som,
-                helperText: !_usd
-                    ? null
-                    : switch (ref.watch(usdRateProvider).value) {
-                        final r? => l.usdRateValue(fmtNum(r.rate)),
-                        null => l.usdRateMissing,
-                      },
-              ),
-            ),
-            if (amount != null && amount > Decimal.zero)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.sm),
-                child: Text(
-                  switch ((_usd, ref.watch(usdRateProvider).value)) {
-                    (true, final r?) =>
-                      '${fmtNum(amount)} \$ = ${somText(context, r.toSom(amount).round())}',
-                    _ => somText(context, amount),
-                  },
-                  style: TextStyle(
-                    fontSize: AppFont.body,
-                    fontWeight: FontWeight.w700,
-                    color: context.appPalette.text,
-                  ),
+                    const SizedBox(height: AppSpace.md),
+                    TextField(
+                      controller: _amount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      style: TextStyle(
+                        fontSize: AppFont.headlineLarge,
+                        fontWeight: FontWeight.w600,
+                        color: context.appPalette.text,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l.purchaseAmount,
+                        suffixText: _usd ? l.currencyUsd : l.som,
+                        helperText: !_usd
+                            ? null
+                            : switch (rate) {
+                                final r? => l.usdRateValue(fmtNum(r.rate)),
+                                null => l.usdRateMissing,
+                              },
+                      ),
+                    ),
+                    if (amount != null && amount > Decimal.zero)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.sm),
+                        child: Text(
+                          switch ((_usd, rate)) {
+                            (true, final r?) =>
+                              '${fmtNum(amount)} \$ = ${somText(context, r.toSom(amount).round())}',
+                            _ => somText(context, amount),
+                          },
+                          style: TextStyle(
+                            fontSize: AppFont.bodyLarge,
+                            fontWeight: FontWeight.w700,
+                            color: context.appPalette.text,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: AppSpace.lg),
+                    TextField(
+                      controller: _note,
+                      maxLength: 255,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        labelText: l.note,
+                        counterText: '',
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _note,
-              maxLength: 255,
-              decoration: InputDecoration(labelText: l.note, counterText: ''),
             ),
-            const SizedBox(height: AppSpace.lg),
-            AppButton(
-              label: l.save,
-              icon: CupertinoIcons.checkmark,
-              busy: _busy,
-              onPressed: ready && branchReady && !_busy ? _save : null,
+            // "Saqlash" doim pastda, klaviatura ustida.
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: AppButton(
+                label: l.save,
+                icon: CupertinoIcons.checkmark,
+                busy: _busy,
+                onPressed: ready && branchReady && !_busy ? _save : null,
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Filtr tugmalari bitta qatorda, sig'masa yonga suriladi: ro'yxat tepaga
+/// yaqin turadi.
+class _FilterRow extends StatelessWidget {
+  const _FilterRow({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    physics: const BouncingScrollPhysics(),
+    child: child,
+  );
+}
+
+/// Forma ichidagi bo'lim nomi ("Filial", "Turi", ...).
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.sm),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: AppFont.body,
+        fontWeight: FontWeight.w600,
+        color: context.appPalette.text,
+      ),
+    ),
+  );
 }
 
 /// Xarajat turi nomi.

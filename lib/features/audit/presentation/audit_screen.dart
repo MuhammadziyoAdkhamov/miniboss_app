@@ -59,7 +59,8 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           return PageList(
             onRefresh: () => ref.invalidate(auditLogProvider),
             children: [
-              if (byDay.isEmpty) const _AuditEmpty(),
+              if (byDay.isEmpty)
+                EmptyState(icon: CupertinoIcons.clock, message: l.auditEmpty),
               for (final MapEntry(key: day, value: rows) in byDay.entries)
                 GroupSection(
                   title: dayHeading(context, day),
@@ -69,6 +70,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                 AppButton(
                   label: l.loadMore,
                   icon: CupertinoIcons.arrow_down,
+                  kind: AppButtonKind.secondary,
                   busy: _loadingMore,
                   onPressed: _loadMore,
                 ),
@@ -259,7 +261,7 @@ class _ValuesCard extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             for (final k in keys)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                 child: Text.rich(
                   TextSpan(
                     children: [
@@ -282,29 +284,6 @@ class _ValuesCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _AuditEmpty extends StatelessWidget {
-  const _AuditEmpty();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpace.xxl),
-    child: Column(
-      children: [
-        Icon(CupertinoIcons.clock, size: 48, color: context.appPalette.chevron),
-        const SizedBox(height: AppSpace.md),
-        Text(
-          context.l10n.auditEmpty,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: AppFont.bodyLarge,
-            color: context.appPalette.muted,
-          ),
-        ),
-      ],
     ),
   );
 }

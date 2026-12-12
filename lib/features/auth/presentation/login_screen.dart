@@ -16,6 +16,12 @@ import '../../../core/theme/tokens.dart';
 /// (`--dart-define=DEMO=true`). Ish uchun APK'da ko'rinmaydi.
 const _showDemo = kDebugMode || bool.fromEnvironment('DEMO');
 
+/// Logotip kvadratining tomoni.
+const double _logoSize = 96;
+
+/// Forma kengligi planshetda shundan oshmaydi.
+const double _formMaxWidth = 420;
+
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -28,6 +34,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _busy = false;
   bool _hide = true;
 
+  /// Forma ostidagi xato (toast tez yo'qoladi, bu esa turib qoladi).
+  /// Matn har chizishda olinadi: til almashsa xato ham yangi yozuvda chiqadi.
+  String Function(BuildContext)? _error;
+
   @override
   void dispose() {
     _phone.dispose();
@@ -39,153 +49,130 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_busy) return;
     final phone = _phone.text.replaceAll(RegExp(r'[\s\-()]'), '');
     if (!RegExp(r'^\+998\d{9}$').hasMatch(phone)) {
-      context.toast(context.l10n.loginPhoneInvalid);
+      setState(() => _error = (c) => c.l10n.loginPhoneInvalid);
       return;
     }
     if (_pass.text.isEmpty) {
-      context.toast(context.l10n.loginPasswordEmpty);
+      setState(() => _error = (c) => c.l10n.loginPasswordEmpty);
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await ref.read(authProvider.notifier).login(phone, _pass.text);
     } catch (e) {
-      if (mounted) context.toastError(e);
+      if (mounted) setState(() => _error = (c) => c.errorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _serverDialog() async {
-    final url = await askText(
-      context,
-      title: context.l10n.serverAddress,
-      initial: ref.read(settingsProvider).baseUrl,
-      keyboardType: TextInputType.url,
-    );
-    if (url != null) await ref.read(settingsProvider.notifier).setBaseUrl(url);
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
   }
 
-  InputDecoration _fieldDecoration(
+  /// Oq maydon: kulrang fonda aniq ko'rinadi.
+  InputDecoration _decoration(
     BuildContext context, {
     required String label,
     required IconData icon,
     Widget? suffix,
   }) => InputDecoration(
     labelText: label,
-    filled: true,
-    fillColor: context.appPalette.surface2,
-    prefixIcon: Icon(icon, color: context.appPalette.accent, size: 22),
+    fillColor: context.appPalette.surface,
+    prefixIcon: Icon(icon, color: context.appPalette.accent, size: AppIcon.md),
     suffixIcon: suffix,
-    labelStyle: TextStyle(
-      color: context.appPalette.muted,
-      fontSize: AppFont.label,
-    ),
-    hintStyle: TextStyle(
-      color: context.appPalette.muted,
-      fontSize: AppFont.label,
-    ),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      borderSide: BorderSide.none,
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      borderSide: BorderSide.none,
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      borderSide: BorderSide(color: context.appPalette.accent, width: 1.4),
-    ),
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: AppSpace.lg,
-      vertical: AppSpace.lg,
-    ),
   );
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final settings = ref.watch(settingsProvider);
+    final p = context.appPalette;
+    final fieldStyle = TextStyle(color: p.text, fontSize: AppFont.bodyLarge);
 
     return Scaffold(
-      backgroundColor: context.appPalette.bg,
+      backgroundColor: p.bg,
       body: SafeArea(
-        child: Stack(
+        child: Column(
           children: [
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.xxl,
-                  vertical: AppSpace.xl,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: AppSpace.xl),
-                      Center(
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            color: context.appPalette.accent,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Icon(
-                            CupertinoIcons.scissors,
-                            size: 44,
-                            color: context.appPalette.onAccent,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.lg),
-                      Center(
-                        child: Text(
-                          l.appTitle,
-                          style: TextStyle(
-                            fontSize: AppFont.headline,
-                            fontWeight: FontWeight.w800,
-                            color: context.appPalette.accent,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 36),
-                      ...[
-                        ...[
-                          TextField(
-                            controller: _phone,
-                            style: TextStyle(
-                              color: context.appPalette.text,
-                              fontSize: AppFont.body,
-                            ),
-                            keyboardType: TextInputType.phone,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[+0-9]'),
+            // Tema, til va server: tepada, formaga xalaqit bermaydi.
+            const Align(alignment: Alignment.centerRight, child: _TopTools()),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.xl,
+                    0,
+                    AppSpace.xl,
+                    AppSpace.xl,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _formMaxWidth),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: _logoSize,
+                            height: _logoSize,
+                            decoration: BoxDecoration(
+                              color: p.accent,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
                               ),
-                              LengthLimitingTextInputFormatter(13),
-                            ],
-                            decoration: _fieldDecoration(
-                              context,
-                              label: l.phone,
-                              icon: CupertinoIcons.phone,
+                            ),
+                            child: Icon(
+                              CupertinoIcons.scissors,
+                              size: AppIcon.empty,
+                              color: p.onAccent,
                             ),
                           ),
-                          const SizedBox(height: AppSpace.lg),
-                        ],
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                        Text(
+                          l.appTitle,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: AppFont.headlineLarge,
+                            fontWeight: FontWeight.w800,
+                            color: p.text,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.xxl),
+                        TextField(
+                          controller: _phone,
+                          style: fieldStyle,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[+0-9]'),
+                            ),
+                            LengthLimitingTextInputFormatter(13),
+                          ],
+                          onChanged: (_) => _clearError(),
+                          decoration: _decoration(
+                            context,
+                            label: l.phone,
+                            icon: CupertinoIcons.phone,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.md),
+                        // Parol hech qayerda saqlanmaydi va ko'rsatilmaydi
+                        // (faqat egasi ko'zcha bilan o'zi tekshiradi).
                         TextField(
                           controller: _pass,
                           obscureText: _hide,
-                          style: TextStyle(
-                            color: context.appPalette.text,
-                            fontSize: AppFont.body,
-                          ),
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          style: fieldStyle,
+                          textInputAction: TextInputAction.done,
+                          onChanged: (_) => _clearError(),
                           onSubmitted: (_) => _submit(),
-                          decoration: _fieldDecoration(
+                          decoration: _decoration(
                             context,
                             label: l.password,
                             icon: CupertinoIcons.lock,
@@ -194,133 +181,174 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 _hide
                                     ? CupertinoIcons.eye_slash
                                     : CupertinoIcons.eye,
-                                color: context.appPalette.muted,
+                                color: p.muted,
                               ),
                               onPressed: () => setState(() => _hide = !_hide),
                             ),
                           ),
                         ),
-                        const SizedBox(height: AppSpace.xxl),
+                        if (_error case final error?) ...[
+                          const SizedBox(height: AppSpace.md),
+                          _ErrorBox(error(context)),
+                        ],
+                        const SizedBox(height: AppSpace.xl),
                         AppButton(
                           label: l.loginBtn,
                           busy: _busy,
                           onPressed: _submit,
                         ),
-                      ],
-                      if (_showDemo) ...[
-                        const SizedBox(height: AppSpace.xxl),
-                        Divider(color: context.appPalette.outline),
-                        const SizedBox(height: AppSpace.md),
-                        Text(
-                          l.quickLogin,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: context.appPalette.muted),
-                        ),
-                        const SizedBox(height: AppSpace.md),
-                        for (final u in kQuickLogins)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                            child: Material(
-                              color: context.appPalette.surface2,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              clipBehavior: Clip.antiAlias,
-                              child: ListTile(
-                                leading: Avatar(name: context.tr(u.fio)),
-                                title: Text(
-                                  u.branch == null
+                        if (_showDemo) ...[
+                          const SizedBox(height: AppSpace.xxl),
+                          GroupSection(
+                            children: [
+                              for (final u in kQuickLogins)
+                                GroupRow(
+                                  icon: CupertinoIcons.person_fill,
+                                  title: u.branch == null
                                       ? roleLabel(l, u.role)
                                       : '${roleLabel(l, u.role)} · ${l.branchN(u.branch!)}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: context.appPalette.text,
-                                  ),
+                                  subtitle: context.tr(u.fio),
+                                  onTap: () => ref
+                                      .read(authProvider.notifier)
+                                      .enterDemo(u),
                                 ),
-                                subtitle: Text(
-                                  context.tr(u.fio),
-                                  style: TextStyle(
-                                    color: context.appPalette.muted,
-                                  ),
-                                ),
-                                trailing: Icon(
-                                  CupertinoIcons.chevron_forward,
-                                  color: context.appPalette.chevron,
-                                ),
-                                onTap: () => ref
-                                    .read(authProvider.notifier)
-                                    .enterDemo(u),
-                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpace.sm),
+                          Text(
+                            l.quickLogin,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: AppFont.caption,
+                              color: p.muted,
                             ),
                           ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Row(
-                children: [
-                  PopupMenuButton<AppThemeMode>(
-                    tooltip: l.appearance,
-                    initialValue: settings.theme,
-                    onSelected: ref.read(settingsProvider.notifier).setTheme,
-                    itemBuilder: (context) => [
-                      CheckedPopupMenuItem(
-                        value: AppThemeMode.light,
-                        checked: settings.theme == AppThemeMode.light,
-                        child: Text(l.themeLight),
-                      ),
-                      CheckedPopupMenuItem(
-                        value: AppThemeMode.dark,
-                        checked: settings.theme == AppThemeMode.dark,
-                        child: Text(l.themeDark),
-                      ),
-                      CheckedPopupMenuItem(
-                        value: AppThemeMode.blackGold,
-                        checked: settings.theme == AppThemeMode.blackGold,
-                        child: Text(l.themeBlackGold),
-                      ),
-                    ],
-                    icon: Icon(
-                      Icons.palette_outlined,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                  PopupMenuButton<Locale>(
-                    tooltip: l.language,
-                    initialValue: settings.locale,
-                    onSelected: ref.read(settingsProvider.notifier).setLocale,
-                    itemBuilder: (context) => [
-                      CheckedPopupMenuItem(
-                        value: kCyrl,
-                        checked: settings.locale.scriptCode == 'Cyrl',
-                        child: Text(l.langCyrl),
-                      ),
-                      CheckedPopupMenuItem(
-                        value: kLatn,
-                        checked: settings.locale.scriptCode != 'Cyrl',
-                        child: Text(l.langLatn),
-                      ),
-                    ],
-                    icon: Icon(
-                      CupertinoIcons.textformat,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _serverDialog,
-                    icon: Icon(
-                      CupertinoIcons.globe,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Xato matni: qizil, katta, och qizil fonda.
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: p.danger.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            CupertinoIcons.exclamationmark_circle_fill,
+            color: p.danger,
+            size: AppIcon.md,
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: AppFont.body,
+                fontWeight: FontWeight.w500,
+                color: p.danger,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _serverDialog(BuildContext context, WidgetRef ref) async {
+  final url = await askText(
+    context,
+    title: context.l10n.serverAddress,
+    initial: ref.read(settingsProvider).baseUrl,
+    keyboardType: TextInputType.url,
+  );
+  if (url != null) await ref.read(settingsProvider.notifier).setBaseUrl(url);
+}
+
+/// Tepadagi uchta kichik tugma: tema, til, server manzili.
+class _TopTools extends ConsumerWidget {
+  const _TopTools();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final settings = ref.watch(settingsProvider);
+    final muted = context.appPalette.muted;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.xs),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PopupMenuButton<AppThemeMode>(
+            tooltip: l.appearance,
+            initialValue: settings.theme,
+            onSelected: ref.read(settingsProvider.notifier).setTheme,
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(
+                value: AppThemeMode.light,
+                checked: settings.theme == AppThemeMode.light,
+                child: Text(l.themeLight),
+              ),
+              CheckedPopupMenuItem(
+                value: AppThemeMode.dark,
+                checked: settings.theme == AppThemeMode.dark,
+                child: Text(l.themeDark),
+              ),
+              CheckedPopupMenuItem(
+                value: AppThemeMode.blackGold,
+                checked: settings.theme == AppThemeMode.blackGold,
+                child: Text(l.themeBlackGold),
+              ),
+            ],
+            icon: Icon(Icons.palette_outlined, color: muted),
+          ),
+          PopupMenuButton<Locale>(
+            tooltip: l.language,
+            initialValue: settings.locale,
+            onSelected: ref.read(settingsProvider.notifier).setLocale,
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem(
+                value: kCyrl,
+                checked: settings.locale.scriptCode == 'Cyrl',
+                child: Text(l.langCyrl),
+              ),
+              CheckedPopupMenuItem(
+                value: kLatn,
+                checked: settings.locale.scriptCode != 'Cyrl',
+                child: Text(l.langLatn),
+              ),
+            ],
+            icon: Icon(CupertinoIcons.textformat, color: muted),
+          ),
+          IconButton(
+            tooltip: l.serverAddress,
+            onPressed: () => _serverDialog(context, ref),
+            icon: Icon(CupertinoIcons.globe, color: muted),
+          ),
+        ],
       ),
     );
   }
