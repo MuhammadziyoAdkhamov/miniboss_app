@@ -556,7 +556,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       ),
       // Jami: ish haqi (komplekt), DTF, mato va tannarx — yozilgan zahoti.
       _FormHeader(l.costPriceSet),
-      ModelPriceSummary(draft: _prices, material: material),
+      ModelPriceSummary(
+        draft: _prices,
+        material: material,
+        stages: stages,
+      ),
     ];
   }
 

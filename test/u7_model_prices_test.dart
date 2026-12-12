@@ -191,7 +191,11 @@ void main() {
                   draft: draft,
                   stages: const ['bichuv', 'averlok', 'tikuv'],
                 ),
-                ModelPriceSummary(draft: draft, material: d('10000')),
+                ModelPriceSummary(
+                  draft: draft,
+                  material: d('10000'),
+                  stages: const ['bichuv', 'averlok', 'tikuv'],
+                ),
               ],
             ),
           ),
