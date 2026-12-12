@@ -117,7 +117,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
               if (items.isEmpty) {
                 return EmptyState(
                   icon: CupertinoIcons.checkmark_circle,
-                  message: l.saved,
+                  message: l.outboxEmpty,
                 );
               }
               final rejected = items
@@ -230,8 +230,8 @@ class _StatusCard extends StatelessWidget {
                   !online
                       ? l.errNetwork
                       : rejected > 0
-                      ? l.rejectedBanner(rejected)
-                      : l.queued,
+                      ? l.outboxRejectedHint(rejected)
+                      : l.outboxOnlineHint,
                   style: TextStyle(fontSize: AppFont.label, color: p.muted),
                 ),
               ],

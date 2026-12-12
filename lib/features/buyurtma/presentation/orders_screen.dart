@@ -135,6 +135,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               if (list.isEmpty)
                 EmptyState(
                   icon: CupertinoIcons.doc_text,
+                  message: l.noOrders,
                   // Filtr tanlanmagan va zakaz yo'q bo'lsa — darhol yaratish.
                   actionLabel: canManage && _filter == null ? l.newOrder : null,
                   onAction: canManage && _filter == null

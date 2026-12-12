@@ -1870,6 +1870,23 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get nextPeriod => 'Keyingi davr';
+
+  @override
+  String get noOrders => 'Hozircha zakaz yoʻq';
+
+  @override
+  String get orderCancelAction => 'Bekor qilish';
+
+  @override
+  String get outboxEmpty => 'Hammasi serverga yuborilgan';
+
+  @override
+  String outboxRejectedHint(int n) {
+    return '$n ta yozuvni server qabul qilmadi';
+  }
+
+  @override
+  String get outboxOnlineHint => 'Internet bor — «Qayta urinish»ni bosing';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -3732,4 +3749,21 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get nextPeriod => 'Кейинги давр';
+
+  @override
+  String get noOrders => 'Ҳозирча заказ йўқ';
+
+  @override
+  String get orderCancelAction => 'Бекор қилиш';
+
+  @override
+  String get outboxEmpty => 'Ҳаммаси серверга юборилган';
+
+  @override
+  String outboxRejectedHint(int n) {
+    return '$n та ёзувни сервер қабул қилмади';
+  }
+
+  @override
+  String get outboxOnlineHint => 'Интернет бор — «Қайта уриниш»ни босинг';
 }

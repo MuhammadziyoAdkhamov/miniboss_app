@@ -130,7 +130,7 @@ class OrderDetailScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: AppButton(
-                        label: l.statusCancelled,
+                        label: l.orderCancelAction,
                         icon: CupertinoIcons.xmark,
                         kind: AppButtonKind.secondary,
                         onPressed: () =>

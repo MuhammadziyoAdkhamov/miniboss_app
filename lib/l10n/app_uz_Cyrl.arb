@@ -667,5 +667,17 @@
     }
   },
   "previousPeriod": "Олдинги давр",
-  "nextPeriod": "Кейинги давр"
+  "nextPeriod": "Кейинги давр",
+  "noOrders": "Ҳозирча заказ йўқ",
+  "orderCancelAction": "Бекор қилиш",
+  "outboxEmpty": "Ҳаммаси серверга юборилган",
+  "outboxRejectedHint": "{n} та ёзувни сервер қабул қилмади",
+  "@outboxRejectedHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "outboxOnlineHint": "Интернет бор — «Қайта уриниш»ни босинг"
 }

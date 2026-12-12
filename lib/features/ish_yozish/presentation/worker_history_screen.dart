@@ -1,6 +1,5 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -67,8 +66,11 @@ class _WorkerHistoryScreenState extends ConsumerState<WorkerHistoryScreen> {
             onRefresh: () => ref.invalidate(workerEntriesProvider(range)),
             spacing: AppSpace.xl,
             children: [
-              _MonthBar(
-                title: '${monthName(context, _month.month)} ${_month.year}',
+              // Oy almashtirgich: joriy oydan keyinga o'tib bo'lmaydi.
+              PrevNextBar(
+                label: _capitalized(
+                  '${monthName(context, _month.month)} ${_month.year}',
+                ),
                 onPrev: () => _go(-1),
                 onNext: _isCurrent ? null : () => _go(1),
               ),
@@ -109,58 +111,9 @@ Decimal _sum(Iterable<WorkEntry> es) =>
 
 int _qty(Iterable<WorkEntry> es) => setCount(es);
 
-/// Oy almashtirgich: ‹ oldingi oy | "Dekabr 2026" | keyingi oy ›.
-/// O'qlar katta (≥48); joriy oydan keyinga o'tib bo'lmaydi.
-class _MonthBar extends StatelessWidget {
-  const _MonthBar({required this.title, required this.onPrev, this.onNext});
-  final String title;
-  final VoidCallback onPrev;
-  final VoidCallback? onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.appPalette;
-    Widget arrow(IconData icon, VoidCallback? onTap) => InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: kMinTap + AppSpace.sm,
-        height: kMinTap + AppSpace.lg,
-        child: Icon(
-          icon,
-          size: AppIcon.lg,
-          color: onTap == null ? p.chevron : p.accent,
-        ),
-      ),
-    );
-    return Material(
-      color: p.surface,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          arrow(CupertinoIcons.chevron_left, onPrev),
-          Expanded(
-            child: Text(
-              // Oy nomi bosh harf bilan: "Dekabr 2026".
-              title.isEmpty
-                  ? title
-                  : title[0].toUpperCase() + title.substring(1),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppFont.titleLarge,
-                fontWeight: FontWeight.w700,
-                color: p.text,
-              ),
-            ),
-          ),
-          arrow(CupertinoIcons.chevron_right, onNext),
-        ],
-      ),
-    );
-  }
-}
+/// Oy nomi bosh harf bilan: "Dekabr 2026".
+String _capitalized(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// Oy bo'yicha katta sonlar: dona, ish kunlari, kuniga o'rtacha, summa.
 /// Telefonda 2 ustun (toq bo'lsa oxirgisi to'liq kenglikda), keng ekranda

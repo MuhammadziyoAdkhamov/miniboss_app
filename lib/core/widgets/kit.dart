@@ -790,6 +790,73 @@ class AppTile extends StatelessWidget {
   );
 }
 
+/// Almashtirgich paneli: ‹ oldingi | nom | keyingi › (davr, oy).
+/// Strelka bosilmaydigan bo'lsa (null) — xira. Strelkalar ≥48.
+class PrevNextBar extends StatelessWidget {
+  const PrevNextBar({
+    super.key,
+    required this.label,
+    this.onPrev,
+    this.onNext,
+    this.prevTooltip,
+    this.nextTooltip,
+  });
+
+  final String label;
+
+  /// Oldingi (eskiroq) bo'lakka o'tish; null — eskirog'i yo'q.
+  final VoidCallback? onPrev;
+
+  /// Keyingi (yangiroq) bo'lakka o'tish; null — yangirog'i yo'q.
+  final VoidCallback? onNext;
+  final String? prevTooltip;
+  final String? nextTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    Widget arrow(IconData icon, String? tooltip, VoidCallback? onTap) =>
+        IconButton(
+          tooltip: tooltip,
+          onPressed: onTap,
+          constraints: const BoxConstraints(
+            minWidth: kMinTap,
+            minHeight: kMinTap,
+          ),
+          iconSize: AppIcon.lg,
+          color: p.accent,
+          disabledColor: p.chevron,
+          icon: Icon(icon),
+        );
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xs),
+        child: Row(
+          children: [
+            arrow(CupertinoIcons.chevron_left, prevTooltip, onPrev),
+            Expanded(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFont.title,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
+              ),
+            ),
+            arrow(CupertinoIcons.chevron_right, nextTooltip, onNext),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Asosiy harakat tugmasi (masalan, "Иш ёзиш").
 class BigAction extends StatelessWidget {
   const BigAction({

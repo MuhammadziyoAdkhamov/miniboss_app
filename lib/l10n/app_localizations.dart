@@ -3437,6 +3437,36 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Кейинги давр'**
   String get nextPeriod;
+
+  /// No description provided for @noOrders.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳозирча заказ йўқ'**
+  String get noOrders;
+
+  /// No description provided for @orderCancelAction.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бекор қилиш'**
+  String get orderCancelAction;
+
+  /// No description provided for @outboxEmpty.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳаммаси серверга юборилган'**
+  String get outboxEmpty;
+
+  /// No description provided for @outboxRejectedHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'{n} та ёзувни сервер қабул қилмади'**
+  String outboxRejectedHint(int n);
+
+  /// No description provided for @outboxOnlineHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Интернет бор — «Қайта уриниш»ни босинг'**
+  String get outboxOnlineHint;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

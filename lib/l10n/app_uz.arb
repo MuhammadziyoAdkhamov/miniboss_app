@@ -600,5 +600,10 @@
     }
   },
   "previousPeriod": "Oldingi davr",
-  "nextPeriod": "Keyingi davr"
+  "nextPeriod": "Keyingi davr",
+  "noOrders": "Hozircha zakaz yoʻq",
+  "orderCancelAction": "Bekor qilish",
+  "outboxEmpty": "Hammasi serverga yuborilgan",
+  "outboxRejectedHint": "{n} ta yozuvni server qabul qilmadi",
+  "outboxOnlineHint": "Internet bor — «Qayta urinish»ni bosing"
 }
