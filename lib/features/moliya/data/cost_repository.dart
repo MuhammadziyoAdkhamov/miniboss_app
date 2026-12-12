@@ -20,20 +20,21 @@ final modelCostsProvider = FutureProvider<Map<int, ModelCost>?>((ref) async {
 });
 
 /// Mato qoldig'i va tayyor mahsulot qiymati. Kalit — filial (null: umumiy).
-final stockValueProvider = FutureProvider.autoDispose
-    .family<StockValue?, int?>((ref, branch) async {
-      if (!ref.watch(apiModeProvider)) return null;
-      final dio = ref.watch(dioProvider);
-      return apiCall(
-        () async => StockValue.fromJson(
-          (await dio.get(
-                '/hisobotlar/ombor-qiymati',
-                queryParameters: {'filial_id': ?branch},
-              )).data
-              as Map<String, dynamic>,
-        ),
-      );
-    });
+final stockValueProvider = FutureProvider.autoDispose.family<StockValue?, int?>(
+  (ref, branch) async {
+    if (!ref.watch(apiModeProvider)) return null;
+    final dio = ref.watch(dioProvider);
+    return apiCall(
+      () async => StockValue.fromJson(
+        (await dio.get(
+              '/hisobotlar/ombor-qiymati',
+              queryParameters: {'filial_id': ?branch},
+            )).data
+            as Map<String, dynamic>,
+      ),
+    );
+  },
+);
 
 /// Jarayon: bo'lim × model (komplekt hisobida). Serverda hisoblanadi —
 /// butun ish tarixini telefonga yuklamaydi.

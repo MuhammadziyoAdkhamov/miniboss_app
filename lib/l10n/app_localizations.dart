@@ -3581,6 +3581,120 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Ҳар босқич алоҳида: шу даврда қабул қилинган комплект сони.'**
   String get productionStagesHint;
+
+  /// No description provided for @stageAverlok.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Аверлок'**
+  String get stageAverlok;
+
+  /// No description provided for @stageTikuvChok.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикув (чок)'**
+  String get stageTikuvChok;
+
+  /// No description provided for @stageRaspa.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Распа'**
+  String get stageRaspa;
+
+  /// No description provided for @stageChistka.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Чистка'**
+  String get stageChistka;
+
+  /// No description provided for @stagePiston.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Пистон'**
+  String get stagePiston;
+
+  /// No description provided for @stageDazmol.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Дазмол'**
+  String get stageDazmol;
+
+  /// No description provided for @komplektParts.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Комплект таркиби'**
+  String get komplektParts;
+
+  /// No description provided for @stagePricesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Босқич нархлари (1 комплект)'**
+  String get stagePricesTitle;
+
+  /// No description provided for @stageEffective.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ишчига: {v}'**
+  String stageEffective(String v);
+
+  /// No description provided for @addDtf.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'+ DTF қўшиш'**
+  String get addDtf;
+
+  /// No description provided for @dtfPlace.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Жойи'**
+  String get dtfPlace;
+
+  /// No description provided for @dtfPlaceHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кўкрак, Орқа'**
+  String get dtfPlaceHint;
+
+  /// No description provided for @dtfPrice.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'DTF нархи'**
+  String get dtfPrice;
+
+  /// No description provided for @deleteDtfQuestion.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'DTF қатори ўчирилсинми?'**
+  String get deleteDtfQuestion;
+
+  /// No description provided for @wagePerSet.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Иш ҳақи (комплект)'**
+  String get wagePerSet;
+
+  /// No description provided for @dtfTotal.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'DTF жами'**
+  String get dtfTotal;
+
+  /// No description provided for @materialPerSet.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато (комплект)'**
+  String get materialPerSet;
+
+  /// No description provided for @costPriceSet.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Таннарх (комплект)'**
+  String get costPriceSet;
+
+  /// No description provided for @tarkibRequired.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нарх учун комплект таркибини танланг (масалан, Кофта + Шим)'**
+  String get tarkibRequired;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

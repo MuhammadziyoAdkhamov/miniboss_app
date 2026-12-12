@@ -24,6 +24,7 @@ import '../../../sotuv/domain/sale_models.dart';
   ChainStep.sewing => (Icons.checkroom, AppColors.blue),
   ChainStep.raspa => (Icons.design_services_rounded, AppColors.pink),
   ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
+  ChainStep.piston => (Icons.push_pin_rounded, AppColors.indigo),
   ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
   ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
 };
@@ -123,6 +124,8 @@ Future<void> _createChain(BuildContext context, WidgetRef ref) async {
   final repo = ref.read(workRepositoryProvider);
   try {
     for (final step in ChainStep.values) {
+      // Ixtiyoriy bosqich (Piston) kerak bo'lsa alohida qo'shiladi.
+      if (optionalChainSteps.contains(step)) continue;
       await repo.createDepartment(
         chainStepNames[step]!,
         isFinal: step == ChainStep.packaging,

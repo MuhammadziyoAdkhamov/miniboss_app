@@ -4,8 +4,21 @@ import 'work_models.dart';
 
 /// Mol o'tadigan bosqichlar, tartib bilan: Bichuv → Averlok (kichik ombor:
 /// mol shu yerda biroz turib qolishi mumkin) → Chok → Raspa → Chistka →
-/// Dazmol → Upakovka → sotuv.
-enum ChainStep { cutting, averlok, sewing, raspa, cleaning, ironing, packaging }
+/// Piston (ixtiyoriy) → Dazmol → Upakovka → sotuv.
+enum ChainStep {
+  cutting,
+  averlok,
+  sewing,
+  raspa,
+  cleaning,
+  piston,
+  ironing,
+  packaging,
+}
+
+/// Ixtiyoriy bosqichlar: bo'limi bo'lmasa bosh sahifada kulrang "+" karta
+/// chiqmaydi va "zanjirni yaratish" ularni qo'shmaydi.
+const optionalChainSteps = {ChainStep.piston};
 
 /// Bosqich bo'limi yo'q bo'lsa shu nom bilan qo'shiladi (boshqa bo'limlar
 /// kabi kirillda saqlanadi; nomi [chainStepOf] bilan taniladi).
@@ -15,6 +28,7 @@ const chainStepNames = {
   ChainStep.sewing: 'Чок',
   ChainStep.raspa: 'Распа',
   ChainStep.cleaning: 'Чистка',
+  ChainStep.piston: 'Пистон',
   ChainStep.ironing: 'Дазмол',
   ChainStep.packaging: 'Упаковка',
 };
@@ -29,6 +43,7 @@ final _patterns = {
     (ChainStep.raspa, r'распа|raspa'),
     (ChainStep.sewing, r'тикув|tikuv|чок|chok'),
     (ChainStep.cleaning, r'чистка|chistka'),
+    (ChainStep.piston, r'пистон|piston'),
     (ChainStep.ironing, r'дазмол|dazmol'),
     (ChainStep.packaging, stageNames[StageKind.packaging]!),
   ])
@@ -41,6 +56,7 @@ const serverStages = {
   ChainStep.averlok: 'averlok',
   ChainStep.sewing: 'tikuv',
   ChainStep.cleaning: 'chistka',
+  ChainStep.piston: 'piston',
   ChainStep.ironing: 'dazmol',
   ChainStep.packaging: 'upakovka',
 };
@@ -57,6 +73,13 @@ ChainStep? chainStepOf(Department d) {
   }
   return d.isFinal ? ChainStep.packaging : null;
 }
+
+/// [s] bosqich model zanjirida bormi: yozuvi bor yoki filialda bo'limi bor.
+/// Ixtiyoriy bosqich (Piston) — faqat shu model uchun yozuvi bo'lsa (boshqa
+/// modellar Chistkadan to'g'ri Dazmolga o'tadi).
+bool _stepInChain(ChainStep s, Map<ChainStep, int> m, Set<ChainStep>? active) =>
+    (m[s] ?? 0) > 0 ||
+    (!optionalChainSteps.contains(s) && (active?.contains(s) ?? false));
 
 /// Bosqichda turgan mol: [balance] — shu bosqich qilgan, keyingisi hali
 /// olmagan; [today] — bugun qilingani; [over] — oldingi bosqichdan
@@ -163,7 +186,7 @@ class StockChain {
   /// [s] bosqich shu filial va model uchun zanjirda ishtirok etadimi: bo'limi
   /// bor yoki yozuvi bor.
   bool _inChain(int branch, ChainStep s, Map<ChainStep, int> m) =>
-      (m[s] ?? 0) > 0 || (_active[branch]?.contains(s) ?? false);
+      _stepInChain(s, m, _active[branch]);
 
   /// Qism bo'yicha va qism + rang bo'yicha yozilgan son.
   final Map<_TypeKey, Map<ChainStep, int>> _byType;
@@ -280,7 +303,7 @@ class StockChain {
     // Keyingi bosqich oldingisidan ko'p yozgan bo'lsa — farqi o'shaniki.
     final over = <ChainStep, int>{};
     bool inChain(int branch, ChainStep s, Map<ChainStep, int> m) =>
-        (m[s] ?? 0) > 0 || (active[branch]?.contains(s) ?? false);
+        _stepInChain(s, m, active[branch]);
     for (final MapEntry(key: (branch, _), value: m) in done.entries) {
       final present = [
         for (final s in ChainStep.values)
@@ -366,7 +389,7 @@ class StockChain {
       active,
       [
         for (final s in ChainStep.values)
-          if (deps[s] == null) s,
+          if (deps[s] == null && !optionalChainSteps.contains(s)) s,
       ],
       passed,
       busy,

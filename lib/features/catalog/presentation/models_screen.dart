@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../moliya/presentation/model_cost_card.dart';
 import '../../../core/data/branch_repository.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
@@ -21,7 +20,9 @@ import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
-import '../data/piece_rate_repository.dart';
+import '../data/model_prices_repository.dart';
+import '../domain/model_prices.dart';
+import 'model_prices_editor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../moliya/data/cost_repository.dart';
 import '../../ombor/data/fabric_repository.dart';
@@ -247,6 +248,8 @@ Future<void> openModelForm(
 class _ModelForm extends ConsumerStatefulWidget {
   const _ModelForm({this.model, required this.editRate});
   final CatalogItem? model;
+
+  /// Demo rejimidagi bos: modelga bitta "1 dona narx" (server narxlari yo'q).
   final bool editRate;
 
   @override
@@ -261,13 +264,24 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   bool _busy = false;
   String? _newPhoto;
 
-  // Bos: kod, qo'shimcha xizmat, nastel (serverdagi tannarx hisobi uchun).
+  // Bos (serverda): kod, tarkib, nastel; bosqich narxlari, qo'shimcha xizmat
+  // va DTF — [_prices] da.
   final _code = TextEditingController();
-  final _extraName = TextEditingController();
-  final _extraPrice = TextEditingController();
   final _nastelKg = TextEditingController();
   final _nastelPcs = TextEditingController();
   int? _nastelFabric;
+  final _prices = ModelPricesDraft();
+
+  /// Komplekt qismlari (mahsulot turi id). Tahrirda serverdan kelguncha null
+  /// — saqlashda o'zgartirilmaydi.
+  late Set<int>? _tarkib = widget.model == null ? <int>{} : null;
+  Set<int>? _loadedTarkib;
+
+  /// Yangi model yaratilib, narx saqlanmay qolsa: qayta bosilganda yana
+  /// yaratilmaydi, shu model yangilanadi.
+  int? _createdId;
+
+  int? get _modelId => widget.model?.id ?? _createdId;
 
   bool get _bossApi => _isBoss(ref) && ref.read(apiModeProvider);
 
@@ -281,53 +295,35 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       if (d == null || !mounted) return;
       setState(() {
         _code.text = d.code ?? '';
-        _extraName.text = d.extraName ?? '';
-        final p = d.extraPrice;
-        _extraPrice.text = p == null || p == Decimal.zero ? '' : '$p';
+        _tarkib = {...?d.tarkib};
+        _loadedTarkib = {...?d.tarkib};
         _nastelKg.text = d.nastelKg?.toString() ?? '';
         _nastelPcs.text = d.nastelPcs?.toString() ?? '';
         _nastelFabric = d.nastelFabricId;
       });
     }, onError: (_) {});
+    // Narxlar bir marta formaga yuklanadi (keyin foydalanuvchi o'zgartiradi).
+    ref.listenManual(modelPricesProvider(id), (_, next) {
+      if (next.hasValue && _prices.loaded == null) _prices.load(next.value!);
+    }, fireImmediately: true);
   }
 
-  static Decimal? _num(TextEditingController c) =>
-      Decimal.tryParse(c.text.replaceAll(' ', '').replaceAll(',', '.'));
-
-  ModelDetails _details() => ModelDetails(
-    code: _code.text,
-    extraName: _extraName.text,
-    extraPrice: _num(_extraPrice),
-    nastelKg: _num(_nastelKg),
-    nastelPcs: int.tryParse(_nastelPcs.text.replaceAll(' ', '')),
-    nastelFabricId: _nastelFabric,
-  );
+  ModelDetails _details(AppL10n l) {
+    final v = _prices.value(defaultExtraName: l.extraService);
+    return ModelDetails(
+      code: _code.text,
+      tarkib: _tarkib?.toList(),
+      extraName: v.extra > Decimal.zero ? v.extraName : null,
+      extraPrice: v.extra,
+      nastelKg: parseMoney(_nastelKg.text),
+      nastelPcs: int.tryParse(_nastelPcs.text.replaceAll(' ', '')),
+      nastelFabricId: _nastelFabric,
+    );
+  }
 
   /// Filial (0 — hamma filialga umumiy). Filialga biriktirilgan foydalanuvchi
   /// uchun tanlanmaydi: server o'z filialini qo'yadi.
   late int _branch = widget.model?.branchId ?? 0;
-
-  /// Yangi modelda narx — bir komplekt uchun jami ish haqi.
-  bool get _priceNew =>
-      widget.model == null && _isBoss(ref) && ref.read(apiModeProvider);
-
-  bool get _showPrice => widget.editRate || _priceNew;
-
-  Future<void> _applyPrice(int modelId, int price) async {
-    final allDepartments =
-        ref.read(departmentsProvider).value ?? const <Department>[];
-    final types = ref.read(catalogProvider).value?.types ?? const [];
-    await setModelSetPrice(
-      ref,
-      modelId: modelId,
-      amount: price,
-      typeIds: [for (final type in types) type.id],
-      departments: allDepartments,
-      selectedBranchId: _branch,
-      departmentsNeedBranch: context.l10n.departmentsNeedBranch,
-      noPriceTargets: context.l10n.noPriceTargets,
-    );
-  }
 
   int? get _ownBranch => switch (ref.read(authProvider)) {
     AuthLoggedIn(:final user) => user.branch,
@@ -342,54 +338,51 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
         _ => false,
       };
 
+  /// Model filialida bo'limi bor bosqichlar (narx faqat ularga yoziladi).
+  /// Bo'limlar hali kelmagan bo'lsa — hammasi (server o'zi tekshiradi).
+  Set<String> get _allowedStages {
+    final deps = ref.read(departmentsProvider).value ?? const <Department>[];
+    if (deps.isEmpty) return priceStages.toSet();
+    final branch = _canPickBranch
+        ? (_branch == 0 ? null : _branch)
+        : widget.model?.branchId ?? _ownBranch;
+    return stagesWithDepartments(deps, branch);
+  }
+
   @override
   void dispose() {
     _name.dispose();
     _rate.dispose();
     _code.dispose();
-    _extraName.dispose();
-    _extraPrice.dispose();
     _nastelKg.dispose();
     _nastelPcs.dispose();
+    _prices.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    final l = context.l10n;
+    final bossApi = _bossApi;
+    if (bossApi) {
+      if (_prices.hasInvalid) {
+        context.toastError(ApiException(status: 400, detail: l.invalidAmount));
+        return;
+      }
+      // Server komplekt narxini qismlarga bo'ladi: tarkibsiz narx yozilmaydi.
+      if (_prices.hasStagePrice && (_tarkib?.isEmpty ?? false)) {
+        context.toastError(ApiException(status: 400, detail: l.tarkibRequired));
+        return;
+      }
+    }
     setState(() => _busy = true);
     try {
-      final setPrice = _priceNew
-          ? int.tryParse(_rate.text.replaceAll(' ', ''))
-          : null;
-      if (_priceNew && _rate.text.trim().isNotEmpty) {
-        if (setPrice == null || setPrice <= 0) {
-          throw ApiException(
-            status: 400,
-            detail: context.l10n.priceMustBePositive,
-          );
-        }
-        distributeSetPrice(
-          amount: setPrice,
-          typeIds: [
-            for (final type
-                in ref.read(catalogProvider).value?.types ?? const [])
-              type.id,
-          ],
-          departments:
-              ref.read(departmentsProvider).value ?? const <Department>[],
-          selectedBranchId: _branch,
-          departmentsNeedBranch: context.l10n.departmentsNeedBranch,
-          noPriceTargets: context.l10n.noPriceTargets,
-        );
-      }
       final rate = widget.editRate
-          ? Decimal.tryParse(
-              _rate.text.replaceAll(' ', '').replaceAll(',', '.'),
-            )
+          ? parseMoney(_rate.text)
           : widget.model?.rate;
       final repo = ref.read(catalogRepositoryProvider);
       final id = await repo.saveModel(
         CatalogItem(
-          widget.model?.id ?? 0,
+          _modelId ?? 0,
           _name.text.trim(),
           color: widget.model?.color,
           rate: rate,
@@ -397,40 +390,47 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           // o'zi qo'ymaydi). Tahrirda null — filial o'zgarmaydi.
           branchId: _canPickBranch
               ? (_branch != 0 ? _branch : null)
-              : widget.model == null
+              : _modelId == null
               ? _ownBranch
               : null,
         ),
       );
-      if (_priceNew && id != 0 && setPrice != null) {
-        try {
-          await _applyPrice(id, setPrice);
-        } catch (e) {
-          if (mounted) {
-            context.toastError(e);
-            Navigator.pop(context, false);
-          }
-          return;
+      if (widget.model == null && id != 0) _createdId = id;
+      if (bossApi && id != 0) {
+        // 1) Kod, tarkib, qo'shimcha xizmat, nastel (PUT /modellar/{id}).
+        await saveModelDetails(ref, id, _details(l));
+        ref.invalidate(modelCostsProvider);
+        // 2) Bosqich narxlari (PUT /modellar/{id}/narxlar) — o'zgargan
+        // bo'lsa yoki tarkib o'zgargan bo'lsa (server qismlarga qayta
+        // bo'ladi).
+        final value = _prices.value(defaultExtraName: l.extraService);
+        final body = value.toPutJson(
+          date: tashkentToday(),
+          allowed: _allowedStages,
+        );
+        final tarkibChanged =
+            _tarkib != null &&
+            !(_loadedTarkib?.containsAll(_tarkib!) == true &&
+                _tarkib!.containsAll(_loadedTarkib!));
+        final loaded = _prices.loaded;
+        if (body != null &&
+            (loaded == null || !value.sameAs(loaded) || tarkibChanged)) {
+          await saveModelPrices(ref, id, body);
+          _prices.loaded = value;
         }
-      }
-      if (_bossApi && id != 0) {
-        try {
-          await saveModelDetails(ref, id, _details());
-          ref.invalidate(modelCostsProvider);
-        } catch (e) {
-          if (mounted) context.toastError(e);
-          return;
-        }
+        _loadedTarkib = _tarkib == null ? null : {..._tarkib!};
       }
       if (_newPhoto != null && id != 0) {
         try {
           await repo.setModelPhoto(id, _newPhoto!);
+          _newPhoto = null;
         } catch (e) {
           if (mounted) context.toastError(e);
         }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
+      // Oyna yopilmaydi: xatoni tuzatib, qayta saqlash mumkin.
       if (mounted) context.toastError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -459,30 +459,65 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     }
   }
 
-  /// Bos (serverda): qo'shimcha xizmat va nastel — tannarx hisobi uchun.
+  /// Bos (serverda): tarkib, bosqich narxlari, qo'shimcha xizmat, nastel va
+  /// pastda jami karta.
   List<Widget> _bossFields(AppL10n l, CatalogItem? m) {
     const dec = TextInputType.numberWithOptions(decimal: true);
     final fabrics = ref.watch(fabricsProvider).value ?? const <Fabric>[];
+    final types = ref.watch(catalogProvider).value?.types ?? const [];
+    // Ko'rinadigan bosqichlar: filialda bo'limi borlari va narxi borlari.
+    ref.watch(departmentsProvider);
+    final allowed = _allowedStages;
+    final stages = [
+      for (final s in priceStages)
+        if (allowed.contains(s) ||
+            _prices.base[s]!.text.trim().isNotEmpty ||
+            _prices.dtf.any((d) => d.stage == s))
+          s,
+    ];
+    final id = m?.id;
+    final pricesAsync = id == null ? null : ref.watch(modelPricesProvider(id));
+    final cost = id == null ? null : ref.watch(modelCostsProvider).value?[id];
+    final material = cost?.material == null || cost!.partCount == 0
+        ? null
+        : cost.material! * Decimal.fromInt(cost.partCount);
     return [
-      _FormHeader(l.extraService),
+      _FormHeader(l.komplektParts),
       _FieldsCard(
         children: [
-          TextField(
-            controller: _extraName,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: l.whColName),
-          ),
-          TextField(
-            controller: _extraPrice,
-            keyboardType: dec,
-            decoration: InputDecoration(
-              labelText: l.extraServicePrice,
-              suffixText: l.som,
+          if (_tarkib == null)
+            const LoadingState()
+          else
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: [
+                for (final t in types)
+                  FilterChip(
+                    label: Text(
+                      context.tr(t.name),
+                      style: const TextStyle(fontSize: AppFont.body),
+                    ),
+                    selected: _tarkib!.contains(t.id),
+                    onSelected: (on) => setState(
+                      () => on ? _tarkib!.add(t.id) : _tarkib!.remove(t.id),
+                    ),
+                  ),
+              ],
             ),
-          ),
         ],
       ),
+      _FormHeader(l.stagePricesTitle),
+      // Tahrirda narxlar serverdan kelguncha (yoki xato bo'lsa) maydon
+      // ko'rsatilmaydi — bo'sh forma eski narxni ustidan yozmasin.
+      if (pricesAsync != null && !pricesAsync.hasValue)
+        AsyncValueView(
+          value: pricesAsync,
+          onRetry: () => ref.invalidate(modelPricesProvider(id!)),
+          builder: (_) => const LoadingState(),
+        )
+      else
+        ModelPricesEditor(draft: _prices, stages: stages),
       _FormHeader(l.nastelSection),
       _FieldsCard(
         children: [
@@ -519,11 +554,9 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           _Hint(l.nastelHint),
         ],
       ),
-      // Tannarx avtomatik (mato + ish haqi + umumiy xarajat).
-      if (m != null) ...[
-        const SizedBox(height: AppSpace.md),
-        ModelCostCard(modelId: m.id),
-      ],
+      // Jami: ish haqi (komplekt), DTF, mato va tannarx — yozilgan zahoti.
+      _FormHeader(l.costPriceSet),
+      ModelPriceSummary(draft: _prices, material: material),
     ];
   }
 
@@ -531,11 +564,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final m = widget.model;
-    final showRates =
-        m != null &&
-        ref.read(apiModeProvider) &&
-        (ref.watch(ratesAllowedProvider).value ?? false);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    final bossApi = _bossApi;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -573,9 +603,24 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _FormHeader(l.model, first: true),
+                    // Tartib: rasm, kod, nomi, tarkib, bosqich narxlari.
+                    _FormHeader(l.modelPhoto, first: true),
+                    if (m != null)
+                      ModelPhoto(modelId: m.id, editable: true)
+                    else
+                      NewModelPhotoPicker(
+                        path: _newPhoto,
+                        onPicked: (p) => setState(() => _newPhoto = p),
+                      ),
+                    _FormHeader(l.model),
                     _FieldsCard(
                       children: [
+                        if (bossApi)
+                          TextField(
+                            controller: _code,
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(labelText: l.modelCode),
+                          ),
                         TextField(
                           controller: _name,
                           autofocus: m == null,
@@ -586,23 +631,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                             hintText: l.modelCodeHint,
                           ),
                         ),
-                        if (_bossApi)
-                          TextField(
-                            controller: _code,
-                            decoration: InputDecoration(
-                              labelText: l.modelCode,
-                            ),
-                          ),
                       ],
                     ),
-                    _FormHeader(l.modelPhoto),
-                    if (m != null)
-                      ModelPhoto(modelId: m.id, editable: true)
-                    else
-                      NewModelPhotoPicker(
-                        path: _newPhoto,
-                        onPicked: (p) => setState(() => _newPhoto = p),
-                      ),
                     if (_canPickBranch) ...[
                       _FormHeader(l.branchLabel),
                       _FieldsCard(
@@ -622,10 +652,9 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                         ],
                       ),
                     ],
-                    // Narx maydoni faqat bosga (_showPrice avvalgidek).
-                    // Yangi modelda narx bir komplekt uchun, qismlarga o'zi
-                    // bo'linadi.
-                    if (_showPrice) ...[
+                    // Demo rejimi: serverdagi bosqich narxlari yo'q — modelga
+                    // bitta 1 dona narx (ish haqi shundan hisoblanadi).
+                    if (widget.editRate) ...[
                       _FormHeader(l.pieceRates),
                       _FieldsCard(
                         children: [
@@ -635,30 +664,14 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText: _priceNew ? l.setPrice : l.unitPrice,
+                              labelText: l.unitPrice,
                               suffixText: l.som,
                             ),
                           ),
-                          if (_priceNew) _Hint(l.setPriceHint),
                         ],
                       ),
                     ],
-                    // Bo'lim (bosqich) va qism bo'yicha narxlar — alohida oynada.
-                    if (showRates) ...[
-                      _FormHeader(l.pieceRates),
-                      GroupSection(
-                        children: [
-                          GroupRow(
-                            title: l.stagesTitle,
-                            subtitle: l.pieceRatesHint,
-                            icon: CupertinoIcons.money_dollar_circle,
-                            iconColor: AppColors.green,
-                            onTap: () => showPieceRates(context, m),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (_bossApi) ..._bossFields(l, m),
+                    if (bossApi) ..._bossFields(l, m),
                     // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
                     if (m != null && _canPickBranch) ...[
                       const SizedBox(height: AppSpace.xl),
@@ -750,211 +763,6 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: TextStyle(
-      fontSize: AppFont.label,
-      color: context.appPalette.muted,
-    ),
+    style: TextStyle(fontSize: AppFont.label, color: context.appPalette.muted),
   );
-}
-
-/// Bos: model uchun ishbay narxlar — har bo'lim va qism uchun alohida.
-Future<void> showPieceRates(BuildContext context, CatalogItem model) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _PieceRatesSheet(model: model),
-    );
-
-class _PieceRatesSheet extends ConsumerWidget {
-  const _PieceRatesSheet({required this.model});
-  final CatalogItem model;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final rates = ref.watch(pieceRatesProvider(model.id));
-    final allDepartments =
-        ref.watch(departmentsProvider).value ?? const <Department>[];
-    final depts = allDepartments
-        .where(
-          (d) =>
-              model.branchId == null ||
-              d.branchId == null ||
-              d.branchId == model.branchId,
-        )
-        .toList();
-    final types = ref.watch(catalogProvider).value?.types ?? const [];
-
-    Future<void> edit(int typeId, int deptId, Decimal? old) async {
-      final v = await askNumber(
-        context,
-        title: l.unitPrice,
-        initial: old?.toBigInt().toInt() ?? 0,
-      );
-      if (v == null || !context.mounted) return;
-      try {
-        await setPieceRate(
-          ref,
-          modelId: model.id,
-          typeId: typeId,
-          departmentId: deptId,
-          price: v,
-        );
-        if (context.mounted) context.toast(l.saved);
-      } catch (e) {
-        if (context.mounted) context.toastError(e);
-      }
-    }
-
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.85,
-      maxChildSize: 0.95,
-      builder: (context, scroll) => AsyncValueView(
-        value: rates,
-        onRetry: () => ref.invalidate(pieceRatesProvider(model.id)),
-        builder: (list) {
-          // Qism narxi hamma bo'limda bir xil bo'lsa — o'sha; [mixed] — har xil.
-          ({Decimal? price, bool mixed}) common(int typeId) {
-            final ps = {
-              for (final d in depts)
-                list
-                    .where((x) => x.departmentId == d.id && x.typeId == typeId)
-                    .firstOrNull
-                    ?.price,
-            };
-            return ps.length == 1
-                ? (price: ps.first, mixed: false)
-                : (price: null, mixed: true);
-          }
-
-          // Qismga bitta narx — filialning hamma bo'limiga yoziladi (eski narx
-          // serverda tarix bo'lib qoladi).
-          Future<void> editPart(int typeId, String name, Decimal? old) async {
-            final v = await askNumber(
-              context,
-              title: l.partPriceAll(name),
-              initial: old?.toBigInt().toInt() ?? 0,
-            );
-            if (v == null || !context.mounted) return;
-            try {
-              await Future.wait([
-                for (final d in depts)
-                  setPieceRate(
-                    ref,
-                    modelId: model.id,
-                    typeId: typeId,
-                    departmentId: d.id,
-                    price: v,
-                  ),
-              ]);
-              if (context.mounted) context.toast(l.saved);
-            } catch (e) {
-              if (context.mounted) context.toastError(e);
-            }
-          }
-
-          final setTotal = types.fold(
-            Decimal.zero,
-            (a, t) => a + (common(t.id).price ?? Decimal.zero),
-          );
-
-          return ListView(
-            controller: scroll,
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              0,
-              AppSpace.lg,
-              AppSpace.xl,
-            ),
-            children: [
-              Text(
-                l.pieceRates,
-                style: const TextStyle(
-                  fontSize: AppFont.titleLarge,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                context.tr(model.name),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: AppFont.body,
-                  color: context.appPalette.muted,
-                ),
-              ),
-              const SizedBox(height: AppSpace.lg),
-              GroupSection(
-                title: l.partPrices,
-                children: [
-                  for (final t in types)
-                    () {
-                      final c = common(t.id);
-                      return GroupRow(
-                        title: context.tr(t.name),
-                        value: c.price != null
-                            ? '${fmtNum(c.price!)} ${l.som}'
-                            : c.mixed
-                            ? l.variesByDept
-                            : '—',
-                        onTap: () =>
-                            editPart(t.id, context.tr(t.name), c.price),
-                      );
-                    }(),
-                  GroupRow(
-                    title: l.setPrice,
-                    value: '${fmtNum(setTotal)} ${l.som}',
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.xs,
-                  AppSpace.sm,
-                  AppSpace.xs,
-                  0,
-                ),
-                child: Text(
-                  l.byDepartmentHint,
-                  style: TextStyle(
-                    fontSize: AppFont.label,
-                    color: context.appPalette.muted,
-                  ),
-                ),
-              ),
-              for (final d in depts) ...[
-                const SizedBox(height: AppSpace.xl),
-                GroupSection(
-                  title: context.tr(d.fullName),
-                  children: [
-                    for (final t in types)
-                      () {
-                        final r = list
-                            .where(
-                              (x) => x.departmentId == d.id && x.typeId == t.id,
-                            )
-                            .firstOrNull;
-                        return GroupRow(
-                          title: context.tr(t.name),
-                          value: r == null
-                              ? '—'
-                              : '${fmtNum(r.price)} ${l.som}',
-                          valueColor: r == null
-                              ? context.appPalette.muted
-                              : null,
-                          onTap: () => edit(t.id, d.id, r?.price),
-                        );
-                      }(),
-                  ],
-                ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
 }

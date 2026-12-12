@@ -94,7 +94,8 @@ class ModelCost {
   final Decimal? overheadPerPart;
 
   Decimal? partCost(int typeId) => partCostByType[typeId];
-  Decimal get setLabor => laborByType.values.fold(Decimal.zero, (a, b) => a + b);
+  Decimal get setLabor =>
+      laborByType.values.fold(Decimal.zero, (a, b) => a + b);
   int get partCount => laborByType.length;
 }
 

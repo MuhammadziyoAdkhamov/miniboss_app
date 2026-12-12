@@ -1947,6 +1947,66 @@ class AppL10nUz extends AppL10n {
   @override
   String get productionStagesHint =>
       'Har bosqich alohida: shu davrda qabul qilingan komplekt soni.';
+
+  @override
+  String get stageAverlok => 'Averlok';
+
+  @override
+  String get stageTikuvChok => 'Tikuv (chok)';
+
+  @override
+  String get stageRaspa => 'Raspa';
+
+  @override
+  String get stageChistka => 'Chistka';
+
+  @override
+  String get stagePiston => 'Piston';
+
+  @override
+  String get stageDazmol => 'Dazmol';
+
+  @override
+  String get komplektParts => 'Komplekt tarkibi';
+
+  @override
+  String get stagePricesTitle => 'Bosqich narxlari (1 komplekt)';
+
+  @override
+  String stageEffective(String v) {
+    return 'Ishchiga: $v';
+  }
+
+  @override
+  String get addDtf => '+ DTF qoʻshish';
+
+  @override
+  String get dtfPlace => 'Joyi';
+
+  @override
+  String get dtfPlaceHint => 'Koʻkrak, Orqa';
+
+  @override
+  String get dtfPrice => 'DTF narxi';
+
+  @override
+  String get deleteDtfQuestion => 'DTF qatori oʻchirilsinmi?';
+
+  @override
+  String get wagePerSet => 'Ish haqi (komplekt)';
+
+  @override
+  String get dtfTotal => 'DTF jami';
+
+  @override
+  String get materialPerSet => 'Mato (komplekt)';
+
+  @override
+  String get costPriceSet => 'Tannarx (komplekt)';
+
+  @override
+  String get tarkibRequired =>
+      'Narx uchun komplekt tarkibini tanlang (masalan, Kofta + Shim)';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -3886,4 +3946,64 @@ class AppL10nUzCyrl extends AppL10nUz {
   @override
   String get productionStagesHint =>
       'Ҳар босқич алоҳида: шу даврда қабул қилинган комплект сони.';
+
+  @override
+  String get stageAverlok => 'Аверлок';
+
+  @override
+  String get stageTikuvChok => 'Тикув (чок)';
+
+  @override
+  String get stageRaspa => 'Распа';
+
+  @override
+  String get stageChistka => 'Чистка';
+
+  @override
+  String get stagePiston => 'Пистон';
+
+  @override
+  String get stageDazmol => 'Дазмол';
+
+  @override
+  String get komplektParts => 'Комплект таркиби';
+
+  @override
+  String get stagePricesTitle => 'Босқич нархлари (1 комплект)';
+
+  @override
+  String stageEffective(String v) {
+    return 'Ишчига: $v';
+  }
+
+  @override
+  String get addDtf => '+ DTF қўшиш';
+
+  @override
+  String get dtfPlace => 'Жойи';
+
+  @override
+  String get dtfPlaceHint => 'Кўкрак, Орқа';
+
+  @override
+  String get dtfPrice => 'DTF нархи';
+
+  @override
+  String get deleteDtfQuestion => 'DTF қатори ўчирилсинми?';
+
+  @override
+  String get wagePerSet => 'Иш ҳақи (комплект)';
+
+  @override
+  String get dtfTotal => 'DTF жами';
+
+  @override
+  String get materialPerSet => 'Мато (комплект)';
+
+  @override
+  String get costPriceSet => 'Таннарх (комплект)';
+
+  @override
+  String get tarkibRequired =>
+      'Нарх учун комплект таркибини танланг (масалан, Кофта + Шим)';
 }

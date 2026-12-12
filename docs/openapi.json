@@ -2132,7 +2132,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ModelNarxlarOut"
+                }
               }
             }
           },
@@ -2146,7 +2148,8 @@
               }
             }
           }
-        }
+        },
+        "description": "bosqichlar narx — ASOSIY narx (qo'shimcha xizmatsiz)."
       },
       "put": {
         "tags": [
@@ -10744,7 +10747,8 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "description": "Javobda \"dtf\" — 1 komplekt DTF yig'indisi; komplekt_tannarx DTF ni o'z ichiga oladi. Qo'shimcha xizmat bosqich ish haqi ichida (qayta qo'shilmaydi)."
       }
     },
     "/modellar/{model_id}/tannarx": {
@@ -10789,7 +10793,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Javobda \"dtf\" — 1 komplekt DTF yig'indisi; komplekt_tannarx DTF ni o'z ichiga oladi. Qo'shimcha xizmat bosqich ish haqi ichida (qayta qo'shilmaydi)."
       }
     },
     "/hisobotlar/ombor-qiymati": {
@@ -18919,9 +18924,18 @@
         "properties": {
           "bosqich": {
             "type": "string",
-            "maxLength": 24,
-            "minLength": 1,
-            "title": "Bosqich"
+            "enum": [
+              "bichuv",
+              "averlok",
+              "tikuv",
+              "raspa",
+              "chistka",
+              "piston",
+              "dazmol",
+              "upakovka"
+            ],
+            "title": "Bosqich",
+            "description": "Bosqich kodi. Faqat model filialida bo'limi bor bosqich (aks holda 400 \"Бўлим топилмади: ...\"). piston — ixtiyoriy (chistka va dazmol orasida)."
           },
           "narx": {
             "anyOf": [
@@ -18933,7 +18947,8 @@
                 "type": "string"
               }
             ],
-            "title": "Narx"
+            "title": "Narx",
+            "description": "1 komplekt ASOSIY narxi (qo'shimcha xizmatsiz)."
           }
         },
         "type": "object",
@@ -19089,7 +19104,8 @@
           "amal_boshi": {
             "type": "string",
             "format": "date",
-            "title": "Amal Boshi"
+            "title": "Amal Boshi",
+            "description": "Bugun yoki keyin."
           },
           "bosqichlar": {
             "items": {
@@ -19124,6 +19140,21 @@
             ],
             "title": "Qoshimcha Xizmat Narxi",
             "default": "0"
+          },
+          "dtf_qatorlar": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModelDtfQator"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dtf Qatorlar",
+            "description": "null — o'zgarmaydi, [] — tozalanadi."
           }
         },
         "type": "object",
@@ -19131,7 +19162,8 @@
           "amal_boshi",
           "bosqichlar"
         ],
-        "title": "ModelNarxlarUpdate"
+        "title": "ModelNarxlarUpdate",
+        "description": "Faqat bos. Server har bo'lim va qism uchun ishbay narxni (asosiy + qo'shimcha xizmat, tarkib qismlariga bo'lib) o'zi yozadi. Model tarkibi bo'sh bo'lsa 400 \"Моделнинг қисмлари (tarkib) кўрсатилмаган\"."
       },
       "ModelOut": {
         "properties": {
@@ -22445,6 +22477,102 @@
         ],
         "title": "ZipSorov",
         "description": "Galereyada belgilangan rasmlar."
+      },
+      "ModelDtfQator": {
+        "properties": {
+          "bosqich": {
+            "type": "string",
+            "enum": [
+              "bichuv",
+              "averlok",
+              "tikuv",
+              "raspa",
+              "chistka",
+              "piston",
+              "dazmol",
+              "upakovka"
+            ],
+            "title": "Bosqich"
+          },
+          "joy": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Joy",
+            "description": "Masalan: Ko'krak, Orqa."
+          },
+          "narx": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Narx",
+            "description": "1 komplekt DTF narxi (tannarxga, ish haqiga emas)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "bosqich",
+          "joy",
+          "narx"
+        ],
+        "title": "ModelDtfQator"
+      },
+      "ModelNarxlarOut": {
+        "properties": {
+          "model_id": {
+            "type": "integer",
+            "title": "Model Id"
+          },
+          "bosqichlar": {
+            "items": {
+              "$ref": "#/components/schemas/ModelBosqichNarxi"
+            },
+            "type": "array",
+            "title": "Bosqichlar"
+          },
+          "qoshimcha_xizmat_nomi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qoshimcha Xizmat Nomi"
+          },
+          "qoshimcha_xizmat_narxi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Qoshimcha Xizmat Narxi"
+          },
+          "dtf_qatorlar": {
+            "items": {
+              "$ref": "#/components/schemas/ModelDtfQator"
+            },
+            "type": "array",
+            "title": "Dtf Qatorlar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "bosqichlar",
+          "dtf_qatorlar"
+        ],
+        "title": "ModelNarxlarOut"
       }
     },
     "securitySchemes": {

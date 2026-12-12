@@ -25,6 +25,7 @@ Color _stepColor(ChainStep s) => switch (s) {
   ChainStep.sewing => AppColors.blue,
   ChainStep.raspa => AppColors.pink,
   ChainStep.cleaning => AppColors.purple,
+  ChainStep.piston => AppColors.indigo,
   ChainStep.ironing => AppColors.teal,
   ChainStep.packaging => AppColors.green,
 };
