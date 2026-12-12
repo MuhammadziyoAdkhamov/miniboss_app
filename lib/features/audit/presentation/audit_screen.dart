@@ -11,6 +11,7 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/audit_repository.dart';
 import '../domain/audit_models.dart';
+import '../../../core/theme/tokens.dart';
 
 /// "O'zgarishlar tarixi": kim, nima qildi, qachon (yangilari birinchi).
 class AuditScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   children: [for (final e in rows) _AuditRow(e)],
                 ),
               if (page.hasMore)
-                GoldButton(
+                AppButton(
                   label: l.loadMore,
                   icon: CupertinoIcons.arrow_down,
                   busy: _loadingMore,
@@ -172,31 +173,42 @@ Future<void> _showDetails(BuildContext context, AuditEntry e) {
         ),
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            0,
+            AppSpace.lg,
+            AppSpace.xl,
+          ),
           children: [
             Text(
               '${_who(ctx, e)} ${_actionLabel(ctx, e.action)}',
               style: TextStyle(
-                fontSize: 21,
+                fontSize: AppFont.titleLarge,
                 fontWeight: FontWeight.w700,
                 color: ctx.appPalette.text,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Text(
               [?table, '${dayHeading(ctx, e.at)}, ${_hm(e.at)}'].join(' · '),
-              style: TextStyle(fontSize: 17, color: ctx.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.body,
+                color: ctx.appPalette.muted,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             if (keys.isEmpty)
               Text(
                 l.noData,
-                style: TextStyle(fontSize: 17, color: ctx.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.body,
+                  color: ctx.appPalette.muted,
+                ),
               ),
             if (keys.isNotEmpty && e.before != null)
               _ValuesCard(title: l.auditBefore, keys: keys, values: e.before!),
             if (keys.isNotEmpty && e.before != null && e.after != null)
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
             if (keys.isNotEmpty && e.after != null)
               _ValuesCard(title: l.auditAfter, keys: keys, values: e.after!),
           ],
@@ -228,9 +240,9 @@ class _ValuesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: context.appPalette.surface2,
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadius.md),
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.lg),
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -239,12 +251,12 @@ class _ValuesCard extends StatelessWidget {
             Text(
               title,
               style: TextStyle(
-                fontSize: 19,
+                fontSize: AppFont.title,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.text,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             for (final k in keys)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -262,7 +274,7 @@ class _ValuesCard extends StatelessWidget {
                     ],
                   ),
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppFont.bodyLarge,
                     color: context.appPalette.text,
                   ),
                 ),
@@ -279,15 +291,18 @@ class _AuditEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(32),
+    padding: const EdgeInsets.all(AppSpace.xxl),
     child: Column(
       children: [
         Icon(CupertinoIcons.clock, size: 48, color: context.appPalette.chevron),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         Text(
           context.l10n.auditEmpty,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18, color: context.appPalette.muted),
+          style: TextStyle(
+            fontSize: AppFont.bodyLarge,
+            color: context.appPalette.muted,
+          ),
         ),
       ],
     ),

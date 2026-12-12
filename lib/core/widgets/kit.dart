@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import 'ui.dart';
+import '../theme/tokens.dart';
 
 String somText(BuildContext c, Object? v) => '${fmtNum(v)} ${c.l10n.som}';
 
@@ -71,15 +72,18 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: selected ? context.appPalette.accent : context.appPalette.fill,
-    borderRadius: BorderRadius.circular(22),
+    borderRadius: BorderRadius.circular(AppRadius.round),
     child: InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppRadius.round),
       onTap: onTap,
       onLongPress: onLongPress,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.md,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -99,7 +103,7 @@ class _ChoiceTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
               ],
               Flexible(
                 child: Text(
@@ -107,7 +111,7 @@ class _ChoiceTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppFont.bodyLarge,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: selected
                         ? context.appPalette.onAccent
@@ -130,7 +134,7 @@ class SectionCard extends StatelessWidget {
     this.title,
     this.trailing,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppSpace.lg),
   });
   final String? title;
   final Widget? trailing;
@@ -140,7 +144,7 @@ class SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: context.appPalette.surface,
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadius.md),
     child: Padding(
       padding: padding,
       child: SizedBox(
@@ -150,7 +154,7 @@ class SectionCard extends StatelessWidget {
           children: [
             if (title != null || trailing != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
                 child: Row(
                   children: [
                     if (title != null)
@@ -159,7 +163,7 @@ class SectionCard extends StatelessWidget {
                           title!,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 20,
+                            fontSize: AppFont.title,
                             color: context.appPalette.text,
                           ),
                         ),
@@ -171,6 +175,62 @@ class SectionCard extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    ),
+  );
+}
+
+/// Yuklanmoqda holati.
+class LoadingState extends StatelessWidget {
+  const LoadingState({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(AppSpace.xl),
+    child: Center(child: CupertinoActivityIndicator(radius: 14)),
+  );
+}
+
+/// Xato holati: tushunarli matn va "Qayta urinish".
+class ErrorState extends StatelessWidget {
+  const ErrorState({super.key, required this.error, this.onRetry});
+  final Object error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            CupertinoIcons.exclamationmark_circle,
+            size: AppIcon.empty,
+            color: context.appPalette.danger,
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            context.errorText(error),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: AppFont.body,
+              color: context.appPalette.text,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: AppSpace.lg),
+            SizedBox(
+              width: 220,
+              child: AppButton(
+                label: context.l10n.retry,
+                icon: CupertinoIcons.refresh,
+                kind: AppButtonKind.secondary,
+                onPressed: onRetry,
+              ),
+            ),
+          ],
+        ],
       ),
     ),
   );
@@ -191,36 +251,9 @@ class AsyncValueView<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     if (value.hasValue) return builder(value.requireValue);
     if (value.hasError) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                CupertinoIcons.exclamationmark_circle,
-                size: 44,
-                color: context.appPalette.muted,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                context.errorText(value.error!),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17, color: context.appPalette.muted),
-              ),
-              if (onRetry != null) ...[
-                const SizedBox(height: 8),
-                TextButton(onPressed: onRetry, child: Text(context.l10n.retry)),
-              ],
-            ],
-          ),
-        ),
-      );
+      return ErrorState(error: value.error!, onRetry: onRetry);
     }
-    return const Padding(
-      padding: EdgeInsets.all(24),
-      child: Center(child: CupertinoActivityIndicator(radius: 14)),
-    );
+    return const LoadingState();
   }
 }
 
@@ -251,7 +284,7 @@ class Avatar extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFA5A9B1), Color(0xFF858A93)],
+          colors: [AppColors.avatarTop, AppColors.avatarBottom],
         ),
       ),
       child: Text(
@@ -276,17 +309,20 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = this.color ?? context.appPalette.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
             Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.sm),
           ],
           Flexible(
             child: Text(
@@ -294,7 +330,7 @@ class Pill extends StatelessWidget {
               style: TextStyle(
                 color: color,
                 fontWeight: FontWeight.w600,
-                fontSize: 16,
+                fontSize: AppFont.label,
               ),
             ),
           ),
@@ -311,7 +347,7 @@ class ProgressLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(4),
+    borderRadius: BorderRadius.circular(AppRadius.xs),
     child: LinearProgressIndicator(
       value: (percent / 100).clamp(0, 1),
       minHeight: 6,
@@ -412,32 +448,60 @@ class MissingHint extends StatelessWidget {
   Widget build(BuildContext context) => fields.isEmpty
       ? const SizedBox.shrink()
       : Padding(
-          padding: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(top: AppSpace.md),
           child: Text(
             context.l10n.chooseMissing(fields.join(', ').toLowerCase()),
             textAlign: TextAlign.center,
-            style: TextStyle(color: context.appPalette.muted, fontSize: 16),
+            style: TextStyle(
+              color: context.appPalette.muted,
+              fontSize: AppFont.label,
+            ),
           ),
         );
 }
 
+/// Bo'sh holat: ikonka, matn (standart "Ma'lumot yo'q") va ixtiyoriy tugma.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, this.icon = CupertinoIcons.tray});
+  const EmptyState({
+    super.key,
+    this.icon = CupertinoIcons.tray,
+    this.message,
+    this.actionLabel,
+    this.onAction,
+  });
   final IconData icon;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(32),
+    padding: const EdgeInsets.all(AppSpace.xxl),
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: context.appPalette.chevron),
-          const SizedBox(height: 12),
+          Icon(icon, size: AppIcon.empty, color: context.appPalette.chevron),
+          const SizedBox(height: AppSpace.md),
           Text(
-            context.l10n.noData,
-            style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+            message ?? context.l10n.noData,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: AppFont.body,
+              color: context.appPalette.muted,
+            ),
           ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: AppSpace.lg),
+            SizedBox(
+              width: 240,
+              child: AppButton(
+                label: actionLabel!,
+                kind: AppButtonKind.secondary,
+                onPressed: onAction,
+              ),
+            ),
+          ],
         ],
       ),
     ),
@@ -466,10 +530,10 @@ class PageList extends StatelessWidget {
       ),
       // Pastki tizim tugmalari (Android/iPhone) oxirgi tugmani yopmasin.
       padding: EdgeInsets.fromLTRB(
-        16,
-        4,
-        16,
-        (withFab ? 100 : 32) + MediaQuery.paddingOf(context).bottom,
+        AppSpace.lg,
+        AppSpace.xs,
+        AppSpace.lg,
+        (withFab ? 100 : AppSpace.xxl) + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: children.length,
       separatorBuilder: (_, _) => SizedBox(height: spacing),
@@ -494,7 +558,7 @@ Future<bool> confirmDialog(
     context: context,
     barrierDismissible: true,
     builder: (ctx) => CupertinoAlertDialog(
-      content: Text(message, style: const TextStyle(fontSize: 17)),
+      content: Text(message, style: const TextStyle(fontSize: AppFont.body)),
       actions: [
         CupertinoDialogAction(
           onPressed: () => Navigator.pop(ctx, false),
@@ -581,9 +645,12 @@ class _TextDialogState extends State<_TextDialog> {
 
   @override
   Widget build(BuildContext context) => CupertinoAlertDialog(
-    title: Text(widget.title, style: const TextStyle(fontSize: 18)),
+    title: Text(
+      widget.title,
+      style: const TextStyle(fontSize: AppFont.bodyLarge),
+    ),
     content: Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: AppSpace.lg),
       child: Material(
         type: MaterialType.transparency,
         child: TextField(
@@ -595,17 +662,17 @@ class _TextDialogState extends State<_TextDialog> {
           autofocus: true,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
-          style: const TextStyle(fontSize: 18),
+          style: const TextStyle(fontSize: AppFont.bodyLarge),
           decoration: InputDecoration(
             hintText: widget.label,
             fillColor: context.appPalette.surface,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
+              horizontal: AppSpace.md,
+              vertical: AppSpace.md,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               borderSide: BorderSide(color: context.appPalette.outline),
             ),
           ),
@@ -667,8 +734,8 @@ class TileGrid extends StatelessWidget {
   );
 }
 
-class GoldTile extends StatelessWidget {
-  const GoldTile({
+class AppTile extends StatelessWidget {
+  const AppTile({
     super.key,
     required this.title,
     this.value,
@@ -683,10 +750,10 @@ class GoldTile extends StatelessWidget {
   final bool highlight;
 
   @override
-  Widget build(BuildContext context) => GoldCard(
+  Widget build(BuildContext context) => AppCard(
     onTap: onTap,
     selected: highlight,
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(AppSpace.lg),
     child: SizedBox(
       height: 92,
       child: Column(
@@ -701,13 +768,16 @@ class GoldTile extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.label,
+                  color: context.appPalette.muted,
+                ),
               ),
               if (value != null)
                 Text(
                   value!,
                   style: TextStyle(
-                    fontSize: 24,
+                    fontSize: AppFont.headline,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
@@ -721,8 +791,8 @@ class GoldTile extends StatelessWidget {
 }
 
 /// Asosiy harakat tugmasi (masalan, "Иш ёзиш").
-class BigGoldAction extends StatelessWidget {
-  const BigGoldAction({
+class BigAction extends StatelessWidget {
+  const BigAction({
     super.key,
     required this.title,
     this.subtitle,
@@ -737,17 +807,20 @@ class BigGoldAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: context.appPalette.accent,
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(AppRadius.lg),
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       highlightColor: Colors.black.withValues(alpha: 0.12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.lg,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 28, color: context.appPalette.onAccent),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,7 +828,7 @@ class BigGoldAction extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: AppFont.title,
                       fontWeight: FontWeight.w600,
                       color: context.appPalette.onAccent,
                     ),
@@ -764,7 +837,7 @@ class BigGoldAction extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: AppFont.label,
                         color: context.appPalette.onAccent.withValues(
                           alpha: 0.85,
                         ),
@@ -828,7 +901,12 @@ class GroupSection extends StatelessWidget {
       children: [
         if (title != null || trailing != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xs,
+              0,
+              AppSpace.xs,
+              AppSpace.sm,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -837,7 +915,7 @@ class GroupSection extends StatelessWidget {
                     child: Text(
                       title!,
                       style: TextStyle(
-                        fontSize: 22,
+                        fontSize: AppFont.titleLarge,
                         fontWeight: FontWeight.w700,
                         color: context.appPalette.text,
                       ),
@@ -849,7 +927,7 @@ class GroupSection extends StatelessWidget {
           ),
         Material(
           color: context.appPalette.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
@@ -906,7 +984,12 @@ class GroupRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 66),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.md,
+            AppSpace.md,
+          ),
           // Qiymat qator kengligining ko'pi bilan 55% ini oladi: katta son va
           // katta shriftda kichrayadi (toshib ketmaydi), nom ustuvor qoladi.
           child: LayoutBuilder(
@@ -927,15 +1010,15 @@ class GroupRow extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF3B30),
-                              borderRadius: BorderRadius.circular(11),
+                              color: context.appPalette.danger,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                               border: Border.all(color: Colors.white, width: 2),
                             ),
                             child: Text(
                               '$badge',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 12,
+                                fontSize: AppFont.caption,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -943,7 +1026,7 @@ class GroupRow extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpace.lg),
                 ],
                 Expanded(
                   child: Column(
@@ -952,18 +1035,18 @@ class GroupRow extends StatelessWidget {
                       Text(
                         title,
                         style: TextStyle(
-                          fontSize: 19,
+                          fontSize: AppFont.title,
                           fontWeight: FontWeight.w500,
                           color: context.appPalette.text,
                         ),
                       ),
                       if (subtitle != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 2),
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
                           child: Text(
                             subtitle!,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: AppFont.label,
                               color: context.appPalette.muted,
                             ),
                           ),
@@ -972,7 +1055,7 @@ class GroupRow extends StatelessWidget {
                   ),
                 ),
                 if (value != null) ...[
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.md),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
                     child: FittedBox(
@@ -982,7 +1065,7 @@ class GroupRow extends StatelessWidget {
                         value!,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 21,
+                          fontSize: AppFont.titleLarge,
                           fontWeight: FontWeight.w700,
                           color: valueColor,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -993,7 +1076,7 @@ class GroupRow extends StatelessWidget {
                 ],
                 if (onTap != null)
                   Padding(
-                    padding: EdgeInsets.only(left: 8),
+                    padding: EdgeInsets.only(left: AppSpace.sm),
                     child: Icon(
                       CupertinoIcons.chevron_forward,
                       size: 18,
@@ -1001,7 +1084,7 @@ class GroupRow extends StatelessWidget {
                     ),
                   )
                 else
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
               ],
             ),
           ),

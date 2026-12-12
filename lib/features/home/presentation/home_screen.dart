@@ -34,6 +34,7 @@ import '../../oylik/domain/salary_models.dart';
 import '../../oylik/data/salary_repository.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../../sotuv/domain/sale_models.dart';
+import '../../../core/theme/tokens.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -77,7 +78,7 @@ class HomeScreen extends ConsumerWidget {
               const _TodayKirimCard(),
               const _RecentKirim(),
               GroupSection(children: [_fabricRow(context, ref)]),
-              GoldButton(
+              AppButton(
                 label: context.l10n.addPurchase,
                 icon: CupertinoIcons.cart_badge_plus,
                 onPressed: () => openExpenseForm(context),
@@ -119,25 +120,25 @@ class _RejectedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: context.appPalette.danger,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: canOpen ? () => context.push(Routes.outbox) : null,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Row(
             children: [
               const Icon(
                 CupertinoIcons.exclamationmark_triangle_fill,
                 color: Colors.white,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Text(
                   context.l10n.rejectedBanner(n),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 17,
+                    fontSize: AppFont.body,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -219,12 +220,17 @@ class _TodayKirimCard extends ConsumerWidget {
     ) => Expanded(
       child: Material(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.lg,
+              AppSpace.lg,
+              AppSpace.lg,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -234,7 +240,7 @@ class _TodayKirimCard extends ConsumerWidget {
                       child: Text(
                         title,
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: AppFont.body,
                           fontWeight: FontWeight.w600,
                           color: p.text,
                         ),
@@ -243,20 +249,23 @@ class _TodayKirimCard extends ConsumerWidget {
                     Icon(icon, color: color, size: 22),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: AppFont.headlineLarge,
                       fontWeight: FontWeight.w800,
                       color: p.text,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(sub, style: TextStyle(fontSize: 14, color: p.muted)),
+                const SizedBox(height: AppSpace.xxs),
+                Text(
+                  sub,
+                  style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+                ),
               ],
             ),
           ),
@@ -268,9 +277,9 @@ class _TodayKirimCard extends ConsumerWidget {
       children: [
         Text(
           '${shortDate(n)} · ${_two(n.hour)}:${_two(n.minute)} (${l.whAuto})',
-          style: TextStyle(fontSize: 16, color: p.muted),
+          style: TextStyle(fontSize: AppFont.label, color: p.muted),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         Row(
           children: [
             card(
@@ -304,10 +313,13 @@ class _RecentKirim extends ConsumerWidget {
     final async = ref.watch(expensesProvider(ExpensePeriod.week));
     final p = context.appPalette;
     final list = [...?async.value]..sort((a, b) => b.stamp.compareTo(a.stamp));
-    final head = TextStyle(fontSize: 13, color: p.muted);
-    final cell = TextStyle(fontSize: 16, color: p.text);
+    final head = TextStyle(fontSize: AppFont.caption, color: p.muted);
+    final cell = TextStyle(fontSize: AppFont.label, color: p.text);
     Widget pad(Widget c) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.md,
+      ),
       child: c,
     );
     return Column(
@@ -316,16 +328,16 @@ class _RecentKirim extends ConsumerWidget {
         Text(
           context.l10n.whInOut,
           style: TextStyle(
-            fontSize: 20,
+            fontSize: AppFont.title,
             fontWeight: FontWeight.w700,
             color: p.text,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.md),
         Container(
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           clipBehavior: Clip.antiAlias,
           child: !async.hasValue
@@ -430,7 +442,7 @@ List<SaleRecord> _salesToday(WidgetRef ref) {
 
 (IconData, Color) _chainStyle(ChainStep step) => switch (step) {
   ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
-  ChainStep.averlok => (Icons.warehouse_rounded, const Color(0xFF5E7A9A)),
+  ChainStep.averlok => (Icons.warehouse_rounded, AppColors.slate),
   ChainStep.sewing => (Icons.checkroom, AppColors.blue),
   ChainStep.raspa => (Icons.design_services_rounded, AppColors.pink),
   ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
@@ -455,11 +467,14 @@ Future<void> _openDepartment(
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           children: [
             Text(
               ctx.l10n.branchLabel,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             for (final x in group)
               ListTile(
@@ -467,7 +482,7 @@ Future<void> _openDepartment(
                   x.branchId == null
                       ? ctx.tr(x.displayName)
                       : branchName(ctx, x.branchId!, branches),
-                  style: const TextStyle(fontSize: 18),
+                  style: const TextStyle(fontSize: AppFont.bodyLarge),
                 ),
                 onTap: () => Navigator.pop(ctx, x),
               ),
@@ -546,11 +561,14 @@ Future<int?> _departmentBranch(BuildContext context, WidgetRef ref) async {
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           children: [
             Text(
               ctx.l10n.branchLabel,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             for (final b in branches)
               ListTile(
@@ -664,7 +682,7 @@ class _ChainGrid extends ConsumerWidget {
             else if (chain.missing.contains(step))
               _ChainTile(
                 icon: _chainStyle(step).$1,
-                color: const Color(0xFF8E8E93),
+                color: AppColors.gray,
                 title: step == ChainStep.cutting
                     ? l.cutStock
                     : context.tr(chainStepNames[step]!),
@@ -689,19 +707,19 @@ class _ChainGrid extends ConsumerWidget {
           children: [
             // Filialda hali bitta bo'lim yo'q: zanjirni bir bosishda yaratish.
             if (chain.steps.isEmpty) ...[
-              GoldButton(
+              AppButton(
                 label: l.createChain,
                 icon: CupertinoIcons.add,
                 onPressed: () => _createChain(context, ref),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
             ],
             TileGrid(
               phoneColumns: tiles.length <= 4 ? 2 : 3,
               fillLastRow: true,
               children: tiles,
             ),
-            if (tiles.isNotEmpty) const SizedBox(height: 10),
+            if (tiles.isNotEmpty) const SizedBox(height: AppSpace.md),
             _MainStoreBar(chain: chain),
           ],
         );
@@ -735,12 +753,15 @@ class _ChainTile extends StatelessWidget {
     height: 150,
     child: Material(
       color: color,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppRadius.round),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.sm,
+            vertical: AppSpace.md,
+          ),
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -748,9 +769,9 @@ class _ChainTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(icon, size: 30, color: Colors.white),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.sm),
                   _fit(title, 18, FontWeight.w600),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpace.xs),
                   _fit(value, 24, FontWeight.w800),
                   if (caption != null) _fit(caption!, 14, FontWeight.w500),
                   if (today != null) _fit(today!, 14, FontWeight.w700),
@@ -791,14 +812,17 @@ class _MainStoreBar extends ConsumerWidget {
       inStore = (chain.packed - sold).clamp(0, chain.packed);
     }
     return Material(
-      color: const Color(0xFF1C1F4A),
-      borderRadius: BorderRadius.circular(22),
+      color: AppColors.navy,
+      borderRadius: BorderRadius.circular(AppRadius.round),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         // Sotuvga tayyor mol (Upakovkadan keyin): faqat ko'rsatkich.
         onTap: null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.lg,
+          ),
           child: Row(
             children: [
               const Icon(
@@ -806,7 +830,7 @@ class _MainStoreBar extends ConsumerWidget {
                 size: 34,
                 color: Colors.white,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpace.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -819,11 +843,11 @@ class _MainStoreBar extends ConsumerWidget {
                             child: _fit(l.readyStock, 20, FontWeight.w600),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpace.md),
                         _fit(l.pcsShort(inStore), 26, FontWeight.w800),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpace.xs),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: _fit(l.readyForSaleCaption, 14, FontWeight.w500),
@@ -1035,11 +1059,16 @@ class _BossDashboard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xs,
+                  0,
+                  AppSpace.xs,
+                  AppSpace.md,
+                ),
                 child: Text(
                   l.byBranches,
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: AppFont.titleLarge,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
@@ -1105,10 +1134,10 @@ class _BranchDashboardCard extends StatelessWidget {
     final l = context.l10n;
     final total = rows.fold<int>(0, (sum, row) => sum + row.total);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
         color: context.appPalette.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -1121,20 +1150,20 @@ class _BranchDashboardCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: AppFont.title,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.md),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     l.pcsShort(total),
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: AppFont.headlineLarge,
                       fontWeight: FontWeight.w800,
                       color: color,
                     ),
@@ -1142,7 +1171,7 @@ class _BranchDashboardCard extends StatelessWidget {
                   Text(
                     l.branchTodayTotalCaption,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppFont.caption,
                       color: context.appPalette.muted,
                     ),
                   ),
@@ -1150,7 +1179,7 @@ class _BranchDashboardCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           Row(
             children: [
               Expanded(
@@ -1169,7 +1198,7 @@ class _BranchDashboardCard extends StatelessWidget {
                 ),
               ),
               if (salary) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () {
@@ -1219,21 +1248,32 @@ class _BranchReportSheet extends StatelessWidget {
     final byStage = _rowsByStage(rows);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          AppSpace.sm,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               branchName(context, branch.id, branches),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.titleLarge,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             Text(
               '${l.today} · ${l.homeDepartments}',
-              style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.label,
+                color: context.appPalette.muted,
+              ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             if (rows.isEmpty)
               const EmptyState()
             else
@@ -1279,7 +1319,12 @@ class _BranchSalarySheet extends ConsumerWidget {
     final report = ref.watch(salaryReportProvider(period.id));
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          AppSpace.sm,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: AsyncValueView(
           value: staff,
           onRetry: () => ref.invalidate(staffProvider),
@@ -1310,16 +1355,16 @@ class _BranchSalarySheet extends ConsumerWidget {
                     Text(
                       '${branchName(context, branch.id, branches)} · ${l.salary}',
                       style: const TextStyle(
-                        fontSize: 21,
+                        fontSize: AppFont.titleLarge,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       rangeLabel(context, period.start, period.end),
                       style: TextStyle(color: context.appPalette.muted),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpace.lg),
                     GroupSection(
                       children: [
                         GroupRow(
@@ -1336,7 +1381,7 @@ class _BranchSalarySheet extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpace.lg),
                     if (rows.isEmpty)
                       const EmptyState()
                     else
@@ -1427,12 +1472,12 @@ class _SellerSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BigGoldAction(
+        BigAction(
           title: l.newSale,
           icon: CupertinoIcons.bag_badge_plus,
           onTap: () => context.go(Routes.sale),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: AppSpace.xl),
         GroupSection(
           title: l.readyStock,
           children: [
@@ -1457,7 +1502,7 @@ class _SellerSection extends ConsumerWidget {
               ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: AppSpace.xl),
         GroupSection(
           children: [
             GroupRow(
@@ -1507,13 +1552,13 @@ class _TailorSection extends ConsumerWidget {
           child: Text(
             l.pcs(total),
             style: TextStyle(
-              fontSize: 40,
+              fontSize: AppFont.hero,
               fontWeight: FontWeight.w700,
               color: context.appPalette.text,
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: AppSpace.xl),
         GroupSection(
           children: [
             GroupRow(

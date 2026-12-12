@@ -16,6 +16,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../data/order_repository.dart';
 import '../domain/order_models.dart';
 import 'orders_screen.dart';
+import '../../../core/theme/tokens.dart';
 
 class OrderDetailScreen extends ConsumerWidget {
   const OrderDetailScreen({super.key, required this.id});
@@ -52,7 +53,7 @@ class OrderDetailScreen extends ConsumerWidget {
                         color: orderStatusColor(context, o.status),
                       ),
                       if (o.isOverdue(tashkentToday())) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpace.sm),
                         Pill(
                           l.overdue,
                           color: context.appPalette.danger,
@@ -62,18 +63,18 @@ class OrderDetailScreen extends ConsumerWidget {
                     ],
                   ),
                   if (o.customerName != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpace.md),
                     Text(
                       context.tr(o.customerName!),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: AppFont.bodyLarge,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.lg),
                   ProgressLine(percent: o.percent),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
                   _kv(context, l.plan, l.pcsShort(o.plan)),
                   _kv(
                     context,
@@ -94,7 +95,9 @@ class OrderDetailScreen extends ConsumerWidget {
                   children: [
                     for (final st in chain.orderStages(o.id))
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpace.sm,
+                        ),
                         child: Column(
                           children: [
                             Row(
@@ -109,7 +112,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpace.sm),
                             ProgressLine(
                               percent: o.plan == 0
                                   ? 0
@@ -119,7 +122,7 @@ class OrderDetailScreen extends ConsumerWidget {
                         ),
                       ),
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: Row(
                         children: [
                           Expanded(child: Text(l.sold)),
@@ -137,7 +140,9 @@ class OrderDetailScreen extends ConsumerWidget {
                   children: [
                     for (final line in o.lines)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpace.sm,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -166,7 +171,7 @@ class OrderDetailScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpace.sm),
                             ProgressLine(percent: line.percent),
                           ],
                         ),
@@ -186,9 +191,9 @@ class OrderDetailScreen extends ConsumerWidget {
                       child: Text(l.statusCancelled),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
-                    child: GoldButton(
+                    child: AppButton(
                       label: l.statusDone,
                       icon: CupertinoIcons.checkmark,
                       onPressed: () =>
@@ -229,7 +234,7 @@ class OrderDetailScreen extends ConsumerWidget {
         Expanded(
           child: Text(k, style: TextStyle(color: context.appPalette.muted)),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpace.md),
         Flexible(
           child: Text(
             v,

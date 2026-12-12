@@ -10,6 +10,7 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../../data/demo/demo_store.dart';
 import 'auth_controller.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Demo kirish: faqat ishlab chiqishda yoki alohida DEMO yig'masida
 /// (`--dart-define=DEMO=true`). Ish uchun APK'da ko'rinmaydi.
@@ -76,21 +77,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     fillColor: context.appPalette.surface2,
     prefixIcon: Icon(icon, color: context.appPalette.accent, size: 22),
     suffixIcon: suffix,
-    labelStyle: TextStyle(color: context.appPalette.muted, fontSize: 16),
-    hintStyle: TextStyle(color: context.appPalette.muted, fontSize: 16),
+    labelStyle: TextStyle(
+      color: context.appPalette.muted,
+      fontSize: AppFont.label,
+    ),
+    hintStyle: TextStyle(
+      color: context.appPalette.muted,
+      fontSize: AppFont.label,
+    ),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       borderSide: BorderSide.none,
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       borderSide: BorderSide(color: context.appPalette.accent, width: 1.4),
     ),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.lg,
+      vertical: AppSpace.lg,
+    ),
   );
 
   @override
@@ -106,8 +116,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 24,
+                  horizontal: AppSpace.xxl,
+                  vertical: AppSpace.xl,
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
@@ -115,14 +125,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpace.xl),
                       Center(
                         child: Container(
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
                             color: context.appPalette.accent,
-                            borderRadius: BorderRadius.circular(26),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Icon(
                             CupertinoIcons.scissors,
@@ -131,12 +141,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.lg),
                       Center(
                         child: Text(
                           l.appTitle,
                           style: TextStyle(
-                            fontSize: 26,
+                            fontSize: AppFont.headline,
                             fontWeight: FontWeight.w800,
                             color: context.appPalette.accent,
                             letterSpacing: 0.2,
@@ -150,7 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             controller: _phone,
                             style: TextStyle(
                               color: context.appPalette.text,
-                              fontSize: 17,
+                              fontSize: AppFont.body,
                             ),
                             keyboardType: TextInputType.phone,
                             inputFormatters: [
@@ -165,14 +175,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               icon: CupertinoIcons.phone,
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: AppSpace.lg),
                         ],
                         TextField(
                           controller: _pass,
                           obscureText: _hide,
                           style: TextStyle(
                             color: context.appPalette.text,
-                            fontSize: 17,
+                            fontSize: AppFont.body,
                           ),
                           onSubmitted: (_) => _submit(),
                           decoration: _fieldDecoration(
@@ -190,29 +200,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 28),
-                        _GoldSubmitButton(
+                        const SizedBox(height: AppSpace.xxl),
+                        AppButton(
                           label: l.loginBtn,
                           busy: _busy,
                           onPressed: _submit,
                         ),
                       ],
                       if (_showDemo) ...[
-                        const SizedBox(height: 28),
+                        const SizedBox(height: AppSpace.xxl),
                         Divider(color: context.appPalette.outline),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpace.md),
                         Text(
                           l.quickLogin,
                           textAlign: TextAlign.center,
                           style: TextStyle(color: context.appPalette.muted),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpace.md),
                         for (final u in kQuickLogins)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.only(bottom: AppSpace.sm),
                             child: Material(
                               color: context.appPalette.surface2,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                               clipBehavior: Clip.antiAlias,
                               child: ListTile(
                                 leading: Avatar(name: context.tr(u.fio)),
@@ -310,60 +320,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GoldSubmitButton extends StatelessWidget {
-  const _GoldSubmitButton({
-    required this.label,
-    required this.busy,
-    required this.onPressed,
-  });
-  final String label;
-  final bool busy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = !busy;
-    return Opacity(
-      opacity: enabled ? 1 : 0.6,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: context.appPalette.accent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: enabled ? onPressed : null,
-            child: Container(
-              height: 56,
-              alignment: Alignment.center,
-              child: busy
-                  ? SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: context.appPalette.onAccent,
-                      ),
-                    )
-                  : Text(
-                      label,
-                      style: TextStyle(
-                        color: context.appPalette.onAccent,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
-                      ),
-                    ),
-            ),
-          ),
         ),
       ),
     );

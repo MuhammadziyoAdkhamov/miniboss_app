@@ -11,6 +11,7 @@ import '../../auth/domain/user.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../data/permissions_repository.dart';
 import '../data/staff_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Bos: boshqaruvchi va adminga qaysi bo'limlar ochiq ekanini tanlaydi.
 class PermissionsScreen extends ConsumerWidget {
@@ -100,18 +101,26 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
     final picked = _picked ?? current.value?.toSet();
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               widget.name,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.titleLarge,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             if (picked == null && current.hasError)
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 child: Column(
                   children: [
                     Text(
@@ -129,7 +138,7 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
               )
             else if (picked == null)
               const Padding(
-                padding: EdgeInsets.all(24),
+                padding: EdgeInsets.all(AppSpace.xl),
                 child: Center(child: CupertinoActivityIndicator()),
               )
             else ...[
@@ -138,7 +147,7 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     context.tr(d.fullName),
-                    style: const TextStyle(fontSize: 18),
+                    style: const TextStyle(fontSize: AppFont.bodyLarge),
                   ),
                   value: picked.contains(d.id),
                   onChanged: (v) => setState(() {
@@ -147,8 +156,8 @@ class _DepartmentsSheetState extends ConsumerState<_DepartmentsSheet> {
                     _picked = s;
                   }),
                 ),
-              const SizedBox(height: 12),
-              GoldButton(
+              const SizedBox(height: AppSpace.md),
+              AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,

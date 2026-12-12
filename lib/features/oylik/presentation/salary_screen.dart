@@ -16,6 +16,7 @@ import '../../ish_yozish/presentation/model_work_card.dart';
 import '../../xodimlar/data/staff_repository.dart';
 import '../data/salary_repository.dart';
 import '../domain/salary_models.dart';
+import '../../../core/theme/tokens.dart';
 
 class SalaryScreen extends ConsumerStatefulWidget {
   const SalaryScreen({super.key});
@@ -122,19 +123,19 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _TotalCard(report: r),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: AppSpace.xl),
                     GroupSection(
                       children: [
                         for (final row in r.rows)
                           _RowTile(row: row, periodId: period.id),
                       ],
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: AppSpace.xl),
                     ExcelButton(
                       path: '/oylik/davrlar/${period.id}/excel',
                       fileName: 'oylik_${period.id}.xlsx',
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpace.md),
                     OutlinedButton.icon(
                       onPressed: _closing ? null : () => _toggleClosed(period),
                       icon: _closing
@@ -191,7 +192,7 @@ class _TotalCard extends StatelessWidget {
           ],
         ),
         if (report.period.closed || report.unpriced > 0) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -234,7 +235,12 @@ class _RowTile extends StatelessWidget {
         builder: (_) => _RowSheet(periodId: periodId, rowId: row.id),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.md,
+          AppSpace.lg,
+          AppSpace.md,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -246,22 +252,22 @@ class _RowTile extends StatelessWidget {
                     context.tr(row.fio),
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 18,
+                      fontSize: AppFont.bodyLarge,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Text(
                   somText(context, row.total),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
-                    fontSize: 20,
+                    fontSize: AppFont.title,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             Row(
               children: [
                 Expanded(
@@ -269,7 +275,7 @@ class _RowTile extends StatelessWidget {
                     row.fixed ? l.monthlySalary : l.piecesWorked(row.pieces),
                     style: TextStyle(
                       color: context.appPalette.muted,
-                      fontSize: 16,
+                      fontSize: AppFont.label,
                     ),
                   ),
                 ),
@@ -280,7 +286,7 @@ class _RowTile extends StatelessWidget {
                       textAlign: TextAlign.end,
                       style: TextStyle(
                         color: context.appPalette.muted,
-                        fontSize: 16,
+                        fontSize: AppFont.label,
                       ),
                     ),
                   )
@@ -293,7 +299,7 @@ class _RowTile extends StatelessWidget {
                       textAlign: TextAlign.end,
                       style: TextStyle(
                         color: AppColors.orange,
-                        fontSize: 16,
+                        fontSize: AppFont.label,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -304,12 +310,12 @@ class _RowTile extends StatelessWidget {
                     size: 18,
                     color: context.appPalette.success,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     l.paidLabel,
                     style: TextStyle(
                       color: context.appPalette.success,
-                      fontSize: 16,
+                      fontSize: AppFont.label,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -346,16 +352,19 @@ class _RowSheet extends ConsumerWidget {
     final closed = report.period.closed;
 
     Widget line(String label, Object value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.body,
+                color: context.appPalette.muted,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -363,7 +372,7 @@ class _RowSheet extends ConsumerWidget {
               child: Text(
                 somText(context, value),
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),
@@ -376,37 +385,42 @@ class _RowSheet extends ConsumerWidget {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               context.tr(row.fio),
               style: TextStyle(
-                fontSize: 20,
+                fontSize: AppFont.title,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.text,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             if (row.fixed)
               line(l.monthlySalary, row.earned)
             else ...[
               Text(
                 l.workDone,
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: AppFont.bodyLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               WorkBreakdown(
                 workerId: row.workerId,
                 from: report.period.start,
                 to: report.period.end,
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             line(l.earnedForWork, row.earned),
             line(l.bonus, row.bonus, color: context.appPalette.success),
             line(l.penalty, row.penalty, color: context.appPalette.danger),
@@ -414,7 +428,7 @@ class _RowSheet extends ConsumerWidget {
             line(l.salaryTotal, row.total, color: context.appPalette.text),
             line(l.paidLabel, row.paid),
             line(l.balanceLabel, row.balance),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             Row(
               children: [
                 Expanded(
@@ -441,7 +455,7 @@ class _RowSheet extends ConsumerWidget {
                     child: Text(l.bonus),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: OutlinedButton(
                     onPressed: closed
@@ -470,15 +484,15 @@ class _RowSheet extends ConsumerWidget {
             ),
             if (closed)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(
                   l.periodClosed,
                   style: TextStyle(color: context.appPalette.muted),
                   textAlign: TextAlign.center,
                 ),
               ),
-            const SizedBox(height: 12),
-            GoldButton(
+            const SizedBox(height: AppSpace.md),
+            AppButton(
               label: l.payNow,
               icon: CupertinoIcons.money_dollar_circle,
               onPressed: row.balance <= Decimal.zero

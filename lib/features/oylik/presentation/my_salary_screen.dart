@@ -10,6 +10,7 @@ import '../../../core/widgets/ui.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/presentation/model_work_card.dart';
 import '../data/salary_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 class MySalaryScreen extends ConsumerWidget {
   const MySalaryScreen({super.key});
@@ -22,16 +23,19 @@ class MySalaryScreen extends ConsumerWidget {
     final mine = ref.watch(mySalaryProvider(state.user.id));
 
     Widget line(String label, Object value, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         children: [
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.body,
+                color: context.appPalette.muted,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -39,7 +43,7 @@ class MySalaryScreen extends ConsumerWidget {
               child: Text(
                 somText(context, value),
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),
@@ -77,7 +81,7 @@ class MySalaryScreen extends ConsumerWidget {
                         from: m.period.start,
                         to: m.period.end,
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.sm),
                     ],
                     line(l.earnedForWork, m.row.earned),
                     line(

@@ -8,6 +8,7 @@ import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import 'model_photo.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Hamma model rasmlari bir joyda: bosilsa katta ko'rinadi.
 class PhotosScreen extends ConsumerWidget {
@@ -34,7 +35,7 @@ class PhotosScreen extends ConsumerWidget {
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(catalogProvider),
             child: GridView.count(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.lg),
               crossAxisCount: wide ? 3 : 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
@@ -45,14 +46,14 @@ class PhotosScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(child: ModelPhoto(modelId: m.id, height: 400)),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.sm),
                       Text(
                         context.tr(m.name),
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: AppFont.bodyLarge,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

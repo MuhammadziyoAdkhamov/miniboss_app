@@ -13,6 +13,7 @@ import '../../sync/presentation/not_sent_mark.dart';
 import '../data/work_repository.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
+import '../../../core/theme/tokens.dart';
 
 class MyWorkScreen extends ConsumerWidget {
   const MyWorkScreen({super.key});
@@ -53,7 +54,7 @@ class MyWorkScreen extends ConsumerWidget {
                         child: Text(
                           dayHeading(context, d),
                           style: const TextStyle(
-                            fontSize: 20,
+                            fontSize: AppFont.title,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -61,7 +62,7 @@ class MyWorkScreen extends ConsumerWidget {
                       Text(
                         l.pcs(setCount(byDay[d]!)),
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: AppFont.title,
                           fontWeight: FontWeight.w700,
                           color: context.appPalette.text,
                         ),
@@ -78,7 +79,7 @@ class MyWorkScreen extends ConsumerWidget {
                             setCount(byDay[d]!.where((e) => e.pending)),
                           ),
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: AppFont.caption,
                             fontWeight: FontWeight.w600,
                             color: AppColors.orange,
                           ),

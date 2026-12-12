@@ -23,6 +23,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../data/order_repository.dart';
 import '../data/order_seen.dart';
 import '../domain/order_models.dart';
+import '../../../core/theme/tokens.dart';
 
 String orderStatusLabel(AppL10n l, OrderStatus s) => switch (s) {
   OrderStatus.yangi => l.statusNew,
@@ -114,7 +115,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               ),
               if (list.isEmpty) const EmptyState(),
               for (final o in list)
-                GoldCard(
+                AppCard(
                   onTap: () => context.push(Routes.order(o.id)),
                   onLongPress: canManage
                       ? () async {
@@ -156,11 +157,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                 modelId: o.modelId,
                               ),
                         style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: AppFont.title,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.sm),
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
@@ -192,22 +193,22 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       ),
                       if (o.customerName != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 2),
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
                           child: Text(
                             context.tr(o.customerName!),
                             style: TextStyle(color: context.appPalette.muted),
                           ),
                         ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.md),
                       ProgressLine(percent: o.percent),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpace.sm),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
                               '${l.ready}: ${l.pcsShort(o.ready)} / ${l.pcsShort(o.plan)}',
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: AppFont.label,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -215,13 +216,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           Text(
                             '${l.sold}: ${l.pcsShort(o.sold)}',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: AppFont.label,
                               color: context.appPalette.muted,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpace.sm),
                       Align(
                         alignment: Alignment.centerRight,
                         child: Pill(
@@ -242,11 +243,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       ),
                       if (o.deadline != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.only(top: AppSpace.xs),
                           child: Text(
                             shortDate(o.deadline!),
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: AppFont.label,
                               color: context.appPalette.muted,
                             ),
                           ),
@@ -460,19 +461,24 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               l.newOrder,
               style: TextStyle(
-                fontSize: 20,
+                fontSize: AppFont.title,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.text,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             TextField(
               controller: _modelName,
               autofocus: true,
@@ -483,7 +489,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 hintText: l.modelCodeHint,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             if (_rows.isEmpty)
               TextField(
                 controller: _plan,
@@ -498,14 +504,14 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 child: Text(
                   '$_rowsTotal',
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: AppFont.titleLarge,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             for (final (i, r) in _rows.indexed)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: AppSpace.md),
                 child: Row(
                   children: [
                     Expanded(
@@ -527,7 +533,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                                     backgroundColor:
                                         c.color ?? context.appPalette.fill,
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: AppSpace.sm),
                                   Flexible(
                                     child: Text(
                                       context.tr(c.name),
@@ -542,7 +548,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                             setState(() => _rows[i] = (color: v, qty: r.qty)),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpace.md),
                     Expanded(
                       flex: 2,
                       child: TextField(
@@ -579,15 +585,15 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
               ),
             ),
             if (_canPickBranch) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               Text(
                 l.branchLabel,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: AppFont.body,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               branchState.when(
                 data: (branches) => branches.isEmpty
                     ? Text(l.branchUnavailable)
@@ -607,12 +613,12 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 loading: () => const LinearProgressIndicator(),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             TextField(
               controller: _customer,
               decoration: InputDecoration(labelText: l.customerName),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             OutlinedButton.icon(
               onPressed: _pickDate,
               icon: const Icon(CupertinoIcons.calendar),
@@ -620,7 +626,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 _deadline == null ? l.deadline : shortDate(_deadline!),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -634,7 +640,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 GestureDetector(
                   onTap: _pickPhoto,
                   child: Container(
@@ -643,7 +649,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: context.appPalette.fill,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                     ),
                     child: _photo == null
                         ? Icon(
@@ -655,8 +661,8 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            GoldButton(
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
               label: l.save,
               icon: CupertinoIcons.checkmark,
               busy: _busy,

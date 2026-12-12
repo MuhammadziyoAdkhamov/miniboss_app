@@ -16,10 +16,11 @@ import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/stock_chain.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import 'money_analytics.dart';
+import '../../../core/theme/tokens.dart';
 
 Color _stepColor(ChainStep s) => switch (s) {
   ChainStep.cutting => AppColors.orange,
-  ChainStep.averlok => const Color(0xFF5E7A9A),
+  ChainStep.averlok => AppColors.slate,
   ChainStep.sewing => AppColors.blue,
   ChainStep.raspa => AppColors.pink,
   ChainStep.cleaning => AppColors.purple,
@@ -224,7 +225,10 @@ class _Rings extends StatelessWidget {
           width: double.infinity,
           child: Text(
             l.ringsTitle,
-            style: TextStyle(fontSize: 15, color: context.appPalette.muted),
+            style: TextStyle(
+              fontSize: AppFont.caption,
+              color: context.appPalette.muted,
+            ),
           ),
         ),
         for (final s in steps)
@@ -240,20 +244,20 @@ class _Rings extends StatelessWidget {
                       ? 100
                       : (base == 0 ? 0 : totalOf(s) * 100 / base),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   name(s),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: AppFont.caption,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   l.allTimePcs(totalOf(s)),
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppFont.caption,
                     color: context.appPalette.muted,
                   ),
                 ),
@@ -281,22 +285,25 @@ class _Summary extends StatelessWidget {
     final p = context.appPalette;
     Widget card(String label, String value) => Expanded(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(fontSize: 15, color: p.muted)),
-            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+            ),
+            const SizedBox(height: AppSpace.xs),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 value,
                 style: TextStyle(
-                  fontSize: 28,
+                  fontSize: AppFont.headlineLarge,
                   fontWeight: FontWeight.w800,
                   color: color,
                 ),
@@ -309,7 +316,7 @@ class _Summary extends StatelessWidget {
     return Row(
       children: [
         card(l.pcsTotal, l.pcsShort(total)),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpace.md),
         card(l.perDayAvg, l.pcsShort(days == 0 ? 0 : (total / days).round())),
       ],
     );
@@ -348,10 +355,10 @@ class _BarsState extends State<_Bars> {
     final max = widget.byDay.values.fold(0, (a, b) => a > b ? a : b);
     final pick = _picked;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,9 +367,12 @@ class _BarsState extends State<_Bars> {
             pick == null
                 ? l.byDays
                 : '${dayHeading(context, days[pick])}: ${l.pcsShort(widget.byDay[days[pick]] ?? 0)}',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: AppFont.body,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           SizedBox(
             height: 140,
             child: Row(
@@ -374,7 +384,9 @@ class _BarsState extends State<_Bars> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() => _picked = i),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.xxs,
+                        ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
@@ -389,14 +401,19 @@ class _BarsState extends State<_Bars> {
                                 color: i == days.length - 1 || i == pick
                                     ? widget.color
                                     : widget.color.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.sm,
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpace.sm),
                             if (widget.days <= 14)
                               Text(
                                 '${days[i].day}',
-                                style: TextStyle(fontSize: 12, color: p.muted),
+                                style: TextStyle(
+                                  fontSize: AppFont.caption,
+                                  color: p.muted,
+                                ),
                               ),
                           ],
                         ),

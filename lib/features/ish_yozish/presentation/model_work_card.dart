@@ -25,6 +25,7 @@ import '../../ombor/domain/fabric_models.dart';
 import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Model kartasi: tarkiblar "+" bilan, pastida son va ish haqi hisobi.
 class ModelWorkCard extends StatelessWidget {
@@ -58,10 +59,10 @@ class ModelWorkCard extends StatelessWidget {
     final l = context.l10n;
     final money = showMoney && work.sum != null;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
         color: context.appPalette.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +80,7 @@ class ModelWorkCard extends StatelessWidget {
                   child: Text(
                     '${l.model.toUpperCase()}: ${context.tr(catalog.model(work.modelId))}',
                     style: const TextStyle(
-                      fontSize: 19,
+                      fontSize: AppFont.title,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -104,9 +105,12 @@ class ModelWorkCard extends StatelessWidget {
           if (money && work.rate != null && work.earned == null)
             Text(
               l.pieceRate(fmtNum(work.rate)),
-              style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.body,
+                color: context.appPalette.muted,
+              ),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           for (var i = 0; i < work.items.length; i++) ...[
             if (i > 0) const Divider(height: 18),
             Row(
@@ -115,7 +119,7 @@ class ModelWorkCard extends StatelessWidget {
                   child: Text(
                     context.tr(_partName(catalog, work.items[i])),
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: AppFont.bodyLarge,
                       fontWeight: FontWeight.w600,
                       color: context.appPalette.text,
                     ),
@@ -134,13 +138,13 @@ class ModelWorkCard extends StatelessWidget {
             ),
           ],
           if (onAdd != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Align(
               alignment: Alignment.centerRight,
               child: _AddTile(onTap: onAdd!),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
           const Divider(),
           Text(
             money && work.rate != null && work.earned == null
@@ -153,7 +157,7 @@ class ModelWorkCard extends StatelessWidget {
                 ? '${l.workTotal(work.quantity)} · ${somText(context, work.sum!)}'
                 : l.workTotal(work.quantity),
             style: TextStyle(
-              fontSize: 18,
+              fontSize: AppFont.bodyLarge,
               fontWeight: FontWeight.w700,
               color: context.appPalette.text,
             ),
@@ -189,7 +193,7 @@ int partTypeId(Catalog c, int typeId, String? note) {
 }
 
 /// Keyingi bosqichga o'tkazilgan qism: to'q yashil.
-const _passedGreen = Color(0xFF1B6B3A);
+const _passedGreen = AppColors.deepGreen;
 
 /// Rang katagi: tepada rang nomi, pastda katta son.
 class ColorQtyTile extends StatelessWidget {
@@ -223,39 +227,47 @@ class ColorQtyTile extends StatelessWidget {
         : context.tr(catalog.color(item.colorId));
     return Material(
       color: allPassed ? _passedGreen : context.appPalette.surface2,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
           width: 70,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
                 width: double.infinity,
                 color: color,
-                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 3,
+                  horizontal: AppSpace.xs,
+                ),
                 child: Text(
                   name,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppFont.caption,
                     fontWeight: FontWeight.w700,
                     color: dark ? Colors.white : Colors.black,
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpace.sm,
+                  horizontal: AppSpace.xs,
+                ),
                 child: FittedBox(
                   child: Text(
                     context.l10n.pcsShort(item.quantity),
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: AppFont.titleLarge,
                       fontWeight: FontWeight.w700,
                       color: allPassed ? Colors.white : null,
                     ),
@@ -272,7 +284,7 @@ class ColorQtyTile extends StatelessWidget {
                     child: Text(
                       context.l10n.passedPart(passed),
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppFont.caption,
                         fontWeight: FontWeight.w700,
                         color: _passedGreen,
                       ),
@@ -300,7 +312,7 @@ class _MarkerMark extends ConsumerWidget {
     child: Container(
       width: double.infinity,
       color: context.appPalette.accent.withValues(alpha: 0.12),
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Icon(
         CupertinoIcons.photo,
         size: 18,
@@ -318,7 +330,7 @@ class _NotSentMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     color: AppColors.orange.withValues(alpha: 0.15),
-    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: AppSpace.xs),
     child: FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
@@ -329,7 +341,7 @@ class _NotSentMark extends StatelessWidget {
           Text(
             context.l10n.notSent,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: AppFont.caption,
               fontWeight: FontWeight.w700,
               color: AppColors.orange,
             ),
@@ -349,14 +361,16 @@ class _AddTile extends StatelessWidget {
     message: context.l10n.addWork,
     child: Material(
       color: context.appPalette.accent.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Container(
           width: 62,
           height: 62,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
           child: Icon(
             CupertinoIcons.add,
             size: 30,
@@ -726,36 +740,44 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     if (!_orderPicked && orders.isNotEmpty) _order = orders.first.id;
     Widget label(String text) => Text(
       text,
-      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      style: const TextStyle(
+        fontSize: AppFont.body,
+        fontWeight: FontWeight.w600,
+      ),
     );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 context.tr(c.model(widget.modelId)),
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                   color: context.appPalette.text,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               if (widget.cutting) ...[
                 ModelPhoto(
                   modelId: widget.modelId,
                   height: 120,
                   editable: true,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
               ],
               if (orders.isNotEmpty) ...[
                 label(l.orderLabel),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -769,7 +791,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                               context.tr(o.customerName!),
                             if (o.deadline != null) shortDate(o.deadline!),
                           ].join(' · '),
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: AppFont.label),
                         ),
                         selected: _order == o.id,
                         onSelected: (_) => setState(() {
@@ -780,7 +802,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     ChoiceChip(
                       label: Text(
                         l.noOrder,
-                        style: const TextStyle(fontSize: 16),
+                        style: const TextStyle(fontSize: AppFont.label),
                       ),
                       selected: _order == null,
                       onSelected: (_) => setState(() {
@@ -790,10 +812,10 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
               ],
               label(_multi ? l.partLabelMulti : l.partLabel),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               Column(
                 children: [
                   for (final t in c.types)
@@ -833,19 +855,19 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
               ),
               if (type == null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Text(
                     l.pickPartFirst,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: AppFont.label,
                       fontWeight: FontWeight.w600,
                       color: AppColors.orange,
                     ),
                   ),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpace.xl),
               label(l.pickColorOptional),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -869,18 +891,18 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(
                   l.holdToEdit,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppFont.caption,
                     color: context.appPalette.muted,
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpace.xl),
               label(l.quantityQuestion),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               TextField(
                 controller: _qty,
                 focusNode: _focus,
@@ -892,13 +914,13 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ],
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 36,
+                  fontSize: AppFont.display,
                   fontWeight: FontWeight.w700,
                 ),
                 decoration: InputDecoration(
                   hintText: '0',
                   hintStyle: TextStyle(
-                    fontSize: 36,
+                    fontSize: AppFont.display,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.muted,
                   ),
@@ -924,7 +946,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
               if (_multi && _colors.length > 1) ...[
                 for (final id in _colors)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: Row(
                       children: [
                         Expanded(child: label(context.tr(c.color(id)))),
@@ -939,7 +961,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                             ],
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 22,
+                              fontSize: AppFont.titleLarge,
                               fontWeight: FontWeight.w700,
                             ),
                             decoration: InputDecoration(
@@ -951,7 +973,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 label(l.pcsShort(total)),
               ],
               if (a != null && limit != null)
@@ -967,9 +989,9 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   over: over,
                 ),
               if (fabrics.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 label(l.fabricTaken),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -978,7 +1000,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                       ChoiceChip(
                         label: Text(
                           '${context.tr(f.name)} · ${fmtNum(f.stock)} ${l.kg}',
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: AppFont.label),
                         ),
                         selected: _fabric == f.id,
                         onSelected: (_) => setState(
@@ -988,7 +1010,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   ],
                 ),
                 if (fabric != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
                   TextField(
                     controller: _kg,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -999,7 +1021,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                       LengthLimitingTextInputFormatter(8),
                     ],
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: AppFont.headline,
                       fontWeight: FontWeight.w700,
                     ),
                     decoration: InputDecoration(
@@ -1011,13 +1033,13 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   ),
                   if (usedKg != null && total > 0)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: Text(
                         l.fabricPerPiece(
                           (usedKg.toDouble() / total).toStringAsFixed(3),
                         ),
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: AppFont.bodyLarge,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1025,7 +1047,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                 ],
               ],
               if (widget.cutting && widget.initial == null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 _CutFields(
                   layers: _layers,
                   perLayer: _perLayer,
@@ -1038,21 +1060,21 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   onChanged: () => setState(() {}),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               TextField(
                 controller: _userNote,
                 decoration: InputDecoration(labelText: l.noteOptional),
               ),
               if (widget.cutting) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 label(l.markerPhoto),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 if (_markerPath case final p?)
                   PickedPhoto(p)
                 else if (_marker case final m?)
                   MarkerPhoto(marker: m),
                 if (_markerPath != null || _marker != null)
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
                 Row(
                   children: [
                     Expanded(
@@ -1069,7 +1091,7 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                       ),
                     ),
                     if (_markerPath != null || _marker != null) ...[
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.md),
                       IconButton(
                         tooltip: l.delete,
                         color: context.appPalette.danger,
@@ -1080,8 +1102,8 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 20),
-              GoldButton(
+              const SizedBox(height: AppSpace.xl),
+              AppButton(
                 // Bichuvda: "Bichilyapti" (keyin "Bichilgan").
                 label: widget.cutting ? l.cuttingNow : l.stateInProgress,
                 icon: CupertinoIcons.gear,
@@ -1143,13 +1165,13 @@ class _ChainInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final p = context.appPalette;
-    final color = over || left == 0 ? p.danger : AppColors.green;
+    final color = over || left == 0 ? p.danger : p.success;
     return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(top: AppSpace.md),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1159,9 +1181,9 @@ class _ChainInfo extends StatelessWidget {
               if (part.isNotEmpty) part,
               l.chainCame(from, came, done),
             ].join(' · '),
-            style: TextStyle(fontSize: 16, color: p.muted),
+            style: TextStyle(fontSize: AppFont.label, color: p.muted),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpace.xs),
           Text(
             over
                 ? l.chainOnlyLeft(left)
@@ -1169,7 +1191,7 @@ class _ChainInfo extends StatelessWidget {
                 ? l.chainNoneLeft(from)
                 : l.chainLeft(left),
             style: TextStyle(
-              fontSize: 20,
+              fontSize: AppFont.title,
               fontWeight: FontWeight.w700,
               color: color,
             ),
@@ -1201,9 +1223,9 @@ class _ItemChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: selected ? context.appPalette.accent : context.appPalette.surface,
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(AppRadius.lg),
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       onTap: onTap,
       onLongPress: onLongPress == null
           ? null
@@ -1212,9 +1234,12 @@ class _ItemChip extends StatelessWidget {
               onLongPress!();
             },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.md,
+        ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: selected
                 ? context.appPalette.accent
@@ -1234,7 +1259,7 @@ class _ItemChip extends StatelessWidget {
                   border: Border.all(color: context.appPalette.outline),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpace.md),
             ],
             Flexible(
               child: Text(
@@ -1242,7 +1267,7 @@ class _ItemChip extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: AppFont.bodyLarge,
                   fontWeight: FontWeight.w600,
                   color: selected
                       ? context.appPalette.onAccent
@@ -1251,15 +1276,15 @@ class _ItemChip extends StatelessWidget {
               ),
             ),
             if (count != null) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Text(
                 count!,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: AppFont.label,
                   fontWeight: FontWeight.w700,
                   color: selected
                       ? context.appPalette.onAccent
-                      : AppColors.green,
+                      : context.appPalette.success,
                 ),
               ),
             ],
@@ -1316,32 +1341,50 @@ class _ModelPicker extends ConsumerWidget {
       });
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          0,
+          AppSpace.lg,
+          AppSpace.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                0,
+                AppSpace.xs,
+                AppSpace.xs,
+              ),
               child: Text(
                 l.pickModel,
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                   color: context.appPalette.text,
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                0,
+                AppSpace.xs,
+                AppSpace.md,
+              ),
               child: Text(
                 l.holdToEdit,
-                style: TextStyle(fontSize: 15, color: context.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.caption,
+                  color: context.appPalette.muted,
+                ),
               ),
             ),
             for (final m in models)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: GoldCard(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: AppCard(
                   onTap: () => Navigator.pop(context, m.id),
                   onLongPress: () => openModelForm(context, ref, model: m),
                   child: Row(
@@ -1350,7 +1393,7 @@ class _ModelPicker extends ConsumerWidget {
                         child: Text(
                           context.tr(m.name),
                           style: const TextStyle(
-                            fontSize: 20,
+                            fontSize: AppFont.title,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1359,10 +1402,10 @@ class _ModelPicker extends ConsumerWidget {
                         Text(
                           l.leftPcs(n),
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: AppFont.title,
                             fontWeight: FontWeight.w700,
                             color: n > 0
-                                ? AppColors.green
+                                ? context.appPalette.success
                                 : context.appPalette.muted,
                           ),
                         )
@@ -1370,7 +1413,7 @@ class _ModelPicker extends ConsumerWidget {
                         Text(
                           l.pieceRate(fmtNum(m.rate)),
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: AppFont.label,
                             color: context.appPalette.accent,
                           ),
                         ),
@@ -1415,7 +1458,10 @@ class WorkBreakdown extends ConsumerWidget {
     if (works.isEmpty) {
       return Text(
         context.l10n.noWorkYet,
-        style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+        style: TextStyle(
+          fontSize: AppFont.body,
+          color: context.appPalette.muted,
+        ),
       );
     }
     return Column(
@@ -1423,7 +1469,7 @@ class WorkBreakdown extends ConsumerWidget {
       children: [
         for (final w in works) ...[
           ModelWorkCard(work: w, catalog: c, showMoney: showMoney),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
         ],
       ],
     );
@@ -1473,7 +1519,10 @@ class _CutFields extends StatelessWidget {
             : FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(8),
       ],
-      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      style: const TextStyle(
+        fontSize: AppFont.title,
+        fontWeight: FontWeight.w600,
+      ),
       decoration: InputDecoration(labelText: label, suffixText: suffix),
       onChanged: (_) => onChanged(),
     ),
@@ -1488,7 +1537,10 @@ class _CutFields extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       title: Text(
         l.cutDetails,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          fontSize: AppFont.body,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: est == null ? null : Text(l.cutEstimate(est)),
       children: [
@@ -1510,13 +1562,13 @@ class _CutFields extends StatelessWidget {
         ),
         if (est != null)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: AppSpace.md),
             child: Text(
               diff == null
                   ? l.cutEstimate(est)
                   : '${l.cutEstimate(est)} · ${l.cutDiff(diff > 0 ? '+$diff' : '$diff')}',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: AppFont.bodyLarge,
                 fontWeight: FontWeight.w700,
                 color: diff != null && diff < 0
                     ? context.appPalette.danger
@@ -1524,7 +1576,7 @@ class _CutFields extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
       ],
     );
   }

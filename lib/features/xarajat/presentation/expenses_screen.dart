@@ -18,6 +18,7 @@ import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/expense_repository.dart';
 import '../domain/expense_models.dart';
+import '../../../core/theme/tokens.dart';
 
 Decimal? _money(String s) => parseMoney(s);
 
@@ -111,7 +112,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.lg),
                   if (list.isEmpty)
                     const EmptyState(icon: CupertinoIcons.cart)
                   else
@@ -137,11 +138,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       ],
                     ),
                   if (isBos && list.any((e) => !e.cancelled)) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpace.sm),
                     Text(
                       l.longPressCancel,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppFont.caption,
                         color: context.appPalette.muted,
                       ),
                     ),
@@ -300,10 +301,10 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
     }.take(8);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        AppSpace.lg,
         0,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        AppSpace.lg,
+        AppSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -312,11 +313,17 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
           children: [
             Text(
               l.addPurchase,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(l.expenseKind, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.md),
+            Text(
+              l.expenseKind,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpace.sm),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -331,8 +338,8 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
                           ExpenseKind.values.any(
                             (x) => expenseKindLabel(context, x) == _name.text,
                           )) {
-                        _name.text = k == ExpenseKind.market ||
-                                k == ExpenseKind.other
+                        _name.text =
+                            k == ExpenseKind.market || k == ExpenseKind.other
                             ? ''
                             : expenseKindLabel(context, k);
                       }
@@ -341,26 +348,26 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             TextField(
               controller: _name,
               autofocus: true,
               maxLength: 255,
               textCapitalization: TextCapitalization.sentences,
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 18),
+              style: const TextStyle(fontSize: AppFont.bodyLarge),
               decoration: InputDecoration(
                 labelText: l.purchaseName,
                 counterText: '',
               ),
             ),
             if (canChooseBranch) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               Text(
                 l.branchLabel,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               branchesState.when(
                 data: (loaded) => loaded.isEmpty
                     ? Text(l.branchUnavailable)
@@ -385,30 +392,36 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
               ),
             ],
             if (!canChooseBranch && !branchReady) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               Text(l.branchNotAssigned),
             ],
             if (recent.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final n in recent)
                     ActionChip(
-                      label: Text(n, style: const TextStyle(fontSize: 15)),
+                      label: Text(
+                        n,
+                        style: const TextStyle(fontSize: AppFont.caption),
+                      ),
                       onPressed: () => setState(() => _name.text = n),
                     ),
                 ],
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             ChoiceGroup<bool>(
-              choices: [Choice(false, l.currencySom), Choice(true, l.currencyUsd)],
+              choices: [
+                Choice(false, l.currencySom),
+                Choice(true, l.currencyUsd),
+              ],
               value: _usd,
               onChanged: (v) => setState(() => _usd = v),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             TextField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(
@@ -418,7 +431,10 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
               ],
               onChanged: (_) => setState(() {}),
-              style: TextStyle(fontSize: 28, color: context.appPalette.text),
+              style: TextStyle(
+                fontSize: AppFont.headlineLarge,
+                color: context.appPalette.text,
+              ),
               decoration: InputDecoration(
                 labelText: l.purchaseAmount,
                 suffixText: _usd ? l.currencyUsd : l.som,
@@ -432,7 +448,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
             ),
             if (amount != null && amount > Decimal.zero)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(
                   switch ((_usd, ref.watch(usdRateProvider).value)) {
                     (true, final r?) =>
@@ -440,20 +456,20 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
                     _ => somText(context, amount),
                   },
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: AppFont.body,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             TextField(
               controller: _note,
               maxLength: 255,
               decoration: InputDecoration(labelText: l.note, counterText: ''),
             ),
-            const SizedBox(height: 16),
-            GoldButton(
+            const SizedBox(height: AppSpace.lg),
+            AppButton(
               label: l.save,
               icon: CupertinoIcons.checkmark,
               busy: _busy,

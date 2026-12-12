@@ -12,6 +12,7 @@ import '../../../../core/utils/format.dart';
 import '../../../../core/widgets/kit.dart';
 import '../../../../core/widgets/logout.dart';
 import '../../../../core/widgets/ui.dart';
+import '../../../../core/theme/tokens.dart';
 
 /// Boshliq menyusi (≡): Asosiy oyna, Sotuv tarixi, Moliya, Analitika,
 /// Ishlab chiqarish va Sozlamalar. Bos daftaridagi tartib bilan.
@@ -28,11 +29,16 @@ class BossDrawer extends ConsumerWidget {
     }
 
     Widget head(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.lg,
+        AppSpace.xl,
+        AppSpace.sm,
+      ),
       child: Text(
         text.toUpperCase(),
         style: TextStyle(
-          fontSize: 13,
+          fontSize: AppFont.caption,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.6,
           color: p.muted,
@@ -52,14 +58,17 @@ class BossDrawer extends ConsumerWidget {
       title: Text(
         title,
         style: TextStyle(
-          fontSize: 18,
+          fontSize: AppFont.bodyLarge,
           fontWeight: FontWeight.w600,
           color: p.text,
         ),
       ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle, style: TextStyle(fontSize: 14, color: p.muted)),
+          : Text(
+              subtitle,
+              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+            ),
       onTap: onTap,
     );
 
@@ -68,7 +77,7 @@ class BossDrawer extends ConsumerWidget {
       backgroundColor: p.bg,
       child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.only(bottom: AppSpace.lg),
           children: [
             item(
               CupertinoIcons.house_fill,

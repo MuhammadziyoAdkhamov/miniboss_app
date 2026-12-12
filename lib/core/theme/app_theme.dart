@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'tokens.dart';
 
 ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
   final palette = AppPalette.forMode(mode);
@@ -49,19 +50,34 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       .merge(
         const TextTheme(
           displaySmall: TextStyle(
-            fontSize: 34,
+            fontSize: AppFont.display,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.37,
           ),
-          headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-          titleMedium: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
-          titleSmall: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-          bodyLarge: TextStyle(fontSize: 18),
-          bodyMedium: TextStyle(fontSize: 17),
-          bodySmall: TextStyle(fontSize: 16),
-          labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-          labelMedium: TextStyle(fontSize: 16),
+          headlineMedium: TextStyle(
+            fontSize: AppFont.headlineLarge,
+            fontWeight: FontWeight.w700,
+          ),
+          titleLarge: TextStyle(
+            fontSize: AppFont.titleLarge,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: TextStyle(
+            fontSize: AppFont.title,
+            fontWeight: FontWeight.w600,
+          ),
+          titleSmall: TextStyle(
+            fontSize: AppFont.body,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyLarge: TextStyle(fontSize: AppFont.bodyLarge),
+          bodyMedium: TextStyle(fontSize: AppFont.body),
+          bodySmall: TextStyle(fontSize: AppFont.label),
+          labelLarge: TextStyle(
+            fontSize: AppFont.body,
+            fontWeight: FontWeight.w600,
+          ),
+          labelMedium: TextStyle(fontSize: AppFont.label),
         ),
       )
       .apply(bodyColor: palette.text, displayColor: palette.text);
@@ -111,8 +127,11 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
     listTileTheme: ListTileThemeData(
       minVerticalPadding: 12,
       iconColor: palette.accent,
-      titleTextStyle: TextStyle(fontSize: 17, color: palette.text),
-      subtitleTextStyle: TextStyle(fontSize: 15, color: palette.muted),
+      titleTextStyle: TextStyle(fontSize: AppFont.body, color: palette.text),
+      subtitleTextStyle: TextStyle(
+        fontSize: AppFont.caption,
+        color: palette.muted,
+      ),
     ),
     cardTheme: CardThemeData(
       color: palette.surface,
@@ -132,9 +151,12 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       enabledBorder: border(),
       focusedBorder: border(palette.accent),
       errorBorder: border(palette.danger),
-      labelStyle: TextStyle(color: palette.muted, fontSize: 17),
-      floatingLabelStyle: TextStyle(color: palette.accent, fontSize: 17),
-      hintStyle: TextStyle(color: palette.muted, fontSize: 17),
+      labelStyle: TextStyle(color: palette.muted, fontSize: AppFont.body),
+      floatingLabelStyle: TextStyle(
+        color: palette.accent,
+        fontSize: AppFont.body,
+      ),
+      hintStyle: TextStyle(color: palette.muted, fontSize: AppFont.body),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -143,7 +165,10 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
         foregroundColor: palette.onAccent,
         minimumSize: const Size.fromHeight(52),
         elevation: 0,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: AppFont.body,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
@@ -153,14 +178,20 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
         backgroundColor: palette.surface,
         side: BorderSide.none,
         minimumSize: const Size.fromHeight(52),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: AppFont.body,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: palette.accent,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: AppFont.body,
+        ),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -171,7 +202,7 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       foregroundColor: palette.onAccent,
       elevation: 2,
       extendedTextStyle: const TextStyle(
-        fontSize: 17,
+        fontSize: AppFont.body,
         fontWeight: FontWeight.w600,
       ),
       shape: const StadiumBorder(),
@@ -180,7 +211,7 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       backgroundColor: palette.surface2,
       contentTextStyle: TextStyle(
         color: palette.text,
-        fontSize: 16,
+        fontSize: AppFont.label,
         fontWeight: FontWeight.w500,
       ),
       behavior: SnackBarBehavior.floating,
@@ -191,11 +222,11 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       backgroundColor: palette.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       titleTextStyle: TextStyle(
-        fontSize: 19,
+        fontSize: AppFont.title,
         fontWeight: FontWeight.w600,
         color: palette.text,
       ),
-      contentTextStyle: TextStyle(fontSize: 17, color: palette.text),
+      contentTextStyle: TextStyle(fontSize: AppFont.body, color: palette.text),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: palette.bg,
@@ -229,7 +260,10 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
         selectedForegroundColor: palette.text,
         foregroundColor: palette.text,
         side: BorderSide.none,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontSize: AppFont.caption,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     tabBarTheme: TabBarThemeData(
@@ -240,9 +274,12 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       indicatorColor: palette.accent,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: palette.outline,
-      labelStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(
+        fontSize: AppFont.body,
+        fontWeight: FontWeight.w600,
+      ),
       unselectedLabelStyle: const TextStyle(
-        fontSize: 17,
+        fontSize: AppFont.body,
         fontWeight: FontWeight.w500,
       ),
     ),
@@ -260,7 +297,7 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       side: BorderSide.none,
       shape: const StadiumBorder(),
       labelStyle: TextStyle(
-        fontSize: 16,
+        fontSize: AppFont.label,
         fontWeight: FontWeight.w600,
         color: palette.accent,
       ),

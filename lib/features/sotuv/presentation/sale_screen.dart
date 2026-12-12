@@ -24,6 +24,7 @@ import '../../catalog/presentation/models_screen.dart';
 import '../../moliya/data/cost_repository.dart';
 import '../data/sale_repository.dart';
 import '../domain/sale_models.dart';
+import '../../../core/theme/tokens.dart';
 
 class SaleScreen extends ConsumerStatefulWidget {
   const SaleScreen({super.key});
@@ -308,7 +309,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         _priceValue != null &&
         _priceValue! > Decimal.zero &&
         _priceValue! < unitCost;
-    final saveBtn = GoldButton(
+    final saveBtn = AppButton(
       label: l.save,
       icon: CupertinoIcons.checkmark,
       busy: _busy,
@@ -360,7 +361,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     ),
               loading: () => const Center(
                 child: Padding(
-                  padding: EdgeInsets.all(12),
+                  padding: EdgeInsets.all(AppSpace.md),
                   child: CircularProgressIndicator(),
                 ),
               ),
@@ -497,13 +498,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   ],
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 36,
+                    fontSize: AppFont.display,
                     fontWeight: FontWeight.w700,
                   ),
                   decoration: InputDecoration(
                     hintText: '0',
                     hintStyle: TextStyle(
-                      fontSize: 36,
+                      fontSize: AppFont.display,
                       fontWeight: FontWeight.w700,
                       color: context.appPalette.muted,
                     ),
@@ -511,7 +512,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   onChanged: (_) => setState(() {}),
                 ),
                 if (row != null && _qty > 0) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.lg),
                   Center(
                     child: Pill(
                       enough ? l.stockLeft(left, row.quantity) : l.notEnough,
@@ -533,7 +534,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     ),
                 ],
                 if (isBos) ...[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: AppSpace.lg),
                   TextField(
                     controller: _price,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -550,7 +551,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   ),
                   if (unitCost != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: Text(
                         belowCost
                             ? l.belowCostWarn(fmtNum(unitCost.round()))
@@ -571,13 +572,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                           fontWeight: belowCost
                               ? FontWeight.w700
                               : FontWeight.w500,
-                          fontSize: 16,
+                          fontSize: AppFont.label,
                         ),
                       ),
                     ),
                   if (_priceValue != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
                       child: Text(
                         l.totalSum(
                           fmtNum(_priceValue! * Decimal.fromInt(_qty)),
@@ -585,7 +586,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                         style: TextStyle(
                           color: context.appPalette.text,
                           fontWeight: FontWeight.w700,
-                          fontSize: 18,
+                          fontSize: AppFont.bodyLarge,
                         ),
                       ),
                     ),
@@ -629,7 +630,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     )
                     case final o?)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: Row(
                       children: [
                         Expanded(
@@ -637,7 +638,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                             '${l.orderLabel} №${o.id}'
                             '${o.deadline == null ? '' : ' · ${shortDate(o.deadline!)}'}',
                             style: const TextStyle(
-                              fontSize: 17,
+                              fontSize: AppFont.body,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -651,11 +652,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                   ),
                 if (canEdit && list.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: Text(
                       l.holdToEdit,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: AppFont.caption,
                         color: context.appPalette.muted,
                       ),
                     ),
@@ -663,7 +664,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           OutlinedButton.icon(
             onPressed: _addCustomer,
             icon: const Icon(CupertinoIcons.person_add),
@@ -678,22 +679,22 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       activePath: Routes.sale,
       child: isWide(context)
           ? SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 children: [
                   if (canChooseBranch) ...[
                     branchPicker,
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
                   ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(flex: 3, child: product),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: AppSpace.lg),
                       Expanded(flex: 2, child: customers),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Align(
                     alignment: Alignment.centerRight,
                     child: SizedBox(width: 320, child: saveBtn),
@@ -715,10 +716,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   }
 
   Widget _label(String t) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 10),
+    padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.md),
     child: Text(
       t,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      style: const TextStyle(
+        fontSize: AppFont.bodyLarge,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 }

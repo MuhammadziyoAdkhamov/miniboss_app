@@ -18,6 +18,7 @@ import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/staff_repository.dart';
 import '../domain/staff_models.dart';
+import '../../../core/theme/tokens.dart';
 
 class StaffScreen extends ConsumerStatefulWidget {
   const StaffScreen({super.key});
@@ -51,7 +52,8 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     }
 
     final branches = ref.watch(branchesProvider).value;
-    final allBranches = auth is AuthLoggedIn &&
+    final allBranches =
+        auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     String branchText(StaffMember m) => m.branch == null || m.branch == 0
         ? ''
@@ -333,46 +335,51 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               _isNew ? l.addStaff : context.tr(widget.member!.fio),
               style: TextStyle(
-                fontSize: 20,
+                fontSize: AppFont.title,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.text,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             TextField(
               controller: _fio,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(labelText: l.fullName),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(labelText: l.phone),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             Text(l.role, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             ChoiceGroup<Role>(
               choices: [for (final r in roles) Choice(r, roleLabel(l, r))],
               value: _role,
               onChanged: (v) => setState(() => _role = v),
             ),
             if (_role == Role.tikuvchi || _role == Role.admin) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               Text(
                 l.department,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               ChoiceGroup<int>(
                 choices: [
                   for (final d in depts) Choice(d.id, context.tr(d.fullName)),
@@ -382,12 +389,12 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
               ),
             ],
             if (_hasBranch && _ownBranch == null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               Text(
                 l.branchLabel,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               ChoiceGroup<int>(
                 choices: _api
                     ? [
@@ -411,7 +418,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
                   ),
                 ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             if (seesMoney)
               TextField(
                 controller: _salary,
@@ -429,7 +436,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
                 ),
               ),
             if (_isNew && logsIn) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               TextField(
                 controller: _password,
                 obscureText: true,
@@ -438,7 +445,7 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
               ),
             ],
             if (!_isNew) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               if (logsIn && isBoss)
                 Wrap(
                   spacing: 10,
@@ -455,15 +462,15 @@ class _StaffFormState extends ConsumerState<_StaffForm> {
                   ],
                 ),
             ],
-            const SizedBox(height: 16),
-            GoldButton(
+            const SizedBox(height: AppSpace.lg),
+            AppButton(
               label: l.save,
               icon: CupertinoIcons.checkmark,
               busy: _busy,
               onPressed: valid ? _save : null,
             ),
             if (!_isNew) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: context.appPalette.danger,

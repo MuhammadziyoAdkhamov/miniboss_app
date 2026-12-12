@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/logout.dart';
 import '../../../core/widgets/ui.dart';
 import 'auth_controller.dart';
+import '../../../core/theme/tokens.dart';
 
 enum PinMode { setup, unlock }
 
@@ -71,7 +72,7 @@ class _PinScreenState extends ConsumerState<PinScreen> {
         // Yotiq ekran / past web oynada ham sig'adi: kerak bo'lsa aylantiriladi.
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minWidth: box.maxWidth,
@@ -88,21 +89,23 @@ class _PinScreenState extends ConsumerState<PinScreen> {
                         size: 44,
                         color: context.appPalette.accent,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.lg),
                       Text(
                         _title(context),
                         style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: AppFont.title,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpace.xl),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (var i = 0; i < _len; i++)
                             Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.sm,
+                              ),
                               width: 16,
                               height: 16,
                               decoration: BoxDecoration(
@@ -153,7 +156,7 @@ class _PinScreenState extends ConsumerState<PinScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.md),
                       if (widget.mode == PinMode.unlock)
                         TextButton(
                           onPressed: () => confirmLogout(context, ref),
@@ -185,11 +188,11 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(6),
+    padding: const EdgeInsets.all(AppSpace.sm),
     child: SizedBox(
       width: 76,
       height: 64,
-      child: GoldCard(
+      child: AppCard(
         padding: EdgeInsets.zero,
         onTap: onTap,
         child: Center(
@@ -197,7 +200,7 @@ class _Key extends StatelessWidget {
               ? Text(
                   label!,
                   style: const TextStyle(
-                    fontSize: 24,
+                    fontSize: AppFont.headline,
                     fontWeight: FontWeight.w600,
                   ),
                 )

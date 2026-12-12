@@ -169,4 +169,17 @@ abstract final class AppColors {
   static const teal = Color(0xFF30B0C7);
   static const red = Color(0xFFFF3B30);
   static const gray = Color(0xFF8E8E93);
+
+  /// Averlok bosqichi.
+  static const slate = Color(0xFF5E7A9A);
+
+  /// "Sotuvga tayyor" panel foni.
+  static const navy = Color(0xFF1C1F4A);
+
+  /// Hammasi o'tgan rang plitasi.
+  static const deepGreen = Color(0xFF1B6B3A);
+
+  /// Avatar gradienti.
+  static const avatarTop = Color(0xFFA5A9B1);
+  static const avatarBottom = Color(0xFF858A93);
 }

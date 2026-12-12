@@ -27,6 +27,7 @@ import '../../ombor/data/fabric_repository.dart';
 import '../../ombor/domain/fabric_models.dart';
 import '../data/model_details_repository.dart';
 import 'model_photo.dart';
+import '../../../core/theme/tokens.dart';
 
 bool _isBoss(WidgetRef ref) => switch (ref.read(authProvider)) {
   AuthLoggedIn(:final user) => user.role == Role.bos,
@@ -85,10 +86,10 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                 ),
               if (models.isEmpty) const EmptyState(),
               for (final model in models)
-                GoldCard(
+                AppCard(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                    horizontal: AppSpace.lg,
+                    vertical: AppSpace.lg,
                   ),
                   onTap: () => openModelForm(context, ref, model: model),
                   onLongPress: () => openModelForm(context, ref, model: model),
@@ -99,7 +100,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                           width: 56,
                           child: ModelPhoto(modelId: model.id, height: 56),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpace.lg),
                       ],
                       Expanded(
                         child: Column(
@@ -108,7 +109,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                             Text(
                               context.tr(model.name),
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: AppFont.bodyLarge,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -374,12 +375,12 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     const dec = TextInputType.numberWithOptions(decimal: true);
     final fabrics = ref.watch(fabricsProvider).value ?? const <Fabric>[];
     return [
-      const SizedBox(height: 14),
+      const SizedBox(height: AppSpace.lg),
       TextField(
         controller: _code,
         decoration: InputDecoration(labelText: l.modelCode),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppSpace.md),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -391,7 +392,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               decoration: InputDecoration(labelText: l.extraService),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             flex: 2,
             child: TextField(
@@ -405,7 +406,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppSpace.md),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -416,7 +417,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               decoration: InputDecoration(labelText: l.nastelKg),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: TextField(
               controller: _nastelPcs,
@@ -426,7 +427,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppSpace.md),
       DropdownButtonFormField<int?>(
         key: ValueKey(_nastelFabric),
         initialValue: fabrics.any((f) => f.id == _nastelFabric)
@@ -445,10 +446,13 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
         onChanged: (v) => setState(() => _nastelFabric = v),
       ),
       Padding(
-        padding: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.only(top: AppSpace.sm),
         child: Text(
           l.nastelHint,
-          style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+          style: TextStyle(
+            fontSize: AppFont.caption,
+            color: context.appPalette.muted,
+          ),
         ),
       ),
     ];
@@ -462,7 +466,12 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -470,11 +479,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               Text(
                 m == null ? l.addModel : context.tr(m.name),
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.lg),
               if (m != null)
                 ModelPhoto(modelId: m.id, editable: true)
               else
@@ -482,7 +491,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   path: _newPhoto,
                   onPicked: (p) => setState(() => _newPhoto = p),
                 ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.lg),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -500,7 +509,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                     ),
                   ),
                   if (_showPrice) ...[
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpace.md),
                     Expanded(
                       flex: 2,
                       child: TextField(
@@ -519,22 +528,22 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               ),
               if (_priceNew)
                 Padding(
-                  padding: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Text(
                     l.setPriceHint,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppFont.caption,
                       color: context.appPalette.muted,
                     ),
                   ),
                 ),
               if (_canPickBranch) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpace.lg),
                 Text(
                   l.branchLabel,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 ChoiceGroup<int>(
                   choices: [
                     Choice(0, l.allBranches),
@@ -557,7 +566,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               if (m != null &&
                   ref.read(apiModeProvider) &&
                   (ref.watch(ratesAllowedProvider).value ?? false)) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   onPressed: () => showPieceRates(context, m),
                   icon: const Icon(CupertinoIcons.money_dollar_circle),
@@ -567,11 +576,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               if (_bossApi) ..._bossFields(l),
               // Bos: tannarx avtomatik (mato + ish haqi + umumiy xarajat).
               if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
                 ModelCostCard(modelId: m.id),
               ],
-              const SizedBox(height: 16),
-              GoldButton(
+              const SizedBox(height: AppSpace.lg),
+              AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,
@@ -579,7 +588,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               ),
               // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
               if (m != null && _canPickBranch) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.appPalette.danger,
@@ -703,16 +712,21 @@ class _PieceRatesSheet extends ConsumerWidget {
 
           return ListView(
             controller: scroll,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              0,
+              AppSpace.lg,
+              AppSpace.xl,
+            ),
             children: [
               Text(
                 '${l.pieceRates} · ${context.tr(model.name)}',
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               GroupSection(
                 title: l.partPrices,
                 children: [
@@ -736,13 +750,16 @@ class _PieceRatesSheet extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 l.byDepartmentHint,
-                style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.label,
+                  color: context.appPalette.muted,
+                ),
               ),
               for (final d in depts) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
                 GroupSection(
                   title: context.tr(d.fullName),
                   children: [

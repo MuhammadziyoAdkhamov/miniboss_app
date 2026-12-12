@@ -56,7 +56,7 @@ class _ExcelButtonState extends ConsumerState<ExcelButton> {
   }
 
   @override
-  Widget build(BuildContext context) => GoldButton(
+  Widget build(BuildContext context) => AppButton(
     label: widget.label ?? context.l10n.excelDownload,
     icon: CupertinoIcons.table,
     busy: _busy,

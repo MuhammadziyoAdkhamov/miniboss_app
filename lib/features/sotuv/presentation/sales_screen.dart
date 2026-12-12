@@ -17,6 +17,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../moliya/data/cost_repository.dart';
 import '../data/sale_repository.dart';
 import '../domain/sale_models.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Sotuv tarixi filtri (bos): 0 — hamma filial.
 class _SalesBranch extends Notifier<int> {
@@ -122,7 +123,12 @@ class SalesScreen extends ConsumerWidget {
           isScrollControlled: true,
           builder: (ctx) => SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.lg,
+              ),
               child: GroupSection(
                 children: [
                   for (final c in list)
@@ -184,6 +190,7 @@ class SalesScreen extends ConsumerWidget {
       }
       return sum;
     }
+
     final names = {
       for (final c
           in ref.watch(customersProvider('')).value ?? const <Customer>[])
@@ -224,6 +231,7 @@ class SalesScreen extends ConsumerWidget {
             }
             return out;
           }
+
           final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
           return PageList(
             onRefresh: () => ref.invalidate(salesProvider),
@@ -243,7 +251,7 @@ class SalesScreen extends ConsumerWidget {
                 Text(
                   l.holdToEdit,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppFont.caption,
                     color: context.appPalette.muted,
                   ),
                 ),
@@ -265,7 +273,9 @@ class SalesScreen extends ConsumerWidget {
                               ? () => _manage(context, ref, v, isBos: isBos)
                               : null,
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpace.sm,
+                            ),
                             child: Row(
                               children: [
                                 Expanded(
@@ -302,7 +312,7 @@ class SalesScreen extends ConsumerWidget {
                                           ),
                                           style: TextStyle(
                                             color: context.appPalette.muted,
-                                            fontSize: 16,
+                                            fontSize: AppFont.label,
                                           ),
                                         ),
                                     ],
@@ -322,14 +332,14 @@ class SalesScreen extends ConsumerWidget {
                                         somText(context, v.total),
                                         style: TextStyle(
                                           color: context.appPalette.accent,
-                                          fontSize: 16,
+                                          fontSize: AppFont.label,
                                         ),
                                       ),
                                     if (profitOf(v) case final pr?)
                                       Text(
                                         '${l.profit}: ${somText(context, pr.round())}',
                                         style: TextStyle(
-                                          fontSize: 14,
+                                          fontSize: AppFont.caption,
                                           fontWeight: FontWeight.w600,
                                           color: pr < Decimal.zero
                                               ? context.appPalette.danger

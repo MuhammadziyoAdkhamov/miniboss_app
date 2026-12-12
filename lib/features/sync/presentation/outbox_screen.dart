@@ -10,6 +10,7 @@ import '../../../core/widgets/ui.dart';
 import '../../../data/local/database.dart';
 import '../../../data/local/database_provider.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Navbatdagi amalning tushunarli nomi: "Сотув · Қўшиш".
 String outboxTitle(AppL10n l, OutboxData op) {
@@ -89,7 +90,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
                   child: Text(
                     l.saved,
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: AppFont.bodyLarge,
                       color: context.appPalette.muted,
                     ),
                   ),

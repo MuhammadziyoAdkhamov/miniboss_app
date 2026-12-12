@@ -9,6 +9,7 @@ import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../data/cost_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Model kartasi (faqat bos): 1 dona mahsulot (komplekt) tannarxi avtomatik —
 /// mato + ish haqi (+ umumiy xarajat ma'lumot uchun), so'm va $ da, oxirgi
@@ -30,10 +31,10 @@ class ModelCostCard extends ConsumerWidget {
         final c = costs?[modelId];
         if (c == null || c.setCost == null) {
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
             child: Text(
               l.costNotReady,
-              style: TextStyle(fontSize: 15, color: p.muted),
+              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
             ),
           );
         }
@@ -54,10 +55,9 @@ class ModelCostCard extends ConsumerWidget {
 
         // Oxirgi narxli sotuv: komplekt narxi = shu kun shu mijozga sotilgan
         // qismlar narxi yig'indisi (qism bo'yicha bir donadan).
-        final priced = sales
-            .where((s) => s.modelId == modelId && s.price != null)
-            .toList()
-          ..sort((a, b) => b.date.compareTo(a.date));
+        final priced =
+            sales.where((s) => s.modelId == modelId && s.price != null).toList()
+              ..sort((a, b) => b.date.compareTo(a.date));
         Decimal? setPrice;
         if (priced.isNotEmpty) {
           final last = priced.first;
@@ -67,7 +67,10 @@ class ModelCostCard extends ConsumerWidget {
                 s.typeId: s.price!,
           };
           if (byType.length == c.partCount) {
-            setPrice = byType.values.fold<Decimal>(Decimal.zero, (a, b) => a + b);
+            setPrice = byType.values.fold<Decimal>(
+              Decimal.zero,
+              (a, b) => a + b,
+            );
           }
         }
         final profit = setPrice == null ? null : setPrice - total;

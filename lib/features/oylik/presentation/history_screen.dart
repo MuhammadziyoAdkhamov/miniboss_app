@@ -16,6 +16,7 @@ import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/salary_repository.dart';
 import '../domain/salary_models.dart';
+import '../../../core/theme/tokens.dart';
 
 /// 15 kunlik davr: 1–15 yoki 16–oy oxiri.
 typedef HalfMonth = ({DateTime start, DateTime end});
@@ -144,10 +145,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
           Widget card(String title, String value, Color color) => Container(
             width: 160,
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpace.lg),
             decoration: BoxDecoration(
               color: context.appPalette.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
               border: Border.all(color: color.withValues(alpha: 0.4)),
             ),
             child: Column(
@@ -156,17 +157,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: AppFont.caption,
                     color: context.appPalette.muted,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: AppFont.headline,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -176,7 +177,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           );
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpace.lg),
             children: [
               // Davr tanlovi: joriy va oldingi 15 kunliklar.
               SizedBox(
@@ -186,11 +187,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   children: [
                     for (final h in halves)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.only(right: AppSpace.sm),
                         child: ChoiceChip(
                           label: Text(
                             '${shortDate(h.start)} – ${shortDate(h.end)}',
-                            style: const TextStyle(fontSize: 16),
+                            style: const TextStyle(fontSize: AppFont.label),
                           ),
                           selected: h.start == _period.start,
                           onSelected: (_) => setState(() => _period = h),
@@ -201,7 +202,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
               if ((role == Role.bos || role == Role.admin) &&
                   branches.length > 1) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -219,7 +220,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -244,18 +245,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
               if (!money)
                 Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: AppSpace.md),
                   child: Text(
                     l.salaryNeedsServer,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: AppFont.caption,
                       color: context.appPalette.muted,
                     ),
                   ),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               if (rows.isEmpty)
-                Text(l.noEntriesPeriod, style: const TextStyle(fontSize: 17))
+                Text(
+                  l.noEntriesPeriod,
+                  style: const TextStyle(fontSize: AppFont.body),
+                )
               else
                 GroupSection(
                   title: l.byWorkers,
@@ -274,16 +278,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           builder: (_) => SafeArea(
                             child: ListView(
                               shrinkWrap: true,
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpace.lg,
+                                0,
+                                AppSpace.lg,
+                                AppSpace.lg,
+                              ),
                               children: [
                                 Text(
                                   context.tr(names[r.key] ?? '#${r.key}'),
                                   style: const TextStyle(
-                                    fontSize: 22,
+                                    fontSize: AppFont.titleLarge,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: AppSpace.md),
                                 for (final MapEntry(key: (m, t), value: v)
                                     in byWorkerItem[r.key]!.entries)
                                   GroupRow(

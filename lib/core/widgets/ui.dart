@@ -12,6 +12,7 @@ import '../sync/offline_writer.dart';
 import '../storage/settings.dart';
 import '../theme/app_colors.dart';
 import '../utils/translit.dart';
+import '../theme/tokens.dart';
 
 extension L10nX on BuildContext {
   AppL10n get l10n => AppL10n.of(this);
@@ -55,58 +56,87 @@ String roleLabel(AppL10n l, Role r) => switch (r) {
 
 bool isWide(BuildContext c) => MediaQuery.sizeOf(c).width >= 720;
 
-/// Asosiy tugma (iOS "filled").
-class GoldButton extends StatelessWidget {
-  const GoldButton({
+enum AppButtonKind { primary, secondary, text, danger }
+
+/// Yagona tugma: asosiy (to'q), ikkilamchi (oq), matnli va qizil (o'chirish).
+/// `busy` paytida aylana ko'rsatadi va bosilmaydi. Balandligi 54 (≥48).
+class AppButton extends StatelessWidget {
+  const AppButton({
     super.key,
     required this.label,
     this.onPressed,
     this.icon,
     this.busy = false,
+    this.kind = AppButtonKind.primary,
   });
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
+  final AppButtonKind kind;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.appPalette;
     final enabled = onPressed != null && !busy;
-    return Material(
-      color: enabled
-          ? context.appPalette.accent
-          : context.appPalette.accent.withValues(alpha: 0.35),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        highlightColor: Colors.black.withValues(alpha: 0.12),
-        onTap: enabled ? onPressed : null,
-        child: Container(
-          height: 54,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: busy
-              ? const CupertinoActivityIndicator(color: Colors.white)
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, color: context.appPalette.onAccent, size: 22),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.appPalette.onAccent,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 18,
+    final (bg, fg) = switch (kind) {
+      AppButtonKind.primary => (p.accent, p.onAccent),
+      AppButtonKind.secondary => (p.surface, p.accent),
+      AppButtonKind.text => (Colors.transparent, p.accent),
+      AppButtonKind.danger => (p.danger, p.onAccent),
+    };
+    final filled =
+        kind == AppButtonKind.primary || kind == AppButtonKind.danger;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: enabled || !filled ? bg : bg.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          highlightColor: (filled ? Colors.black : p.fill).withValues(
+            alpha: filled ? 0.12 : 1,
+          ),
+          onTap: enabled
+              ? () {
+                  HapticFeedback.selectionClick();
+                  onPressed!();
+                }
+              : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: busy
+                ? CupertinoActivityIndicator(color: fg)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(
+                          icon,
+                          color: enabled || filled ? fg : p.muted,
+                          size: AppIcon.md,
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: enabled || filled ? fg : p.muted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: AppFont.bodyLarge,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -114,13 +144,13 @@ class GoldButton extends StatelessWidget {
 }
 
 /// Oq karta (bosiladigan).
-class GoldCard extends StatelessWidget {
-  const GoldCard({
+class AppCard extends StatelessWidget {
+  const AppCard({
     super.key,
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppSpace.lg),
     this.selected = false,
   });
   final Widget child;
@@ -133,7 +163,7 @@ class GoldCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: context.appPalette.surface,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       side: selected
           ? BorderSide(color: context.appPalette.accent, width: 2)
           : BorderSide.none,
@@ -160,10 +190,16 @@ class LanguageSwitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(settingsProvider);
     Widget seg(String t) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.sm,
+      ),
       child: Text(
         t,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          fontSize: AppFont.label,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
     return CupertinoSlidingSegmentedControl<bool>(

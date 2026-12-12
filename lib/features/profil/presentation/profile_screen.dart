@@ -14,6 +14,7 @@ import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../../core/theme/tokens.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -127,11 +128,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Column(
                 children: [
                   Avatar(name: context.tr(user.fio), radius: 40),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
                   Text(
                     context.tr(user.fio),
                     style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: AppFont.titleLarge,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -148,12 +149,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       controller: _first,
                       decoration: InputDecoration(labelText: l.firstName),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpace.md),
                     TextField(
                       controller: _last,
                       decoration: InputDecoration(labelText: l.lastName),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpace.md),
                     TextFormField(
                       readOnly: true,
                       initialValue: user.phone,
@@ -163,8 +164,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         suffixIcon: const Icon(CupertinoIcons.lock, size: 18),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    GoldButton(
+                    const SizedBox(height: AppSpace.lg),
+                    AppButton(
                       label: l.save,
                       icon: CupertinoIcons.checkmark,
                       busy: _saving,
@@ -246,14 +247,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       children: [
                         if (sync.pendingCount > 0)
                           Container(
-                            margin: const EdgeInsets.only(right: 8),
+                            margin: const EdgeInsets.only(right: AppSpace.sm),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                              horizontal: AppSpace.sm,
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
                               color: context.appPalette.danger,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
                             child: Text(
                               '${sync.pendingCount}',
@@ -325,25 +326,30 @@ class _PasswordSheetState extends ConsumerState<PasswordSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 l.changePassword,
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.lg),
               TextField(
                 controller: _old,
                 obscureText: true,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(labelText: l.oldPassword),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               TextField(
                 controller: _new,
                 obscureText: true,
@@ -353,8 +359,8 @@ class _PasswordSheetState extends ConsumerState<PasswordSheet> {
                   helperText: l.passwordMin8,
                 ),
               ),
-              const SizedBox(height: 16),
-              GoldButton(
+              const SizedBox(height: AppSpace.lg),
+              AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,

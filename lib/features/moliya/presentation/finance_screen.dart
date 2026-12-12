@@ -16,6 +16,7 @@ import '../data/finance_repository.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/production_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Bos uchun "Hisobotlar": davr yoki istalgan aniq kun tanlanadi.
 class FinanceScreen extends ConsumerWidget {
@@ -160,7 +161,7 @@ class _Money extends StatelessWidget {
           value: s.profit,
           color: loss ? p.danger : p.success,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         Row(
           children: [
             Expanded(
@@ -177,17 +178,17 @@ class _Money extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             Expanded(
               child: _Tile(label: l.expense, value: s.expense, color: p.danger),
             ),
           ],
         ),
         if (s.unpricedSales > 0) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           _Warning(l.unpricedSalesWarn(s.unpricedSales)),
         ],
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpace.lg),
         _Title(l.sales),
         SectionCard(
           title: [
@@ -206,7 +207,7 @@ class _Money extends StatelessWidget {
           ),
         ),
         if (s.topModels.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           GroupSection(
             title: l.topModels,
             children: [
@@ -220,7 +221,7 @@ class _Money extends StatelessWidget {
           ),
         ],
         if (s.topCustomers.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           GroupSection(
             title: l.topCustomers,
             children: [
@@ -233,7 +234,7 @@ class _Money extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpace.lg),
         _Title(l.expenseBreakdown),
         GroupSection(
           children: [
@@ -255,7 +256,7 @@ class _Money extends StatelessWidget {
         ),
         // Qarz chiqim emas va davrga bog'liq emas — alohida.
         if (s.debt > Decimal.zero) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           GroupSection(
             children: [
               GroupRow(
@@ -269,7 +270,7 @@ class _Money extends StatelessWidget {
           ),
         ],
         if (s.entries.isNotEmpty) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.lg),
           _Title(l.ledger),
           GroupSection(
             children: [
@@ -345,13 +346,16 @@ class _Production extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpace.lg),
         _Title(l.production),
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          padding: const EdgeInsets.only(
+            left: AppSpace.xs,
+            bottom: AppSpace.sm,
+          ),
           child: Text(
             l.stageHint,
-            style: TextStyle(fontSize: 15, color: p.muted),
+            style: TextStyle(fontSize: AppFont.caption, color: p.muted),
           ),
         ),
         if (groups.isEmpty && other.isEmpty)
@@ -372,7 +376,7 @@ class _Production extends ConsumerWidget {
             ],
           ),
         if (r.writers.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           GroupSection(
             title: l.writtenByManagers,
             children: [
@@ -388,7 +392,7 @@ class _Production extends ConsumerWidget {
           ),
         ],
         if (r.workers.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           GroupSection(
             title: l.topWorkers,
             children: [
@@ -413,10 +417,10 @@ class _Warning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(AppSpace.lg),
     decoration: BoxDecoration(
       color: AppColors.orange.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
     ),
     child: Row(
       children: [
@@ -424,11 +428,14 @@ class _Warning extends StatelessWidget {
           CupertinoIcons.exclamationmark_triangle_fill,
           color: AppColors.orange,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpace.md),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: AppFont.label,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -442,10 +449,13 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    padding: const EdgeInsets.only(left: AppSpace.xs, bottom: AppSpace.sm),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+      style: const TextStyle(
+        fontSize: AppFont.titleLarge,
+        fontWeight: FontWeight.w800,
+      ),
     ),
   );
 }
@@ -464,10 +474,10 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(AppSpace.xl),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,28 +485,31 @@ class _Hero extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 17,
+            fontSize: AppFont.body,
             fontWeight: FontWeight.w600,
             color: context.appPalette.muted,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.sm),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             somText(context, value),
             style: TextStyle(
-              fontSize: 36,
+              fontSize: AppFont.display,
               fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
         ),
         if (hint != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpace.xs),
           Text(
             hint!,
-            style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+            style: TextStyle(
+              fontSize: AppFont.caption,
+              color: context.appPalette.muted,
+            ),
           ),
         ],
       ],
@@ -520,25 +533,28 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(AppSpace.lg),
     decoration: BoxDecoration(
       color: context.appPalette.surface,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 16, color: context.appPalette.muted),
+          style: TextStyle(
+            fontSize: AppFont.label,
+            color: context.appPalette.muted,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             somText(context, value),
             style: TextStyle(
-              fontSize: 24,
+              fontSize: AppFont.headline,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -548,7 +564,7 @@ class _Tile extends StatelessWidget {
           Text(
             context.l10n.vsPrevious(note!),
             style: TextStyle(
-              fontSize: 14,
+              fontSize: AppFont.caption,
               fontWeight: FontWeight.w600,
               color: note!.startsWith('+')
                   ? context.appPalette.success
@@ -623,18 +639,18 @@ class _Bars extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             color: color,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AppRadius.xs),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpace.xs),
                     if (!many)
                       Text(
                         b.label,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: AppFont.caption,
                           color: context.appPalette.muted,
                         ),
                       ),

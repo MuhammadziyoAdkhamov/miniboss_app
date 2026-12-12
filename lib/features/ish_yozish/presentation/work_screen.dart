@@ -38,6 +38,7 @@ import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
+import '../../../core/theme/tokens.dart';
 
 class WorkScreen extends ConsumerStatefulWidget {
   const WorkScreen({super.key, this.departmentId, this.initialWorker});
@@ -281,7 +282,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpace.xl),
         ],
         OutlinedButton.icon(
           onPressed: () => _addDepartment(context, list),
@@ -688,7 +689,12 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -696,23 +702,26 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
               Text(
                 '${l.model.toUpperCase()}: ${context.tr(c.model(job.first.modelId))}',
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 '${_parts(c, job)} · ${l.pcsShort(job.quantity)}',
-                style: TextStyle(fontSize: 16, color: ctx.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.label,
+                  color: ctx.appPalette.muted,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               Row(
                 children: [
                   for (final (state, icon, label) in [
                     ('progress', CupertinoIcons.gear, _busyLabel(ref)),
                     ('done', CupertinoIcons.checkmark, _doneLabel(ref)),
                   ]) ...[
-                    if (state == 'done') const SizedBox(width: 12),
+                    if (state == 'done') const SizedBox(width: AppSpace.md),
                     Expanded(
                       child: (state == 'progress') == job.first.inProgress
                           ? FilledButton.icon(
@@ -729,7 +738,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                   ],
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ctx.appPalette.danger,
@@ -769,13 +778,13 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
     final p = context.appPalette;
     final e = job.first;
     final state = e.inProgress ? _busyLabel(ref) : _doneLabel(ref);
-    final color = e.inProgress ? AppColors.orange : AppColors.green;
+    final color = e.inProgress ? AppColors.orange : p.success;
     final note = e.note?.startsWith(userNoteMark) ?? false
         ? e.note!.substring(userNoteMark.length).trim()
         : null;
     return Material(
       color: p.surface,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _open(c, job),
@@ -788,7 +797,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
               CatalogItem(e.modelId, c.model(e.modelId)),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -798,7 +807,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                     child: Text(
                       '${l.model.toUpperCase()}: ${context.tr(c.model(e.modelId))}',
                       style: const TextStyle(
-                        fontSize: 19,
+                        fontSize: AppFont.title,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -812,7 +821,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
               ),
               Text(
                 _parts(c, job),
-                style: TextStyle(fontSize: 16, color: p.muted),
+                style: TextStyle(fontSize: AppFont.label, color: p.muted),
               ),
               const Divider(height: 20),
               Row(
@@ -824,23 +833,23 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                         ?note,
                         shortDate(e.date),
                       ].join(' · '),
-                      style: const TextStyle(fontSize: 16),
+                      style: const TextStyle(fontSize: AppFont.label),
                     ),
                   ),
                   Text(
                     l.pcsShort(job.quantity),
                     style: const TextStyle(
-                      fontSize: 22,
+                      fontSize: AppFont.titleLarge,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.sm),
               Text(
                 e.pending ? '$state · ${l.queued}' : state,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppFont.caption,
                   fontWeight: FontWeight.w600,
                   color: color,
                 ),
@@ -906,18 +915,21 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                   l.pcsShort(setCount(today)),
                   if (showMoney && sum > Decimal.zero) somText(context, sum),
                 ].join(' · '),
-                style: TextStyle(fontSize: 17, color: context.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.body,
+                  color: context.appPalette.muted,
+                ),
               ),
               CupertinoSlidingSegmentedControl<bool>(
                 groupValue: _showDone,
                 onValueChanged: (v) => setState(() => _showDone = v ?? false),
                 children: {
                   false: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                     child: Text('${_busyLabel(ref)} (${active.length})'),
                   ),
                   true: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                     child: Text('${_doneLabel(ref)} (${done.length})'),
                   ),
                 },
@@ -927,12 +939,12 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                   l.noWorkYet,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppFont.bodyLarge,
                     color: context.appPalette.muted,
                   ),
                 ),
               for (final j in shown) _card(c, j),
-              GoldButton(
+              AppButton(
                 label: l.addModel,
                 icon: CupertinoIcons.add,
                 onPressed: () async {

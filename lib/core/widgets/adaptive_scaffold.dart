@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import 'kit.dart';
 import 'logout.dart';
 import 'ui.dart';
+import '../theme/tokens.dart';
 
 class AppDestination {
   const AppDestination({
@@ -205,7 +206,7 @@ class AppShell extends ConsumerWidget {
         ...actions,
         if (!wide)
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: AppSpace.md),
             child: GestureDetector(
               onTap: () => context.push(Routes.profile),
               child: Semantics(
@@ -252,7 +253,7 @@ class AppShell extends ConsumerWidget {
                   child: Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

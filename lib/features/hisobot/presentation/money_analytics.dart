@@ -12,6 +12,7 @@ import '../../moliya/data/cost_repository.dart';
 import '../../moliya/data/finance_repository.dart';
 import '../../moliya/data/profit_provider.dart';
 import '../../ombor/data/fabric_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Bos analitikasi (pul): xomashyo (mato qoldig'i va qiymati), ombordagi
 /// tayyor mahsulot qiymati va modellar bo'yicha foyda (Hisobotlar davri).
@@ -44,8 +45,8 @@ class MoneyAnalytics extends ConsumerWidget {
       for (final f in stock.fabrics)
         GroupRow(
           title: context.tr(fabricInfo[f.fabricId]?.name ?? '#${f.fabricId}'),
-          subtitle:
-              '${fmtNum(f.stock)} ${fabricInfo[f.fabricId]?.unit ?? ''}'.trim(),
+          subtitle: '${fmtNum(f.stock)} ${fabricInfo[f.fabricId]?.unit ?? ''}'
+              .trim(),
           value: f.value == null ? '—' : money(f.value!),
         ),
     ];
@@ -79,7 +80,7 @@ class MoneyAnalytics extends ConsumerWidget {
           ],
         ),
         if (stockValue != null) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpace.xl),
           GroupSection(
             children: [
               GroupRow(
@@ -91,7 +92,7 @@ class MoneyAnalytics extends ConsumerWidget {
           ),
         ],
         if (models.isNotEmpty && catalog != null) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpace.xl),
           GroupSection(
             title: '${l.modelProfitTitle} · ${_periodLabel(context, ref)}',
             children: [

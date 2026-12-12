@@ -17,6 +17,7 @@ import '../../moliya/presentation/model_cost_card.dart';
 import '../data/model_details_repository.dart';
 import '../data/piece_rate_repository.dart';
 import 'model_photo.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Model kartasining o'ng burchagidagi "i": model ma'lumoti va narxlari.
 class ModelInfoButton extends StatelessWidget {
@@ -90,23 +91,31 @@ class ModelInfoSheet extends ConsumerWidget {
       maxChildSize: 0.95,
       builder: (context, scroll) => ListView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         children: [
           Text(
             context.tr(catalog?.model(modelId) ?? '$modelId'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontSize: AppFont.titleLarge,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           if (details?.code case final c? when c.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: AppSpace.xxs),
               child: Text(
                 '${l.modelCode}: $c',
-                style: TextStyle(fontSize: 16, color: p.muted),
+                style: TextStyle(fontSize: AppFont.label, color: p.muted),
               ),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           ModelPhoto(modelId: modelId),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.lg),
           if (details?.extraName case final n? when n.trim().isNotEmpty)
             GroupSection(
               children: [
@@ -118,11 +127,11 @@ class ModelInfoSheet extends ConsumerWidget {
               ],
             ),
           if (allowed) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             if (order.isEmpty)
               Text(
                 l.noPricesYet,
-                style: TextStyle(fontSize: 16, color: p.muted),
+                style: TextStyle(fontSize: AppFont.label, color: p.muted),
               )
             else
               for (final id in order) ...[
@@ -136,11 +145,11 @@ class ModelInfoSheet extends ConsumerWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
               ],
           ],
           if (isBoss && api) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             ModelCostCard(modelId: modelId),
           ],
         ],

@@ -23,6 +23,7 @@ import '../../moliya/data/profit_provider.dart';
 import '../../oylik/data/salary_repository.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../../sotuv/domain/sale_models.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Boshliqning asosiy oynasi: davr, filial tablari (Umumiy | 1 | 2 | 3),
 /// aniq pul (foyda = tushum − sotilganlar tannarxi − xarajat), hozirgi
@@ -66,7 +67,7 @@ class BossOverview extends ConsumerWidget {
           onChanged: ref.read(financePeriodProvider.notifier).set,
         ),
         if (branches.length > 1) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.md),
           ChoiceGroup<int>(
             choices: [
               Choice(0, l.overall),
@@ -77,17 +78,17 @@ class BossOverview extends ConsumerWidget {
             onChanged: ref.read(bossBranchProvider.notifier).set,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
         if (branch == 0 || branches.length < 2) ...[
           const _MoneyBlock(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
           const _Attention(),
           const _Process(branch: null),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpace.xl),
           const _BranchTable(),
         ] else ...[
           _BranchMoney(branch: branch),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
           _Process(branch: branch),
         ],
       ],
@@ -126,7 +127,7 @@ class _MoneyBlock extends ConsumerWidget {
               hint: s.report == null ? l.profitHint : l.profitHintExact,
               onTap: () => context.push(Routes.finance),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Row(
               children: [
                 Expanded(
@@ -143,7 +144,7 @@ class _MoneyBlock extends ConsumerWidget {
                     onTap: () => context.push(Routes.finance),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: _Small(
                     label: l.expense,
@@ -154,7 +155,7 @@ class _MoneyBlock extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Row(
               children: [
                 Expanded(
@@ -168,7 +169,7 @@ class _MoneyBlock extends ConsumerWidget {
                     onTap: () => context.go(Routes.sales),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: _Small(
                     label: l.readyStock,
@@ -179,7 +180,7 @@ class _MoneyBlock extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             _Small(
               label: l.cashFlow,
               value: somText(context, s.cashNet.round()),
@@ -188,10 +189,15 @@ class _MoneyBlock extends ConsumerWidget {
               onTap: () => context.push(Routes.finance),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                AppSpace.xs,
+                AppSpace.xs,
+                0,
+              ),
               child: Text(
                 l.cashFlowHint,
-                style: TextStyle(fontSize: 13, color: p.muted),
+                style: TextStyle(fontSize: AppFont.caption, color: p.muted),
               ),
             ),
           ],
@@ -226,7 +232,7 @@ class _BranchMoney extends ConsumerWidget {
               hint: l.profitHintExact,
               onTap: () => context.push(Routes.finance),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Row(
               children: [
                 Expanded(
@@ -237,7 +243,7 @@ class _BranchMoney extends ConsumerWidget {
                     onTap: () => context.go(Routes.sales),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: _Small(
                     label: l.expense,
@@ -251,7 +257,7 @@ class _BranchMoney extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             GroupSection(
               children: [
                 GroupRow(
@@ -277,10 +283,15 @@ class _BranchMoney extends ConsumerWidget {
             ),
             if (r.uncostedSales > 0)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xs,
+                  AppSpace.sm,
+                  AppSpace.xs,
+                  0,
+                ),
                 child: Text(
                   l.uncostedWarn(r.uncostedSales),
-                  style: TextStyle(fontSize: 14, color: p.danger),
+                  style: TextStyle(fontSize: AppFont.caption, color: p.danger),
                 ),
               ),
           ],
@@ -334,11 +345,16 @@ class _Process extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                0,
+                AppSpace.xs,
+                AppSpace.sm,
+              ),
               child: Text(
                 l.processTitle,
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w800,
                   color: p.text,
                 ),
@@ -346,10 +362,15 @@ class _Process extends ConsumerWidget {
             ),
             if (models.isEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xs,
+                  0,
+                  AppSpace.xs,
+                  AppSpace.sm,
+                ),
                 child: Text(
                   l.processEmpty,
-                  style: TextStyle(fontSize: 16, color: p.muted),
+                  style: TextStyle(fontSize: AppFont.label, color: p.muted),
                 ),
               )
             else
@@ -359,7 +380,7 @@ class _Process extends ConsumerWidget {
                   stages: rows[m]!.entries.toList()
                     ..sort((a, b) => a.value.$3.compareTo(b.value.$3)),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
               ],
           ],
         );
@@ -378,10 +399,15 @@ class _ProcessCard extends StatelessWidget {
     final l = context.l10n;
     final p = context.appPalette;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.lg,
+        AppSpace.md,
+      ),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,12 +415,12 @@ class _ProcessCard extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontSize: 19,
+              fontSize: AppFont.title,
               fontWeight: FontWeight.w800,
               color: p.text,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.sm),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -403,12 +429,12 @@ class _ProcessCard extends StatelessWidget {
                   in stages)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.sm,
                   ),
                   decoration: BoxDecoration(
                     color: p.fill,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   child: Text.rich(
                     TextSpan(
@@ -432,7 +458,7 @@ class _ProcessCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    style: TextStyle(fontSize: 15, color: p.text),
+                    style: TextStyle(fontSize: AppFont.caption, color: p.text),
                   ),
                 ),
             ],
@@ -461,19 +487,24 @@ class _Big extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: color.withValues(alpha: 0.12),
-    borderRadius: BorderRadius.circular(22),
+    borderRadius: BorderRadius.circular(AppRadius.round),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          AppSpace.lg,
+          AppSpace.xl,
+          AppSpace.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               label,
               style: TextStyle(
-                fontSize: 19,
+                fontSize: AppFont.title,
                 fontWeight: FontWeight.w700,
                 color: context.appPalette.text,
               ),
@@ -483,7 +514,7 @@ class _Big extends StatelessWidget {
               child: Text(
                 value,
                 style: TextStyle(
-                  fontSize: 38,
+                  fontSize: AppFont.display,
                   fontWeight: FontWeight.w800,
                   color: color,
                 ),
@@ -491,7 +522,10 @@ class _Big extends StatelessWidget {
             ),
             Text(
               hint,
-              style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+              style: TextStyle(
+                fontSize: AppFont.caption,
+                color: context.appPalette.muted,
+              ),
             ),
           ],
         ),
@@ -520,12 +554,17 @@ class _Small extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: context.appPalette.surface,
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(AppRadius.xl),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.md,
+          AppSpace.lg,
+          AppSpace.md,
+        ),
         decoration: BoxDecoration(
           border: Border(left: BorderSide(color: color, width: 5)),
         ),
@@ -537,18 +576,18 @@ class _Small extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: AppFont.label,
                 fontWeight: FontWeight.w600,
                 color: context.appPalette.muted,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 value,
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: AppFont.headline,
                   fontWeight: FontWeight.w800,
                   color: context.appPalette.text,
                 ),
@@ -560,7 +599,7 @@ class _Small extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFont.caption,
                   fontWeight: FontWeight.w600,
                   color: note!.startsWith('+')
                       ? context.appPalette.success
@@ -638,7 +677,7 @@ class _Attention extends ConsumerWidget {
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: GroupSection(title: l.attention, children: rows),
     );
   }
@@ -699,7 +738,7 @@ class _BranchTable extends ConsumerWidget {
           StageKind.packaging => l.stageUpakovka,
         };
         TextStyle head = TextStyle(
-          fontSize: 15,
+          fontSize: AppFont.caption,
           fontWeight: FontWeight.w700,
           color: p.muted,
         );
@@ -707,11 +746,16 @@ class _BranchTable extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                0,
+                AppSpace.xs,
+                AppSpace.sm,
+              ),
               child: Text(
                 l.productionByBranch,
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w800,
                   color: p.text,
                 ),
@@ -720,13 +764,18 @@ class _BranchTable extends ConsumerWidget {
             Container(
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AppRadius.xl),
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.lg,
+                      AppSpace.md,
+                      AppSpace.lg,
+                      AppSpace.sm,
+                    ),
                     child: Row(
                       children: [
                         Expanded(flex: 4, child: Text(l.branch, style: head)),
@@ -760,7 +809,12 @@ class _BranchTable extends ConsumerWidget {
                         ),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpace.lg,
+                          AppSpace.lg,
+                          AppSpace.lg,
+                          AppSpace.lg,
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -770,7 +824,7 @@ class _BranchTable extends ConsumerWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 18,
+                                  fontSize: AppFont.bodyLarge,
                                   fontWeight: FontWeight.w700,
                                   color: p.text,
                                 ),
@@ -786,7 +840,7 @@ class _BranchTable extends ConsumerWidget {
                                   },
                                   textAlign: TextAlign.end,
                                   style: TextStyle(
-                                    fontSize: 22,
+                                    fontSize: AppFont.titleLarge,
                                     fontWeight: FontWeight.w800,
                                     color: p.text,
                                   ),
@@ -801,10 +855,15 @@ class _BranchTable extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xs,
+                AppSpace.sm,
+                AppSpace.xs,
+                0,
+              ),
               child: Text(
                 '${l.branchTableHint}\n${l.tapBranchHint}',
-                style: TextStyle(fontSize: 14, color: p.muted),
+                style: TextStyle(fontSize: AppFont.caption, color: p.muted),
               ),
             ),
           ],
@@ -824,15 +883,23 @@ class _BranchSheet extends StatelessWidget {
     final l = context.l10n;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          0,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               name,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: AppFont.titleLarge,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             if (rows.isEmpty)
               const EmptyState()
             else

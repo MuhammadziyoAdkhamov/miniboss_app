@@ -11,6 +11,7 @@ import '../../../core/widgets/ui.dart';
 import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/defect_repository.dart';
+import '../../../core/theme/tokens.dart';
 
 /// «Braklar»: tuzatilmagan brak ro'yxati (to'g'irlanganda «To'g'irlandi» bosiladi)
 /// va to'g'irlanganlar tarixi.
@@ -47,9 +48,13 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider).value;
-    final sub = TextStyle(color: context.appPalette.muted, fontSize: 15);
+    final sub = TextStyle(
+      color: context.appPalette.muted,
+      fontSize: AppFont.caption,
+    );
     final departments = {
-      for (final d in ref.watch(departmentsProvider).value ?? const <Department>[])
+      for (final d
+          in ref.watch(departmentsProvider).value ?? const <Department>[])
         d.id: d,
     };
     return AppShell(
@@ -62,7 +67,9 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
           int qty(WorkEntry e) => _fixedTab ? e.repaired : e.defects;
           final rows = all.where((e) => qty(e) > 0).toList();
           final total = rows.fold<int>(0, (s, e) => s + qty(e));
-          final tone = _fixedTab ? AppColors.green : AppColors.red;
+          final tone = _fixedTab
+              ? context.appPalette.success
+              : context.appPalette.danger;
           return PageList(
             onRefresh: () => ref.invalidate(defectEntriesProvider),
             children: [
@@ -72,11 +79,15 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                   groupValue: _fixedTab,
                   children: {
                     false: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpace.sm,
+                      ),
                       child: Text(l.defectsOpenTab),
                     ),
                     true: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpace.sm,
+                      ),
                       child: Text(l.defectsFixedTab),
                     ),
                   },
@@ -84,13 +95,13 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 child: Text(
                   _fixedTab
                       ? l.defectFixedCount(total)
                       : l.defectOpenCount(total),
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: AppFont.bodyLarge,
                     fontWeight: FontWeight.w700,
                     color: tone,
                   ),
@@ -107,9 +118,12 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                   ],
                 ),
               for (final e in rows)
-                GoldCard(
+                AppCard(
                   onTap: _fixedTab || e.pending ? null : () => _fix(e),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.lg,
+                    vertical: AppSpace.lg,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -129,18 +143,18 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                                       sizeId: e.sizeId,
                                     ),
                               style: const TextStyle(
-                                fontSize: 17,
+                                fontSize: AppFont.body,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpace.xs),
                             Text(
                               context.tr(
                                 departments[e.departmentId]?.fullName ?? '',
                               ),
                               style: sub,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: AppSpace.xxs),
                             Text(
                               dayHeading(
                                 context,
@@ -149,26 +163,26 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                               style: sub,
                             ),
                             if (_fixedTab) ...[
-                              const SizedBox(height: 2),
+                              const SizedBox(height: AppSpace.xxs),
                               Text(
                                 l.fixedNoPayNote,
                                 style: TextStyle(
                                   color: context.appPalette.muted,
-                                  fontSize: 13,
+                                  fontSize: AppFont.caption,
                                 ),
                               ),
                             ],
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpace.md),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
                             '${qty(e)}',
                             style: TextStyle(
-                              fontSize: 26,
+                              fontSize: AppFont.headline,
                               fontWeight: FontWeight.w800,
                               color: tone,
                             ),
@@ -178,7 +192,7 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                               l.markFixed,
                               style: const TextStyle(
                                 color: AppColors.blue,
-                                fontSize: 14,
+                                fontSize: AppFont.caption,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

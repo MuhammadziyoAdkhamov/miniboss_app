@@ -11,6 +11,7 @@ import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../sotuv/data/sale_repository.dart';
 import '../../sotuv/domain/sale_models.dart';
+import '../../../core/theme/tokens.dart';
 
 const _palette = <Color>[
   Color(0xFFFFFFFF),
@@ -171,18 +172,23 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            0,
+            AppSpace.xl,
+            AppSpace.xl,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
                 widget.title,
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.lg),
               TextField(
                 controller: _name,
                 autofocus: widget.initial.isEmpty,
@@ -191,7 +197,7 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                 decoration: InputDecoration(labelText: widget.label),
               ),
               if (widget.initialColor != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -217,8 +223,8 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
-              GoldButton(
+              const SizedBox(height: AppSpace.lg),
+              AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,
@@ -230,7 +236,7 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                       ),
               ),
               if (widget.onDelete != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: context.appPalette.danger,

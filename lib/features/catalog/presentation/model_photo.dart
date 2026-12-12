@@ -15,6 +15,7 @@ import '../../../core/network/dio_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Server qabul qiladigan eng katta rasm (5 MB).
 const _maxBytes = 5 * 1024 * 1024;
@@ -65,7 +66,7 @@ class ModelPhoto extends ConsumerWidget {
         : GestureDetector(
             onTap: () => _showFull(context, full ?? photo),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               child: SizedBox(
                 height: height,
                 width: double.infinity,
@@ -81,7 +82,7 @@ class ModelPhoto extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (image != null) ...[image, const SizedBox(height: 10)],
+        if (image != null) ...[image, const SizedBox(height: AppSpace.md)],
         _PickButton(
           modelId: modelId,
           placeholderHeight: image == null ? height : null,
@@ -107,7 +108,7 @@ class MarkerPhoto extends ConsumerWidget {
     return GestureDetector(
       onTap: () => _showFull(context, full),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: SizedBox(
           height: height,
           width: double.infinity,
@@ -129,7 +130,7 @@ class PickedPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(AppRadius.md),
     child: SizedBox(
       height: height,
       width: double.infinity,
@@ -197,7 +198,7 @@ Future<void> _showFull(BuildContext context, String src) => showDialog<void>(
           child: Align(
             alignment: Alignment.topRight,
             child: Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpace.sm),
               child: IconButton.filled(
                 tooltip: ctx.l10n.close,
                 iconSize: 30,
@@ -224,7 +225,12 @@ Future<String?> pickModelPhotoPath(BuildContext context) async {
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          0,
+          AppSpace.lg,
+          AppSpace.lg,
+        ),
         child: GroupSection(
           children: [
             GroupRow(
@@ -284,9 +290,9 @@ class NewModelPhotoPicker extends StatelessWidget {
     }
     return Material(
       color: p.fill,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: pick,
         child: SizedBox(
           height: 100,
@@ -295,11 +301,11 @@ class NewModelPhotoPicker extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(CupertinoIcons.camera, size: 36, color: p.muted),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.sm),
               Text(
                 l.addPhoto,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: AppFont.bodyLarge,
                   fontWeight: FontWeight.w600,
                   color: p.text,
                 ),
@@ -356,14 +362,17 @@ class _PickButtonState extends ConsumerState<_PickButton> {
         icon: _busy
             ? const CupertinoActivityIndicator()
             : const Icon(CupertinoIcons.camera),
-        label: Text(l.changePhoto, style: const TextStyle(fontSize: 18)),
+        label: Text(
+          l.changePhoto,
+          style: const TextStyle(fontSize: AppFont.bodyLarge),
+        ),
       );
     }
     return Material(
       color: p.fill,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         onTap: _busy ? null : _pick,
         child: SizedBox(
           height: height,
@@ -373,16 +382,16 @@ class _PickButtonState extends ConsumerState<_PickButton> {
               : FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(CupertinoIcons.camera, size: 40, color: p.muted),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpace.sm),
                         Text(
                           l.addPhoto,
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: AppFont.bodyLarge,
                             fontWeight: FontWeight.w600,
                             color: p.text,
                           ),

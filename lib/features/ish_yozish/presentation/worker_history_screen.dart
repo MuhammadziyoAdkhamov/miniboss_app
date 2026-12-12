@@ -15,6 +15,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../data/work_repository.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
+import '../../../core/theme/tokens.dart';
 
 /// Ishchining tarixi: oy bo'yicha dashboard, modellar bo'yicha jami va
 /// kunma-kun daftar (rang + son = jami × narx = summa). Oylik hisoblash uchun.
@@ -117,7 +118,7 @@ class _MonthBar extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       CupertinoButton(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpace.sm),
         onPressed: onPrev,
         child: const Icon(CupertinoIcons.chevron_left, size: 26),
       ),
@@ -126,14 +127,14 @@ class _MonthBar extends StatelessWidget {
           title,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 24,
+            fontSize: AppFont.headline,
             fontWeight: FontWeight.w700,
             color: context.appPalette.text,
           ),
         ),
       ),
       CupertinoButton(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpace.sm),
         onPressed: onNext,
         child: const Icon(CupertinoIcons.chevron_right, size: 26),
       ),
@@ -166,10 +167,10 @@ class _Dashboard extends StatelessWidget {
         for (final (label, value) in cards)
           Container(
             constraints: const BoxConstraints(minWidth: 150),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpace.lg),
             decoration: BoxDecoration(
               color: context.appPalette.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,15 +179,15 @@ class _Dashboard extends StatelessWidget {
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppFont.label,
                     color: context.appPalette.muted,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   value,
                   style: TextStyle(
-                    fontSize: 26,
+                    fontSize: AppFont.headline,
                     fontWeight: FontWeight.w800,
                     color: context.appPalette.text,
                   ),
@@ -286,14 +287,19 @@ class _DayCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            0,
+            AppSpace.xs,
+            AppSpace.sm,
+          ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   dayHeading(context, day),
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: AppFont.title,
                     fontWeight: FontWeight.w700,
                     color: context.appPalette.text,
                   ),
@@ -304,7 +310,7 @@ class _DayCard extends StatelessWidget {
                     ? '${l.pcsShort(_qty(entries))} · ${somText(context, sum)}'
                     : l.pcsShort(_qty(entries)),
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: AppFont.bodyLarge,
                   fontWeight: FontWeight.w700,
                   color: context.appPalette.text,
                 ),

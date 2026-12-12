@@ -26,6 +26,7 @@ import '../data/fabric_link.dart';
 import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
+import '../../../core/theme/tokens.dart';
 
 class TodayEntriesScreen extends ConsumerStatefulWidget {
   const TodayEntriesScreen({super.key});
@@ -120,7 +121,8 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
       return;
     }
     // Brak keyingi bo'limga o'tmaydi: u allaqachon olgan donadan kam qolmasin.
-    if (!await _fitsChain(context, ref, e, e.quantity - n) || !context.mounted) {
+    if (!await _fitsChain(context, ref, e, e.quantity - n) ||
+        !context.mounted) {
       return;
     }
     try {
@@ -216,7 +218,10 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
             },
             child: Text(
               dayHeading(context, shown),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -309,7 +314,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                     Text(
                       l.entriesCount(t.count),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: AppFont.bodyLarge,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -319,7 +324,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                           )
                           case final n when n > 0)
                         Padding(
-                          padding: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.only(top: AppSpace.sm),
                           child: Row(
                             children: [
                               Expanded(
@@ -327,13 +332,15 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                                   context.tr(
                                     _branch == null ? d.fullName : d.baseName,
                                   ),
-                                  style: const TextStyle(fontSize: 17),
+                                  style: const TextStyle(
+                                    fontSize: AppFont.body,
+                                  ),
                                 ),
                               ),
                               Text(
                                 l.pcsShort(n),
                                 style: const TextStyle(
-                                  fontSize: 17,
+                                  fontSize: AppFont.body,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -344,7 +351,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                       Text(
                         l.tapToEdit,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: AppFont.caption,
                           color: context.appPalette.muted,
                         ),
                       ),
@@ -353,20 +360,20 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
               ),
               if (t.entries.isEmpty) const EmptyState(),
               for (final e in t.entries)
-                GoldCard(
+                AppCard(
                   // Navbatdagi yozuvning server id'si yo'q — tahrirlanmaydi.
                   onTap: e.pending ? null : () => _actions(context, ref, e),
                   onLongPress: e.pending
                       ? null
                       : () => _actions(context, ref, e),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: AppSpace.lg,
+                    vertical: AppSpace.md,
                   ),
                   child: Row(
                     children: [
                       Avatar(name: context.tr(names[e.workerId] ?? '')),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpace.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,7 +398,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                                     ),
                               style: TextStyle(
                                 color: context.appPalette.muted,
-                                fontSize: 16,
+                                fontSize: AppFont.label,
                               ),
                             ),
                             if (overview)
@@ -401,7 +408,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                                 ),
                                 style: TextStyle(
                                   color: context.appPalette.muted,
-                                  fontSize: 14,
+                                  fontSize: AppFont.caption,
                                 ),
                               ),
                             if (e.recordedAt != null)
@@ -409,21 +416,21 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                                 '${e.recordedAt!.hour.toString().padLeft(2, '0')}:${e.recordedAt!.minute.toString().padLeft(2, '0')}',
                                 style: TextStyle(
                                   color: context.appPalette.muted,
-                                  fontSize: 14,
+                                  fontSize: AppFont.caption,
                                 ),
                               ),
                             if (e.pending) const NotSentMark(),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpace.sm),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
                             l.pcsShort(e.quantity),
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: AppFont.title,
                               fontWeight: FontWeight.w700,
                               color: context.appPalette.text,
                             ),
@@ -435,7 +442,7 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
                             Text(
                               somText(context, amount),
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: AppFont.caption,
                                 color: context.appPalette.muted,
                               ),
                             ),

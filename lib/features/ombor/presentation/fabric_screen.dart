@@ -20,6 +20,7 @@ import '../../buyurtma/data/order_repository.dart';
 import '../../buyurtma/domain/order_models.dart';
 import '../data/fabric_repository.dart';
 import '../domain/fabric_models.dart';
+import '../../../core/theme/tokens.dart';
 
 String _unit(BuildContext c, String unit) =>
     unit == 'kg' ? c.l10n.kg : c.l10n.meter;
@@ -67,7 +68,7 @@ class FabricScreen extends ConsumerWidget {
                         const Expanded(
                           flex: 2,
                           child: SingleChildScrollView(
-                            padding: EdgeInsets.all(16),
+                            padding: EdgeInsets.all(AppSpace.lg),
                             child: Column(children: [_StockCard()]),
                           ),
                         ),
@@ -77,7 +78,7 @@ class FabricScreen extends ConsumerWidget {
                       children: [
                         for (final t in tabs) _FabricForm(action: t.$1),
                         const SingleChildScrollView(
-                          padding: EdgeInsets.all(16),
+                          padding: EdgeInsets.all(AppSpace.lg),
                           child: Column(children: [_StockCard()]),
                         ),
                       ],
@@ -115,7 +116,7 @@ class _StockCard extends ConsumerWidget {
                 onTap: canCorrect ? () => _correct(context, ref, f) : null,
                 onLongPress: () => _editFabric(context, ref, f),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                   child: Row(
                     children: [
                       Expanded(
@@ -126,7 +127,7 @@ class _StockCard extends ConsumerWidget {
                               showBranch && f.branchId != null
                                   ? '${context.tr(f.name)} · ${branchName(context, f.branchId!, branches)}'
                                   : context.tr(f.name),
-                              style: const TextStyle(fontSize: 16),
+                              style: const TextStyle(fontSize: AppFont.label),
                             ),
                             // Balans: келди − бичувга + қайтди − брак = қолдиқ.
                             if (f.received != null)
@@ -144,7 +145,7 @@ class _StockCard extends ConsumerWidget {
                                     '${context.l10n.defectShort} ${fmtNum(x)}',
                                 ].join(' · '),
                                 style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: AppFont.caption,
                                   color: context.appPalette.muted,
                                 ),
                               ),
@@ -156,7 +157,7 @@ class _StockCard extends ConsumerWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: context.appPalette.text,
-                          fontSize: 16,
+                          fontSize: AppFont.label,
                         ),
                       ),
                     ],
@@ -167,14 +168,14 @@ class _StockCard extends ConsumerWidget {
             if (list.where((f) => f.unit == 'kg').toList() case final kgs
                 when kgs.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         context.l10n.pcsTotal,
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: AppFont.bodyLarge,
                           fontWeight: FontWeight.w800,
                           color: context.appPalette.text,
                         ),
@@ -183,7 +184,7 @@ class _StockCard extends ConsumerWidget {
                     Text(
                       '${fmtNum(kgs.fold<Decimal>(Decimal.zero, (a, f) => a + f.stock))} ${context.l10n.kg}',
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: AppFont.bodyLarge,
                         fontWeight: FontWeight.w800,
                         color: context.appPalette.text,
                       ),
@@ -192,13 +193,16 @@ class _StockCard extends ConsumerWidget {
                 ),
               ),
             if (canCorrect) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 context.l10n.tapToCorrect,
-                style: TextStyle(fontSize: 14, color: context.appPalette.muted),
+                style: TextStyle(
+                  fontSize: AppFont.caption,
+                  color: context.appPalette.muted,
+                ),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             OutlinedButton.icon(
               onPressed: () => _newFabric(context, ref),
               icon: const Icon(CupertinoIcons.plus),
@@ -221,10 +225,10 @@ Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
     showDragHandle: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
+        AppSpace.xl,
         0,
-        20,
-        20 + MediaQuery.viewInsetsOf(ctx).bottom,
+        AppSpace.xl,
+        AppSpace.xl + MediaQuery.viewInsetsOf(ctx).bottom,
       ),
       child: SafeArea(
         child: Column(
@@ -234,15 +238,15 @@ Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
             TextField(
               controller: name,
               autofocus: true,
-              style: const TextStyle(fontSize: 20),
+              style: const TextStyle(fontSize: AppFont.title),
               decoration: InputDecoration(labelText: l.fabricName),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, 'save'),
               child: Text(l.save),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: ctx.appPalette.danger,
@@ -381,10 +385,10 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
         final colors = ref.read(catalogProvider).value?.colors ?? const [];
         return Padding(
           padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.of(ctx).viewInsets.bottom,
+            AppSpace.lg,
+            AppSpace.lg,
+            AppSpace.lg,
+            AppSpace.lg + MediaQuery.of(ctx).viewInsets.bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -392,9 +396,12 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
             children: [
               Text(
                 ctx.l10n.whNewFabric,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: AppFont.title,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               TextField(
                 controller: name,
                 autofocus: true,
@@ -402,12 +409,12 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                 onChanged: (_) => set(() {}),
               ),
               if (canChooseBranch) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
                 Text(
                   ctx.l10n.branchLabel,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -422,12 +429,12 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                 ),
               ],
               if (colors.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
                 Text(
                   ctx.l10n.whColor,
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -436,7 +443,7 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                       ChoiceChip(
                         label: Text(
                           ctx.tr(c.name),
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: AppFont.label),
                         ),
                         selected: color == c.id,
                         onSelected: (v) => set(() => color = v ? c.id : null),
@@ -444,7 +451,7 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               FilledButton(
                 onPressed: name.text.trim().length < 2 || branchId == null
                     ? null
@@ -662,7 +669,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     );
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpace.lg),
       children: [
         SectionCard(
           child: Column(
@@ -672,7 +679,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 l.fabricStep1,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               AsyncValueView(
                 value: fabrics,
                 onRetry: () => ref.invalidate(fabricsProvider),
@@ -695,7 +702,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
               ),
               if (widget.action == FabricAction.receive) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final id = await _newFabric(context, ref);
@@ -707,12 +714,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
               ],
               if (fabric != null) ...[
                 if (canChooseBranch) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   Text(
                     l.branchLabel,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   if (fabric.branchId != null)
                     ChoiceChip(
                       label: Text(
@@ -748,15 +755,15 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                       loading: () => const LinearProgressIndicator(),
                     ),
                 ] else if (!branchReady) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   Text(l.branchNotAssigned),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 Text(
                   l.fabricStep2(unit),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 TextField(
                   controller: _qty,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -765,7 +772,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   inputFormatters: [decimalFormatter],
                   onChanged: (_) => setState(() {}),
                   style: TextStyle(
-                    fontSize: 28,
+                    fontSize: AppFont.headlineLarge,
                     color: context.appPalette.text,
                   ),
                   decoration: InputDecoration(
@@ -776,7 +783,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
               ],
               if (fabric != null && widget.action == FabricAction.receive) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 Row(
                   children: [
                     for (final (c, label, suffix, decimal) in [
@@ -795,25 +802,25 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                                 ? decimalFormatter
                                 : FilteringTextInputFormatter.digitsOnly,
                           ],
-                          style: const TextStyle(fontSize: 20),
+                          style: const TextStyle(fontSize: AppFont.title),
                           decoration: InputDecoration(
                             labelText: label,
                             suffixText: suffix,
                           ),
                         ),
                       ),
-                      if (c != _count) const SizedBox(width: 10),
+                      if (c != _count) const SizedBox(width: AppSpace.md),
                     ],
                   ],
                 ),
               ],
               if (remains != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: AppSpace.md),
                   child: Text(
                     l.remainsAfter('${fmtNum(remains)} $unit'),
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: AppFont.body,
                       fontWeight: FontWeight.w600,
                       color: remains == Decimal.zero
                           ? AppColors.orange
@@ -824,12 +831,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
               if (fabric != null &&
                   widget.action == FabricAction.toCutting &&
                   orders.isNotEmpty) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 Text(
                   l.orderLabel,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
@@ -838,7 +845,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                       ChoiceChip(
                         label: Text(
                           '№${o.id} · ${context.tr(catalog?.model(o.modelId) ?? '')}',
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: AppFont.label),
                         ),
                         selected: _order == o.id,
                         onSelected: (v) =>
@@ -848,7 +855,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
               ],
               if (fabric != null && outgoing) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 TextField(
                   controller: _note,
                   maxLength: 255,
@@ -859,12 +866,12 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                 ),
               ],
               if (fabric != null && showPrice) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 Text(
                   l.fabricStep3(unit),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 ChoiceGroup<bool>(
                   choices: [
                     Choice(false, l.currencySom),
@@ -873,7 +880,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   value: _usd,
                   onChanged: (v) => setState(() => _usd = v),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
                 TextField(
                   controller: _price,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -897,20 +904,20 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                     price != null &&
                     ref.watch(usdRateProvider).value != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.only(top: AppSpace.md),
                     child: Text(
                       '${fmtNum(qty * price)} \$ = '
                       '${somText(context, ref.watch(usdRateProvider).value!.toSom(qty * price).round())}',
                       style: TextStyle(
                         color: context.appPalette.text,
                         fontWeight: FontWeight.w700,
-                        fontSize: 17,
+                        fontSize: AppFont.body,
                       ),
                     ),
                   )
                 else if (qty != null && price != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.only(top: AppSpace.md),
                     child: Text(
                       l.fabricCalc(
                         fmtNum(price),
@@ -921,7 +928,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                       style: TextStyle(
                         color: context.appPalette.text,
                         fontWeight: FontWeight.w700,
-                        fontSize: 17,
+                        fontSize: AppFont.body,
                       ),
                     ),
                   ),
@@ -929,8 +936,8 @@ class _FabricFormState extends ConsumerState<_FabricForm>
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        GoldButton(
+        const SizedBox(height: AppSpace.lg),
+        AppButton(
           label: l.save,
           icon: CupertinoIcons.checkmark,
           busy: _busy,
