@@ -646,5 +646,7 @@
   "tarkibRequired": "Narx uchun komplekt tarkibini tanlang (masalan, Kofta + Shim)",
   "modelPrices": "Narxlar",
   "tarkibFirstHint": "Avval model maʼlumotida komplekt tarkibini tanlang",
-  "openModelInfo": "Model maʼlumoti"
+  "openModelInfo": "Model maʼlumoti",
+  "discardChangesQuestion": "Saqlanmagan o‘zgarishlar o‘chsinmi?",
+  "discardChanges": "Chiqish"
 }

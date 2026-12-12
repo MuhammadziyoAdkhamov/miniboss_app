@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/models/catalog.dart';
@@ -13,6 +14,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../auth/domain/user.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../ish_yozish/data/work_repository.dart';
@@ -140,6 +142,9 @@ class _ModelPricesScreenState extends ConsumerState<ModelPricesScreen> {
         await saveModelPrices(ref, _id, body);
         _prices.loaded = value;
       }
+      // Saqlangan holat — yangi boshlang'ich nuqta ([_dirty]).
+      _prices.loaded = value;
+      await _loadDetails(keepNastel: true);
       if (mounted) context.toast(l.saved);
     } catch (e) {
       if (mounted) context.toastError(e);
@@ -148,9 +153,46 @@ class _ModelPricesScreenState extends ConsumerState<ModelPricesScreen> {
     }
   }
 
+  /// Saqlanmagan narx yoki nastel bormi (orqaga chiqishda so'raladi).
+  bool get _dirty {
+    final loaded = _prices.loaded;
+    final details = _details;
+    if (loaded == null || details == null) return false;
+    final value = _prices.value(defaultExtraName: context.l10n.extraService);
+    return !value.sameAs(loaded) ||
+        parseMoney(_nastelKg.text) != details.nastelKg ||
+        int.tryParse(_nastelPcs.text.replaceAll(' ', '')) !=
+            details.nastelPcs ||
+        _nastelFabric != details.nastelFabricId;
+  }
+
+  Future<void> _back() async {
+    if (_dirty &&
+        !await confirmDialog(
+          context,
+          context.l10n.discardChangesQuestion,
+          confirmLabel: context.l10n.discardChanges,
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.models);
+    }
+  }
+
   Future<void> _openInfo(CatalogItem model) async {
     await openModelForm(context, ref, model: model);
     if (!mounted) return;
+    // Forma ichida model o'chirilgan bo'lsa — ro'yxatga qaytiladi.
+    final catalog = await ref.read(catalogProvider.future);
+    if (!mounted) return;
+    if (!catalog.models.any((m) => m.id == _id)) {
+      context.go(Routes.models);
+      return;
+    }
     // Tarkib o'zgargan bo'lishi mumkin; yozilgan nastel saqlanib qoladi.
     ref.invalidate(modelDetailsProvider);
     await _loadDetails(keepNastel: true);
@@ -193,14 +235,45 @@ class _ModelPricesScreenState extends ConsumerState<ModelPricesScreen> {
     final noTarkib = details != null && (details.tarkib?.isEmpty ?? true);
     final ready = details != null && pricesAsync.hasValue;
 
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: _page(
+        l,
+        model,
+        title,
+        noTarkib,
+        ready,
+        stages,
+        fabrics,
+        material,
+        pricesAsync,
+      ),
+    );
+  }
+
+  Widget _page(
+    AppL10n l,
+    CatalogItem? model,
+    String title,
+    bool noTarkib,
+    bool ready,
+    List<String> stages,
+    List<Fabric> fabrics,
+    Decimal? material,
+    AsyncValue<ModelPrices> pricesAsync,
+  ) {
     return AppShell(
       title: title,
       activePath: Routes.models,
+      onBack: _back,
       actions: [
         if (model != null)
           IconButton(
             tooltip: l.openModelInfo,
-            onPressed: () => _openInfo(model!),
+            onPressed: () => _openInfo(model),
             icon: const Icon(CupertinoIcons.pencil),
           ),
       ],
@@ -231,7 +304,7 @@ class _ModelPricesScreenState extends ConsumerState<ModelPricesScreen> {
                               if (model != null) ...[
                                 const SizedBox(height: AppSpace.sm),
                                 OutlinedButton.icon(
-                                  onPressed: () => _openInfo(model!),
+                                  onPressed: () => _openInfo(model),
                                   icon: const Icon(CupertinoIcons.pencil),
                                   label: Text(l.openModelInfo),
                                 ),

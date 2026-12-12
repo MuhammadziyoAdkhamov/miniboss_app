@@ -106,10 +106,13 @@ int stockSetCount(Iterable<StockRow> rows) {
   return total;
 }
 
-/// Tayyor mahsulot (model, rang) kesimida, komplektda — [stockSetCount] bilan
-/// bir xil qoida. Tarkib modelning hamma qatorlaridan olinadi: shu rangda
-/// bir qism qolmagan bo'lsa, komplekt yo'q (0 — ro'yxatga kirmaydi).
-Map<(int, int?), int> stockSetsByColor(Iterable<StockRow> rows) {
+/// Tayyor mahsulot (model, rang) kesimida. `type == null` — to'liq komplekt
+/// ([stockSetCount] bilan bir xil qoida; bir qismli modelda — sonning o'zi).
+/// Juftlashmay qolgan qism alohida qator (`type` bilan): u ham sotiladi,
+/// shuning uchun yashirilmaydi.
+List<({int model, int? color, int? type, int quantity})> readyStockLines(
+  Iterable<StockRow> rows,
+) {
   final parts = <int, Set<int>>{};
   final by = <(int, int?, int?), Map<int, int>>{};
   for (final r in rows) {
@@ -117,15 +120,24 @@ Map<(int, int?), int> stockSetsByColor(Iterable<StockRow> rows) {
     final m = by.putIfAbsent((r.modelId, r.colorId, r.sizeId), () => {});
     m[r.typeId] = (m[r.typeId] ?? 0) + r.quantity;
   }
-  final result = <(int, int?), int>{};
+  final result = <(int, int?, int?), int>{};
+  void add((int, int?, int?) key, int n) {
+    if (n > 0) result.update(key, (v) => v + n, ifAbsent: () => n);
+  }
+
   for (final MapEntry(key: (model, color, _), value: m) in by.entries) {
     final n = parts[model]!
         .map((t) => m[t] ?? 0)
         .reduce((a, b) => a < b ? a : b);
-    if (n <= 0) continue;
-    result.update((model, color), (v) => v + n, ifAbsent: () => n);
+    add((model, color, null), n);
+    for (final MapEntry(key: type, value: q) in m.entries) {
+      add((model, color, type), q - n);
+    }
   }
-  return result;
+  return [
+    for (final MapEntry(key: (model, color, type), value: q) in result.entries)
+      (model: model, color: color, type: type, quantity: q),
+  ];
 }
 
 /// Sotilgan son komplekt bo'yicha: bir sotuvdagi qismlar (bir kun, mijoz,

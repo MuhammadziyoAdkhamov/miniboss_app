@@ -53,9 +53,18 @@ Har punkt tugaganda `[ ]` ni `[x]` qiling va qisqa natija yozing.
 - Xodim rolini oshirish (`rol_ruxsati`) to'g'ri cheklangan.
 - Oylik: pul faqat to'liq komplekt qabul qilinganda (`_oylikka_eligible`) — mantiq izchil.
 
+### Rollar va hisob zanjiri (2026-12-12 kechki bosqich)
+- [x] Ish yozuvi/sotuv o'zgarsa tayyor mahsulot, mato qoldig'i va bos sonlari yangilanadi (`moliya/data/money_refresh.dart`).
+- [x] Boshqaruvchi bosh sahifasidan oylik bo'limi olindi (foydalanuvchi: "narx va oylik kerakmas").
+- [x] `+10 / +14 / +15` tugmalari (son maydoni ostida).
+- [x] Sotuvchi "Tayyor mahsulot": to'plam + juftlashmagan qism alohida (`readyStockLines`).
+- [x] Narxlar sahifasi: saqlanmagan o'zgarishda so'raydi; model o'chirilsa ro'yxatga qaytadi.
+- [x] Server (PRODda, 16:19): kesishda mato turgan yozuv o'chsa mato qolgan qismga o'tadi (`routers/ish_yozuvlari.py`, `tests/test_kesish.py`, 30/30).
+
 ## 2. Ochiq savollar (foydalanuvchidan so'rang, o'zingiz o'zgartirmang)
 1. **To'g'irlangan brak uchun pul**: 2026-12-09 qaror — "to'g'irlashga pul yo'q". Prod bazada `summa = soni * narx`, kod izohi "ish haqi tiklanadi" — ya'ni hozir to'g'irlangan donaga pul to'lanadi. Qaysi biri to'g'ri?
 2. **Sotuvchi (id 15) akkauntida filial yo'q** → ilova "Akkauntga filial biriktirilmagan" deydi, sota olmaydi. Qaysi filialga biriktirilsin?
+4. Admin ish yozuvlarida summani ko'rsinmi? Talab: "kim yozgani va summasi bilan", server esa narx/summani faqat bosga beradi (`NARX_KORADI`).
 3. Omborchi "Чиқиш" katalog sotuv narxi bo'lsa shu narx bilan sotuv (tushum) bo'lib yoziladi, bo'lmasa narxsiz. Shunday qolsinmi?
 
 ## 3. Qolgan reja (ketma-ket)

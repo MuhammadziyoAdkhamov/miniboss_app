@@ -4,6 +4,7 @@ import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../moliya/data/money_refresh.dart';
 import '../../../core/sync/offline_writer.dart';
 import '../../../data/local/database_provider.dart';
 
@@ -248,6 +249,7 @@ class ApiSaleRepository implements SaleRepository {
     _ref.invalidate(customersProvider);
     _ref.invalidate(salesProvider);
     _ref.invalidate(ordersProvider); // zakazdagi "sotilgan" soni
+    refreshMoneyViews(_ref);
   }
 
   @override

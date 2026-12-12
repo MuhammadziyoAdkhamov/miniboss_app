@@ -6,13 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/data/branch_repository.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/date_text.dart';
-import '../../../../core/utils/format.dart';
 import '../../../../core/widgets/kit.dart';
 import '../../../../core/widgets/ui.dart';
 import '../../../ish_yozish/data/work_repository.dart';
-import '../../../oylik/data/salary_repository.dart';
-import '../../../xodimlar/data/staff_repository.dart';
 import 'home_rows.dart';
 
 /// Boshqaruvchi qaysi filialda ishlashi (sarlavha ostida belgi).
@@ -87,50 +83,6 @@ class ManagerList extends ConsumerWidget {
         if (admin) ordersRow(context, ref),
         fabricRow(context, ref),
         expensesRow(context, ref),
-      ],
-    );
-  }
-}
-
-/// Boshqaruvchi: o'z ishchilarining shu 15 kunlik davrdagi ishi va oyligi
-/// (oylik berishda qo'l ostida bo'lsin). Server ruxsat bermasa ko'rinmaydi.
-class BranchSalary extends ConsumerWidget {
-  const BranchSalary({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final periods = ref.watch(periodsProvider).value;
-    final mine = ref.watch(branchStaffProvider).value;
-    if (periods == null || periods.isEmpty || mine == null) {
-      return const SizedBox.shrink();
-    }
-    final today = tashkentToday();
-    final current = periods.firstWhere(
-      (p) => !today.isBefore(p.start) && !today.isAfter(p.end),
-      orElse: () => periods.first,
-    );
-    final report = ref.watch(salaryReportProvider(current.id)).value;
-    if (report == null) return const SizedBox.shrink();
-    final ids = {for (final m in mine) m.id};
-    final rows =
-        report.rows
-            .where((r) => ids.contains(r.workerId) && r.pieces > 0)
-            .toList()
-          ..sort((a, b) => b.total.compareTo(a.total));
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return GroupSection(
-      title: '${l.salary} · ${rangeLabel(context, current.start, current.end)}',
-      children: [
-        for (final r in rows)
-          // Narx hali qo'yilmagan bo'lsa "0 so'm" emas, faqat soni chiqadi.
-          r.total.toDouble() > 0
-              ? GroupRow(
-                  title: context.tr(r.fio),
-                  subtitle: l.pcs(r.pieces),
-                  value: somText(context, r.total),
-                )
-              : GroupRow(title: context.tr(r.fio), value: l.pcs(r.pieces)),
       ],
     );
   }

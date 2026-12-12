@@ -72,7 +72,6 @@ class HomeScreen extends ConsumerWidget {
             Role.boshqaruvchi => [
               if (user.branch case final b?) BranchBadge(branch: b),
               const StageChain(),
-              const BranchSalary(),
               const ManagerList(admin: false),
             ],
             Role.sotuvchi => const [SellerSection()],

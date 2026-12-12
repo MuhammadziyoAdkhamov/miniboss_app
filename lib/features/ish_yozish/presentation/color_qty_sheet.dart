@@ -562,6 +562,11 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                           over: over,
                           onChanged: () => setState(() {}),
                         ),
+                        const SizedBox(height: AppSpace.sm),
+                        _QuickAdd(
+                          controller: _qty,
+                          onChanged: () => setState(() {}),
+                        ),
                         if (_multi && _colors.length > 1) ...[
                           for (final id in _colors)
                             _ColorQtyRow(
@@ -639,8 +644,9 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                                 ),
                                 child: Text(
                                   l.fabricPerPiece(
-                                    (usedKg.toDouble() / total)
-                                        .toStringAsFixed(3),
+                                    (usedKg.toDouble() / total).toStringAsFixed(
+                                      3,
+                                    ),
                                   ),
                                   style: TextStyle(
                                     fontSize: AppFont.bodyLarge,

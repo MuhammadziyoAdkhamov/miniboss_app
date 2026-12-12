@@ -2017,6 +2017,12 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get openModelInfo => 'Model maʼlumoti';
+
+  @override
+  String get discardChangesQuestion => 'Saqlanmagan o‘zgarishlar o‘chsinmi?';
+
+  @override
+  String get discardChanges => 'Chiqish';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -4026,4 +4032,10 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get openModelInfo => 'Модел маълумоти';
+
+  @override
+  String get discardChangesQuestion => 'Сақланмаган ўзгаришлар ўчсинми?';
+
+  @override
+  String get discardChanges => 'Чиқиш';
 }

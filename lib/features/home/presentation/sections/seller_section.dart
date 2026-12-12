@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/data/catalog_repository.dart';
+import '../../../../core/models/catalog.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/format.dart';
@@ -24,7 +25,7 @@ class SellerSection extends ConsumerWidget {
     final stockAsync = ref.watch(stockProvider);
     final stock = stockAsync.value ?? const <StockRow>[];
     // Komplektda (qismlar yig'indisi emas) — bos ekranidagi son bilan bir xil.
-    final grouped = stockSetsByColor(stock);
+    final lines = readyStockLines(stock);
     final today = tashkentToday();
     final soldToday = saleSetCount(
       (ref.watch(salesProvider).value ?? const <SaleRecord>[]).where(
@@ -51,20 +52,21 @@ class SellerSection extends ConsumerWidget {
                       () => ref.invalidate(stockProvider),
                     )
                   : GroupRow(title: l.loading)
-            else if (grouped.isEmpty)
+            else if (lines.isEmpty)
               GroupRow(
                 icon: CupertinoIcons.tray,
                 iconColor: AppColors.gray,
                 title: l.stockEmpty,
               ),
-            for (final MapEntry(key: (model, color), value: qty)
-                in grouped.entries)
+            for (final line in lines)
               GroupRow(
-                title: catalog == null ? '' : context.tr(catalog.model(model)),
-                subtitle: catalog == null || color == null
+                title: catalog == null
+                    ? ''
+                    : context.tr(catalog.model(line.model)),
+                subtitle: catalog == null
                     ? null
-                    : context.tr(catalog.color(color)),
-                value: l.pcsShort(qty),
+                    : _lineNote(context, catalog, line.color, line.type),
+                value: l.pcsShort(line.quantity),
               ),
           ],
         ),
@@ -99,4 +101,13 @@ class SellerSection extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "Qora · Shim" — rang va (juftlashmagan bo'lsa) qism nomi.
+String? _lineNote(BuildContext context, Catalog c, int? color, int? type) {
+  final parts = [
+    if (color != null) c.color(color),
+    if (type != null) c.type(type),
+  ];
+  return parts.isEmpty ? null : parts.map(context.tr).join(' · ');
 }

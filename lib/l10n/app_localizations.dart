@@ -3713,6 +3713,18 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Модел маълумоти'**
   String get openModelInfo;
+
+  /// No description provided for @discardChangesQuestion.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сақланмаган ўзгаришлар ўчсинми?'**
+  String get discardChangesQuestion;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Чиқиш'**
+  String get discardChanges;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

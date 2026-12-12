@@ -721,5 +721,7 @@
   "tarkibRequired": "Нарх учун комплект таркибини танланг (масалан, Кофта + Шим)",
   "modelPrices": "Нархлар",
   "tarkibFirstHint": "Аввал модел маълумотида комплект таркибини танланг",
-  "openModelInfo": "Модел маълумоти"
+  "openModelInfo": "Модел маълумоти",
+  "discardChangesQuestion": "Сақланмаган ўзгаришлар ўчсинми?",
+  "discardChanges": "Чиқиш"
 }

@@ -8,6 +8,9 @@ import 'package:image_picker/image_picker.dart' show XFile;
 
 import 'package:uuid/uuid.dart';
 
+import '../../sotuv/data/sale_repository.dart';
+import '../../ombor/data/fabric_repository.dart';
+import '../../moliya/data/money_refresh.dart';
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
@@ -1115,6 +1118,10 @@ void refreshWorkLists(Ref ref) {
   ref.invalidate(mySalaryProvider);
   ref.invalidate(ordersProvider);
   ref.invalidate(orderProvider);
+  // Qadoqlash — tayyor mahsulot qoldig'i, bichuv — mato qoldig'i.
+  ref.invalidate(stockProvider);
+  ref.invalidate(fabricsProvider);
+  refreshMoneyViews(ref);
 }
 
 /// Navbatda turgan (serverga hali yetmagan) ish yozuvi amali: yangi yozuv

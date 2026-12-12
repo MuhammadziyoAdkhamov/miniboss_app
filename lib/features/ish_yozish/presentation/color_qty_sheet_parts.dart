@@ -416,6 +416,48 @@ class _AddChip extends StatelessWidget {
 }
 
 /// Asosiy son maydoni: katta raqam, ko'p yozilsa — qizil hoshiya.
+/// Tez qo'shish: +10 / +14 / +15 sonni ustiga qo'shadi (pachka sanog'i).
+class _QuickAdd extends StatelessWidget {
+  const _QuickAdd({required this.controller, required this.onChanged});
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  void _add(int n) {
+    final sum = (int.tryParse(controller.text) ?? 0) + n;
+    // Maydon 5 xonagacha.
+    controller.text = '${sum > 99999 ? 99999 : sum}';
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final (i, n) in const [10, 14, 15].indexed) ...[
+        if (i > 0) const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: OutlinedButton(
+            key: ValueKey('quick_$n'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, kMinTap),
+            ),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              _add(n);
+            },
+            child: Text(
+              '+$n',
+              style: const TextStyle(
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
 class _QtyField extends StatelessWidget {
   const _QtyField({
     required this.controller,
@@ -735,9 +777,7 @@ class _CutFields extends StatelessWidget {
             return Wrap(
               spacing: AppSpace.md,
               runSpacing: AppSpace.md,
-              children: [
-                for (final f in fields) SizedBox(width: w, child: f),
-              ],
+              children: [for (final f in fields) SizedBox(width: w, child: f)],
             );
           },
         ),
