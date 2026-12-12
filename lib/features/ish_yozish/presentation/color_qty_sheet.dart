@@ -66,7 +66,8 @@ typedef WorkItemResult = ({
 });
 
 /// "+" bosilganda qism, rang va sonni so'raydi. Bichuvda ([cutting]) qavat
-/// hisobi ham: 1 qavatdagi dona × qavat soni = taxminiy son.
+/// hisobi ham: 1 qavatdagi dona × qavat soni = taxminiy son. [colorId] —
+/// yangi yozuvda oldindan tanlangan rang (kartadagi "+" dan).
 ///
 /// Tartib: model → (zakaz) → qism → rang → son → qo'shimchalar. Saqlash
 /// tugmasi pastda qotib turadi va klaviatura ochilsa uning ustiga chiqadi.
@@ -77,6 +78,7 @@ Future<WorkItemResult?> askWorkItem(
   ColorQty? initial,
   bool cutting = false,
   Department? department,
+  int? colorId,
 }) => showModalBottomSheet<WorkItemResult>(
   context: context,
   isScrollControlled: true,
@@ -88,6 +90,7 @@ Future<WorkItemResult?> askWorkItem(
     initial: initial,
     cutting: cutting,
     department: department,
+    presetColor: colorId,
   ),
 );
 
@@ -98,6 +101,7 @@ class _ColorQtySheet extends ConsumerStatefulWidget {
     required this.cutting,
     this.initial,
     this.department,
+    this.presetColor,
   });
   final Catalog catalog;
   final int modelId;
@@ -107,12 +111,17 @@ class _ColorQtySheet extends ConsumerStatefulWidget {
   /// Ishchining bo'limi: oldingi bosqichdan kelgani va qoldiq shundan.
   final Department? department;
 
+  /// Kartadagi "+" dan: kartaning rangi oldindan tanlangan (almashtirsa bo'ladi).
+  final int? presetColor;
+
   @override
   ConsumerState<_ColorQtySheet> createState() => _ColorQtySheetState();
 }
 
 class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
-  late int? _color = widget.initial?.colorId;
+  late int? _color = widget.initial == null
+      ? widget.presetColor
+      : widget.initial!.colorId;
   late int? _type = widget.initial?.typeId == null
       ? (widget.catalog.types.length == 1
             ? widget.catalog.types.single.id

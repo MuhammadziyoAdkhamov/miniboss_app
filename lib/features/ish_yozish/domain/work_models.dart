@@ -105,6 +105,82 @@ List<WorkEntry> collapseSets(
 int setCount(Iterable<WorkEntry> entries) =>
     collapseSets(entries).fold(0, (a, e) => a + e.quantity);
 
+/// "+" bilan qo'shilayotgan ish ([d]) qaysi mavjud yozuvga qo'shilishi kerak:
+/// shu kuni ([day]) xuddi shu ishchi, bo'lim, model, qism, rang, razmer,
+/// zakaz, izoh va holatdagi yozuv — yangi katak ochilmaydi, soni oshadi.
+/// Birlashmaydi: navbatdagi (serverga hali yetmagan), brakli/tuzatilgan,
+/// bichuv tafsiloti, mato yoki marker rasmi bor yozuv va bichuv kesishi
+/// ([WorkDraft.cutGroup] — mato tannarxi shu kesish bo'yicha taqsimlanadi).
+/// [writerId] berilsa — faqat shu foydalanuvchi yozgani (boshqaruvchi
+/// boshqaning yozuvini o'zgartira olmaydi).
+WorkEntry? mergeTarget(
+  Iterable<WorkEntry> entries,
+  WorkDraft d, {
+  required DateTime day,
+  int? writerId,
+}) {
+  if (d.cut != null || d.fabricId != null || d.cutGroup != null) return null;
+  // Holat va izoh yozuvdagidek o'qilsin ([WorkEntry.inProgress], [note]).
+  final draft = WorkEntry(
+    id: 0,
+    date: day,
+    workerId: d.workerId,
+    departmentId: d.departmentId,
+    modelId: d.modelId,
+    typeId: d.typeId,
+    quantity: d.quantity,
+    note: d.note,
+  );
+  for (final e in entries) {
+    if (!e.pending &&
+        e.date == day &&
+        e.workerId == d.workerId &&
+        e.departmentId == d.departmentId &&
+        e.modelId == d.modelId &&
+        e.typeId == d.typeId &&
+        e.colorId == d.colorId &&
+        e.sizeId == d.sizeId &&
+        e.orderId == d.orderId &&
+        e.inProgress == draft.inProgress &&
+        (e.note ?? '') == (draft.note ?? '') &&
+        e.cut == null &&
+        e.fabricUse == null &&
+        e.marker == null &&
+        e.defects == 0 &&
+        e.repaired == 0 &&
+        (writerId == null || e.writerId == writerId)) {
+      return e;
+    }
+  }
+  return null;
+}
+
+/// Kartadagi bitta qism yozuvlariga yangi jami [target]: bitta yozuv bo'lsa —
+/// o'shanga. Bir nechta bo'lsa (eski takrorlar, masalan 30 + 90), farq eng
+/// yangisiga qo'shiladi yoki eng yangisidan boshlab ayriladi; 0 ga tushgani
+/// o'chiriladi (qiymati null). Faqat o'zgaradigan yozuvlar qaytadi.
+Map<int, int?> splitPartQty(List<WorkEntry> part, int target) {
+  if (part.isEmpty) return const {};
+  if (part.length == 1) {
+    return part.single.quantity == target ? const {} : {part.single.id: target};
+  }
+  final newest = [...part]..sort((a, b) => b.id.compareTo(a.id));
+  final total = part.fold(0, (a, e) => a + e.quantity);
+  final delta = target - total;
+  if (delta == 0) return const {};
+  if (delta > 0) return {newest.first.id: newest.first.quantity + delta};
+  final out = <int, int?>{};
+  var cut = -delta;
+  for (final e in newest) {
+    if (cut <= 0) break;
+    final take = cut < e.quantity ? cut : e.quantity;
+    final left = e.quantity - take;
+    out[e.id] = left == 0 ? null : left;
+    cut -= take;
+  }
+  return out;
+}
+
 class WorkEntry {
   const WorkEntry({
     required this.id,

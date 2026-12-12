@@ -331,6 +331,24 @@ class _Job {
   final List<WorkEntry> entries;
   WorkEntry get first => entries.first;
   int get quantity => setCount(entries);
+
+  /// Qism (va razmer) bo'yicha yozuvlar; rang kartada bitta. Bir qismda bir
+  /// nechta yozuv bo'lishi mumkin (eski takrorlar, bichuvda alohida
+  /// kesishlar): kartada ular bitta son.
+  Map<(int, int?), List<WorkEntry>> get byPart {
+    final out = <(int, int?), List<WorkEntry>>{};
+    for (final e in entries) {
+      out.putIfAbsent((e.typeId, e.sizeId), () => []).add(e);
+    }
+    return out;
+  }
+
+  /// Brak yoziladigan yozuv: har qismning eng kattasi (takrorlarda brak bir
+  /// marta ayrilsin).
+  Set<int> get defectCarriers => {
+    for (final part in byPart.values)
+      part.reduce((a, b) => b.quantity > a.quantity ? b : a).id,
+  };
 }
 
 class _WorkerDayState extends ConsumerState<_WorkerDay> {
@@ -448,18 +466,23 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
         stageGroupOf(dept, mainStages(all)) == StageKind.cutting;
   }
 
+  /// Yangi ish. [colorId] — kartadagi "+" dan: shu kartaning rangi oldindan
+  /// tanlanadi. Shu kuni xuddi shunday qism va rangli yozuv bo'lsa, yangisi
+  /// ochilmaydi — o'shaning soni oshadi ([mergeTarget]).
   Future<void> _add(
     BuildContext context,
     WidgetRef ref,
     Catalog c,
-    int modelId,
-  ) async {
+    int modelId, {
+    int? colorId,
+  }) async {
     final r = await askWorkItem(
       context,
       catalog: c,
       modelId: modelId,
       cutting: _isCutting(ref),
       department: _dept(_departments(ref)),
+      colorId: colorId,
     );
     if (r == null || !context.mounted) return;
     final department = _dept(_departments(ref));
@@ -494,6 +517,27 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
         cutGroup: cutGroup,
         fabricId: fabricId,
       );
+      // Bir xil qism + rang + holat (shu kun, shu ishchi): mavjud yozuv soni
+      // oshadi, yangi katak ochilmaydi. Qoldiq tekshiruvi o'zgarmaydi: mavjud
+      // yozuv qoldiqda allaqachon hisoblangan, oynada faqat qo'shilgani
+      // tekshiriladi. Ish haqini server har yozuv bo'yicha hisoblaydi —
+      // 30 + 90 bitta 120 bilan bir xil.
+      final day = tashkentToday();
+      final auth = ref.read(authProvider);
+      final ownOnly =
+          auth is AuthLoggedIn && auth.user.role == Role.boshqaruvchi
+          ? auth.user.id
+          : null;
+      final current = [...?ref.read(workerEntriesProvider(_range)).value];
+      Future<int?> save(WorkDraft d) async {
+        final same = mergeTarget(current, d, day: day, writerId: ownOnly);
+        if (same == null) return repo.addEntry(d);
+        final merged = same.copyWith(quantity: same.quantity + d.quantity);
+        current[current.indexOf(same)] = merged;
+        await repo.updateEntry(same.id, quantity: merged.quantity);
+        return same.id;
+      }
+
       int? id;
       QueuedWrite? queued;
       final first = draft(
@@ -506,7 +550,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
         _ => null,
       };
       try {
-        id = await repo.addEntry(
+        id = await save(
           tag == null ? first : first.withNote('${first.note ?? ''} $tag'),
         );
       } on QueuedWrite catch (q) {
@@ -522,7 +566,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
           for (final t in [r.typeId, ...r.extraTypeIds]) draft(t, color: col),
       ]) {
         try {
-          await repo.addEntry(d);
+          await save(d);
         } on QueuedWrite catch (q) {
           queued ??= q;
         }
@@ -631,6 +675,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
     // Qabul qilishda: nechtasi brak? Yaroqlisi keyingi bosqichga o'tadi va
     // ish haqi shunga; brak foydadan alohida ayriladi.
     var defects = 0;
+    final carriers = job.defectCarriers;
     if (!mounted) return;
     if (!inProgress) {
       final l = context.l10n;
@@ -644,7 +689,10 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
       );
       if (text == null || !mounted) return;
       defects = int.tryParse(text.trim()) ?? 0;
-      final most = job.entries.map((e) => e.quantity).reduce(math.min);
+      final most = job.entries
+          .where((e) => carriers.contains(e.id))
+          .map((e) => e.quantity)
+          .reduce(math.min);
       if (defects < 0 || defects >= most) {
         context.toast(l.defectsTooMany(most));
         return;
@@ -655,10 +703,11 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
     }
     await _each(job, (repo, e) {
       final note = e.note ?? '';
+      final carrier = carriers.contains(e.id);
       return repo.updateEntry(
         e.id,
-        quantity: defects > 0 ? e.quantity - defects : null,
-        defects: inProgress ? null : defects,
+        quantity: defects > 0 && carrier ? e.quantity - defects : null,
+        defects: inProgress ? null : (carrier ? defects : 0),
         note: [
           if (inProgress) progressMark,
           note,
@@ -679,8 +728,44 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
       digitsOnly: true,
     );
     final n = int.tryParse(text ?? '') ?? 0;
-    if (n <= 0 || !mounted || !await _keepsChain(job, n)) return;
-    await _each(job, (repo, e) => repo.updateEntry(e.id, quantity: n));
+    if (n <= 0 || !mounted) return;
+    // Har qism jami n bo'ladi; bir qismda bir nechta yozuv bo'lsa farq eng
+    // yangisiga yoziladi (hammasiga n emas — aks holda son ikki barobar).
+    final changes = <int, int?>{
+      for (final part in job.byPart.values) ...splitPartQty(part, n),
+    };
+    if (changes.isEmpty || !await _keepsChainFor(changes)) return;
+    await _each(
+      _Job([
+        for (final e in job.entries)
+          if (changes.containsKey(e.id)) e,
+      ]),
+      (repo, e) async {
+        final q = changes[e.id];
+        if (q != null) return repo.updateEntry(e.id, quantity: q);
+        await repo.deleteEntry(e.id);
+        await returnFabric(ref, e);
+      },
+    );
+  }
+
+  /// [_keepsChain] yozuv bo'yicha: yangi son (null — o'chadi) keyingi bo'lim
+  /// shu yozuvdan olganidan kam bo'lmasin.
+  Future<bool> _keepsChainFor(Map<int, int?> changes) async {
+    final StockChain chain;
+    try {
+      chain = await ref.read(stockChainProvider.future);
+    } on Object {
+      return true;
+    }
+    for (final MapEntry(:key, :value) in changes.entries) {
+      final taken = chain.passedOf(key);
+      if ((value ?? 0) < taken) {
+        if (mounted) context.toast(context.l10n.chainTaken(taken));
+        return false;
+      }
+    }
+    return true;
   }
 
   String _parts(Catalog c, _Job job) =>
@@ -828,6 +913,12 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
             CatalogItem(e.modelId, c.model(e.modelId)),
       ),
       onEditQty: () => _changeQty(job),
+      // "+" — shu modelga yana qism/rang/son (yangi ish "Jarayonda" bo'ladi,
+      // shuning uchun faqat jarayondagi kartada).
+      onAdd: e.inProgress
+          ? () => _add(context, ref, c, e.modelId, colorId: e.colorId)
+          : null,
+      addTooltip: l.addWork,
     );
   }
 

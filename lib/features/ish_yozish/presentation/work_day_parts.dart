@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Divider, IconButton, InkWell, Material;
+import 'package:flutter/material.dart'
+    show Divider, IconButton, InkWell, Material, Tooltip;
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -200,7 +201,7 @@ class DayHeader extends StatelessWidget {
 
 /// Ishchining bitta ish kartasi. Tartib: model → qismlar → rang va son →
 /// holat. Bosish — holat/o'chirish, uzun bosish — modelni tahrirlash,
-/// qalam — sonini o'zgartirish.
+/// qalam — sonini o'zgartirish, "+" ([onAdd]) — shu modelga yana ish.
 class JobCard extends StatelessWidget {
   const JobCard({
     super.key,
@@ -215,6 +216,8 @@ class JobCard extends StatelessWidget {
     required this.onLongPress,
     required this.onEditQty,
     this.color,
+    this.onAdd,
+    this.addTooltip,
   });
 
   /// "MODEL: ..." sarlavhasi.
@@ -235,6 +238,10 @@ class JobCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onEditQty;
+
+  /// Shu modelga qism, rang va son qo'shish (null — "+" ko'rinmaydi).
+  final VoidCallback? onAdd;
+  final String? addTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -369,15 +376,54 @@ class JobCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpace.md),
-              // 3. Holat.
-              Align(
-                alignment: Alignment.centerLeft,
-                child: WorkStatePill(text: state, inProgress: inProgress),
+              // 3. Holat; o'ngda "+" (shu modelga yana ish).
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpace.md),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: WorkStatePill(text: state, inProgress: inProgress),
+                    ),
+                    if (onAdd != null) ...[
+                      const Spacer(),
+                      _AddButton(tooltip: addTooltip, onTap: onAdd!),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Kartadagi "+": och ko'k kvadrat, bosiladigan joy 48×48.
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.onTap, this.tooltip});
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final button = Material(
+      color: p.accent.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          width: kMinTap,
+          height: kMinTap,
+          child: Icon(CupertinoIcons.add, size: AppIcon.lg, color: p.accent),
+        ),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip, child: button);
   }
 }
