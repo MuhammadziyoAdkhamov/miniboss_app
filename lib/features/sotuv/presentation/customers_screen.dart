@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
@@ -23,7 +24,9 @@ class CustomersScreen extends ConsumerWidget {
     if (name == null || name.length < 2) return;
     try {
       await ref.read(saleRepositoryProvider).addCustomer(name);
-      if (context.mounted) ref.invalidate(customersProvider);
+      if (!context.mounted) return;
+      ref.invalidate(customersProvider);
+      context.toast(l.saved);
     } catch (e) {
       if (context.mounted) context.toastError(e);
     }
@@ -70,6 +73,7 @@ class CustomersScreen extends ConsumerWidget {
         ))?.trim();
         if (name == null || name.length < 2) return;
         await repo.renameCustomer(c.id, name);
+        if (context.mounted) context.toast(l.saved);
       } else {
         if (!await confirmDialog(
               context,
@@ -95,22 +99,32 @@ class CustomersScreen extends ConsumerWidget {
     return AppShell(
       title: l.customers,
       activePath: Routes.customers,
-      actions: [
-        IconButton(
-          tooltip: l.newCustomer,
-          onPressed: () => _add(context, ref),
-          icon: const Icon(CupertinoIcons.person_add),
-        ),
-      ],
+      // Asosiy amal pastda — bosh barmoq yetadigan joyda.
+      fab: FloatingActionButton.extended(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(CupertinoIcons.person_add),
+        label: Text(l.newCustomer),
+      ),
       child: AsyncValueView(
         value: customers,
         onRetry: () => ref.invalidate(customersProvider),
         builder: (list) => PageList(
           onRefresh: () => ref.invalidate(customersProvider),
+          withFab: true,
           children: [
             if (list.isEmpty)
               const EmptyState(icon: CupertinoIcons.person_3)
-            else
+            else ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                child: Text(
+                  l.holdToEdit,
+                  style: TextStyle(
+                    fontSize: AppFont.caption,
+                    color: context.appPalette.muted,
+                  ),
+                ),
+              ),
               GroupSection(
                 children: [
                   for (final Customer c in list)
@@ -123,6 +137,7 @@ class CustomersScreen extends ConsumerWidget {
                     ),
                 ],
               ),
+            ],
           ],
         ),
       ),
