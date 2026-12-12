@@ -34,6 +34,7 @@ import '../../features/catalog/presentation/models_screen.dart';
 import '../../features/catalog/presentation/photos_screen.dart';
 import '../../features/ish_yozish/presentation/worker_history_screen.dart';
 import '../../features/hisobot/presentation/analytics_screen.dart';
+import '../../features/home/presentation/boss_overview.dart';
 import 'routes.dart';
 
 export 'routes.dart';
@@ -76,6 +77,8 @@ const _access = <String, Set<Role>>{
   Routes.sewing: _writers,
   Routes.packaging: _writers,
   Routes.models: _writers,
+  // '/filiallar/:id' ham shu qoida bilan (prefiks).
+  Routes.branches: {Role.bos},
 };
 
 bool _allowed(String loc, Role role) {
@@ -200,6 +203,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.photos, builder: (_, _) => const PhotosScreen()),
       GoRoute(path: Routes.models, builder: (_, _) => const ModelsScreen()),
+      GoRoute(path: Routes.branches, builder: (_, _) => const BranchesScreen()),
+      GoRoute(
+        path: Routes.branchPattern,
+        builder: (_, s) => BranchScreen(id: _id(s)),
+      ),
     ],
   );
 });

@@ -3467,6 +3467,120 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Интернет бор — «Қайта уриниш»ни босинг'**
   String get outboxOnlineHint;
+
+  /// No description provided for @branchesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Филиаллар'**
+  String get branchesTitle;
+
+  /// No description provided for @moneyTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Пул'**
+  String get moneyTitle;
+
+  /// No description provided for @salesAndStock.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Сотув ва омбор'**
+  String get salesAndStock;
+
+  /// No description provided for @duesTitle.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ойлик, қарз, заказлар'**
+  String get duesTitle;
+
+  /// No description provided for @stageCutDone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Бичилди'**
+  String get stageCutDone;
+
+  /// No description provided for @stageSewnDone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тикилди'**
+  String get stageSewnDone;
+
+  /// No description provided for @stagePackedDone.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қадоқланди'**
+  String get stagePackedDone;
+
+  /// No description provided for @fabricWarehouse.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мато омбори'**
+  String get fabricWarehouse;
+
+  /// No description provided for @overdueOrdersLabel.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Кечиккан заказлар'**
+  String get overdueOrdersLabel;
+
+  /// No description provided for @customerDebts.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Мижозлар қарзи'**
+  String get customerDebts;
+
+  /// No description provided for @dataMissing.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Юкланмади: {parts}'**
+  String dataMissing(Object parts);
+
+  /// No description provided for @partSalesReport.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'сотув ҳисоботи'**
+  String get partSalesReport;
+
+  /// No description provided for @partFabricReport.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'мато ҳисоботи'**
+  String get partFabricReport;
+
+  /// No description provided for @partFabricMoves.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'мато кирими'**
+  String get partFabricMoves;
+
+  /// No description provided for @partSalaryPayments.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'ойлик тўловлари'**
+  String get partSalaryPayments;
+
+  /// No description provided for @partDebts.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'қарзлар'**
+  String get partDebts;
+
+  /// No description provided for @partPurchases.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бозорлик'**
+  String get partPurchases;
+
+  /// No description provided for @staffAndSalary.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ходимлар ва ойлик'**
+  String get staffAndSalary;
+
+  /// No description provided for @productionStagesHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ҳар босқич алоҳида: шу даврда қабул қилинган комплект сони.'**
+  String get productionStagesHint;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

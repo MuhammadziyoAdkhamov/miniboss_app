@@ -1887,6 +1887,66 @@ class AppL10nUz extends AppL10n {
 
   @override
   String get outboxOnlineHint => 'Internet bor — «Qayta urinish»ni bosing';
+
+  @override
+  String get branchesTitle => 'Filiallar';
+
+  @override
+  String get moneyTitle => 'Pul';
+
+  @override
+  String get salesAndStock => 'Sotuv va ombor';
+
+  @override
+  String get duesTitle => 'Oylik, qarz, zakazlar';
+
+  @override
+  String get stageCutDone => 'Bichildi';
+
+  @override
+  String get stageSewnDone => 'Tikildi';
+
+  @override
+  String get stagePackedDone => 'Qadoqlandi';
+
+  @override
+  String get fabricWarehouse => 'Mato ombori';
+
+  @override
+  String get overdueOrdersLabel => 'Kechikkan zakazlar';
+
+  @override
+  String get customerDebts => 'Mijozlar qarzi';
+
+  @override
+  String dataMissing(Object parts) {
+    return 'Yuklanmadi: $parts';
+  }
+
+  @override
+  String get partSalesReport => 'sotuv hisoboti';
+
+  @override
+  String get partFabricReport => 'mato hisoboti';
+
+  @override
+  String get partFabricMoves => 'mato kirimi';
+
+  @override
+  String get partSalaryPayments => 'oylik toʻlovlari';
+
+  @override
+  String get partDebts => 'qarzlar';
+
+  @override
+  String get partPurchases => 'bozorlik';
+
+  @override
+  String get staffAndSalary => 'Xodimlar va oylik';
+
+  @override
+  String get productionStagesHint =>
+      'Har bosqich alohida: shu davrda qabul qilingan komplekt soni.';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -3766,4 +3826,64 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get outboxOnlineHint => 'Интернет бор — «Қайта уриниш»ни босинг';
+
+  @override
+  String get branchesTitle => 'Филиаллар';
+
+  @override
+  String get moneyTitle => 'Пул';
+
+  @override
+  String get salesAndStock => 'Сотув ва омбор';
+
+  @override
+  String get duesTitle => 'Ойлик, қарз, заказлар';
+
+  @override
+  String get stageCutDone => 'Бичилди';
+
+  @override
+  String get stageSewnDone => 'Тикилди';
+
+  @override
+  String get stagePackedDone => 'Қадоқланди';
+
+  @override
+  String get fabricWarehouse => 'Мато омбори';
+
+  @override
+  String get overdueOrdersLabel => 'Кечиккан заказлар';
+
+  @override
+  String get customerDebts => 'Мижозлар қарзи';
+
+  @override
+  String dataMissing(Object parts) {
+    return 'Юкланмади: $parts';
+  }
+
+  @override
+  String get partSalesReport => 'сотув ҳисоботи';
+
+  @override
+  String get partFabricReport => 'мато ҳисоботи';
+
+  @override
+  String get partFabricMoves => 'мато кирими';
+
+  @override
+  String get partSalaryPayments => 'ойлик тўловлари';
+
+  @override
+  String get partDebts => 'қарзлар';
+
+  @override
+  String get partPurchases => 'бозорлик';
+
+  @override
+  String get staffAndSalary => 'Ходимлар ва ойлик';
+
+  @override
+  String get productionStagesHint =>
+      'Ҳар босқич алоҳида: шу даврда қабул қилинган комплект сони.';
 }

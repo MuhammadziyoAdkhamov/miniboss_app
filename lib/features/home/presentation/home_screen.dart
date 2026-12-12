@@ -41,7 +41,11 @@ class HomeScreen extends ConsumerWidget {
     if (state is! AuthLoggedIn) return const SizedBox.shrink();
     final user = state.user;
     return AppShell(
-      title: dayHeading(context, tashkentToday()),
+      // Bos sahifasida aniq sana (yili bilan) tanadagi sarlavhada —
+      // tepada takrorlanmaydi.
+      title: user.role == Role.bos
+          ? context.l10n.appTitle
+          : dayHeading(context, tashkentToday()),
       activePath: Routes.home,
       child: PageList(
         spacing: kHomeGap,

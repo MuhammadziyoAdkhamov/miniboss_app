@@ -19,9 +19,12 @@ class _Process extends ConsumerWidget {
       value: ref.watch(processProvider(q)),
       onRetry: () => ref.invalidate(processProvider(q)),
       builder: (all) {
+        // Bo'limlarda filial bo'lmasa (demo) — hammasi shu filialniki:
+        // sonlar baribir serverda filial bo'yicha ajratilgan.
+        final split = depts.any((d) => d.branchId != null);
         final byId = {
           for (final d in depts)
-            if (branch == null || d.branchId == branch) d.id: d,
+            if (branch == null || !split || d.branchId == branch) d.id: d,
         };
         int order(Department d) => chainStepOf(d)?.index ?? 99;
         // model → bosqich nomi → (ishda, tayyor, tartib). Server komplekt
@@ -143,11 +146,11 @@ class _ProcessCard extends StatelessWidget {
   }
 }
 
-/// Filiallar bo'yicha ish: har filial — bitta karta, ichida Bichuv, Tikuv,
-/// Upakovka (asosiy bo'limlar) — har biri alohida katakda. Bosqichlar
-/// yig'indisi (umumiy dona) ko'rsatilmaydi. Tarkib (kostyum+kofta) bitta
-/// sanaladi, "Jarayonda" ish sanalmaydi. Karta bosilsa — filialning barcha
-/// bo'limlari.
+/// Filiallar bo'yicha ish ("Filiallar" sahifasi): har filial — bitta karta,
+/// ichida Bichuv, Tikuv, Upakovka (asosiy bo'limlar) — har biri alohida
+/// katakda. Bosqichlar yig'indisi (umumiy dona) ko'rsatilmaydi. Tarkib
+/// (kostyum+kofta) bitta sanaladi, "Jarayonda" ish sanalmaydi. Karta
+/// bosilsa — filial sahifasi (to'liq tahlil).
 class _BranchTable extends ConsumerWidget {
   const _BranchTable();
 
@@ -202,7 +205,7 @@ class _BranchTable extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionTitle(l.productionByBranch),
-            for (final (i, (name, _, list)) in rows.indexed) ...[
+            for (final (i, (name, id, list)) in rows.indexed) ...[
               if (i > 0) const SizedBox(height: AppSpace.sm),
               _BranchCard(
                 name: name,
@@ -216,18 +219,12 @@ class _BranchTable extends ConsumerWidget {
                       },
                     ),
                 ],
-                onTap: () => showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  builder: (_) => _BranchSheet(
-                    name: name,
-                    rows: [
-                      for (final d in list)
-                        if (count(d) case final n when n > 0) (d, n),
-                    ],
-                  ),
-                ),
+                // Filial sahifasi: pul, ishlab chiqarish, jarayon, xodimlar.
+                // Demo'da bo'limlar filialga bo'linmagan — birinchi filial.
+                onTap: switch (id ?? branches.firstOrNull?.id) {
+                  final b? => () => context.push(Routes.branch(b)),
+                  null => null,
+                },
               ),
             ],
             _Footnote(l.branchTableHint),
@@ -249,7 +246,7 @@ class _BranchCard extends StatelessWidget {
 
   /// (bosqich nomi, son).
   final List<(String, String)> cells;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -344,58 +341,6 @@ class _BranchCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BranchSheet extends StatelessWidget {
-  const _BranchSheet({required this.name, required this.rows});
-  final String name;
-  final List<(Department, int)> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.xl,
-          0,
-          AppSpace.xl,
-          AppSpace.xl,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              name,
-              style: TextStyle(
-                fontSize: AppFont.titleLarge,
-                fontWeight: FontWeight.w800,
-                color: context.appPalette.text,
-              ),
-            ),
-            const SizedBox(height: AppSpace.md),
-            if (rows.isEmpty)
-              const EmptyState()
-            else
-              GroupSection(
-                title: l.homeDepartments,
-                children: [
-                  for (final (d, n) in rows)
-                    GroupRow(
-                      title: context.tr(d.baseName),
-                      value: l.pcsShort(n),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push(Routes.stage(d.id));
-                      },
-                    ),
-                ],
-              ),
-          ],
         ),
       ),
     );

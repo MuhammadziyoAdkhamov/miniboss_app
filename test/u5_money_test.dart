@@ -67,6 +67,34 @@ void main() {
     expect(s.profit, Decimal.fromInt(40));
   });
 
+  test('moliya: kelmagan qism foydani "—" qiladi, qarz esa faqat o‘zini', () {
+    // Faqat qarzlar kelmadi — foyda va chiqim baribir aniq.
+    final debts = FinanceSummary(
+      income: d100(),
+      fabricCost: Decimal.fromInt(10),
+      missing: const {FinancePart.debts},
+    );
+    expect(debts.profitOrNull, Decimal.fromInt(90));
+    expect(debts.debtOrNull, isNull);
+    expect(debts.profitMissing, isEmpty);
+    // Mato hisoboti kelmadi — taxminiy foyda noto'g'ri bo'lardi: null.
+    final fabric = FinanceSummary(
+      income: d100(),
+      missing: const {FinancePart.fabric},
+    );
+    expect(fabric.profitOrNull, isNull);
+    expect(fabric.expenseOrNull, isNull);
+    expect(fabric.profitMissing, {FinancePart.fabric});
+    expect(fabric.incomeOrNull, d100());
+    // Ish haqi yozuvlardan hisoblangan bo'lsa, oylik to'lovlari shart emas.
+    final paid = FinanceSummary(
+      income: d100(),
+      missing: const {FinancePart.salaryPayments},
+    ).withLabor(Decimal.fromInt(20));
+    expect(paid.profitOrNull, Decimal.fromInt(80));
+    expect(paid.cashNetOrNull, isNull);
+  });
+
   testWidgets('oylik: davrni yopish tasdiq so‘raydi, bekor — ochiq qoladi', (
     tester,
   ) async {

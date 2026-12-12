@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -14,6 +15,29 @@ import '../domain/cost_engine.dart';
 import 'profit_provider.dart';
 
 enum FinanceKind { sale, fabric, salary, purchase }
+
+/// Moliya hisobotining serverdan alohida so'rov bilan olinadigan qismlari.
+/// Bittasi xato bersa (masalan, HTTP 500), qolgani baribir ko'rsatiladi —
+/// faqat shu qismga bog'liq son "—" bo'ladi.
+enum FinancePart {
+  /// /hisobotlar/sotuv — tushum, sotilgan dona.
+  sales,
+
+  /// /hisobotlar/mato — mato xaridi summasi.
+  fabric,
+
+  /// /ombor/mato-harakatlari — daftardagi mato kirimi qatorlari.
+  fabricMoves,
+
+  /// /oylik/tolovlar — to'langan oylik.
+  salaryPayments,
+
+  /// /qarzlar — mijozlar qarzi.
+  debts,
+
+  /// /xarajatlar — bozorlik.
+  purchases,
+}
 
 class FinanceEntry {
   const FinanceEntry({
@@ -63,6 +87,7 @@ class FinanceSummary {
     this.unpricedSales = 0,
     this.labor,
     this.report,
+    this.missing = const {},
   }) : income = income ?? Decimal.zero,
        fabricCost = fabricCost ?? Decimal.zero,
        salaryPaid = salaryPaid ?? Decimal.zero,
@@ -97,6 +122,49 @@ class FinanceSummary {
   /// Aniq hisob (sotilganlar tannarxi bilan). Bo'lmasa — eski taxminiy usul.
   final ProfitReport? report;
 
+  /// Serverdan kelmagan (xato bergan) qismlar. Bo'sh — hammasi keldi.
+  final Set<FinancePart> missing;
+
+  bool lacks(FinancePart p) => missing.contains(p);
+
+  /// Ish haqi qismi noma'lum: qilingan ish hisoblanmadi va to'langan oylik
+  /// ham kelmadi.
+  bool get _laborUnknown => labor == null && lacks(FinancePart.salaryPayments);
+
+  /// Chiqimni hisoblash uchun kerak bo'lib, kelmagan qismlar. Aniq hisob
+  /// ([report]) serverda alohida hisoblanadi — unga bu qismlar kerak emas.
+  Set<FinancePart> get expenseMissing => report != null
+      ? const {}
+      : {
+          if (lacks(FinancePart.fabric)) FinancePart.fabric,
+          if (lacks(FinancePart.purchases)) FinancePart.purchases,
+          if (_laborUnknown) FinancePart.salaryPayments,
+        };
+
+  /// Foydani hisoblash uchun kerak bo'lib, kelmagan qismlar.
+  Set<FinancePart> get profitMissing => report != null
+      ? const {}
+      : {if (lacks(FinancePart.sales)) FinancePart.sales, ...expenseMissing};
+
+  /// Pul oqimi uchun kerak bo'lib, kelmagan qismlar.
+  Set<FinancePart> get cashMissing => {
+    for (final p in const [
+      FinancePart.sales,
+      FinancePart.fabric,
+      FinancePart.salaryPayments,
+      FinancePart.purchases,
+    ])
+      if (lacks(p)) p,
+  };
+
+  /// Biror qism kelmagan bo'lsa — null (noto'g'ri son ko'rsatilmaydi).
+  Decimal? get incomeOrNull => lacks(FinancePart.sales) ? null : income;
+  Decimal? get expenseOrNull => expenseMissing.isEmpty ? expense : null;
+  Decimal? get profitOrNull => profitMissing.isEmpty ? profit : null;
+  Decimal? get cashNetOrNull => cashMissing.isEmpty ? cashNet : null;
+  Decimal? get debtOrNull => lacks(FinancePart.debts) ? null : debt;
+  int? get salesPiecesOrNull => lacks(FinancePart.sales) ? null : salesPieces;
+
   /// Foydadan ayriladigan chiqim: sotilganlar tannarxi + xarajatlar + brak.
   /// Mato xaridi va oylik to'lovi bu yerga emas, pul oqimiga kiradi.
   Decimal get expense => switch (report) {
@@ -124,6 +192,7 @@ class FinanceSummary {
     unpricedSales: unpricedSales,
     labor: labor,
     report: report,
+    missing: missing,
   );
 
   FinanceSummary withLabor(Decimal? labor) => FinanceSummary(
@@ -140,6 +209,7 @@ class FinanceSummary {
     unpricedSales: unpricedSales,
     labor: labor,
     report: report,
+    missing: missing,
   );
   Decimal get profit => report?.profit ?? income - expense;
 }
@@ -168,33 +238,80 @@ class FinanceRepository {
   Future<FinanceSummary> load(FinanceRange r, FinancePeriod period) => apiCall(
     () async {
       final q = {'dan': apiDate(r.from), 'gacha': apiDate(r.to)};
-      final sales =
-          (await _dio.get('/hisobotlar/sotuv', queryParameters: q)).data
-              as Map<String, dynamic>;
-      final fabric =
-          (await _dio.get('/hisobotlar/mato', queryParameters: q)).data
-              as Map<String, dynamic>;
-      final moves = asRows(
-        (await _dio.get(
-          '/ombor/mato-harakatlari',
-          queryParameters: {...q, 'harakat_turi': 'kirim', 'limit': 500},
-        )).data,
-      );
-      final pays = asRows((await _dio.get('/oylik/tolovlar')).data);
-      final debts = asRows(
-        (await _dio.get(
-          '/qarzlar',
-          queryParameters: {'faqat_qarzdorlar': true},
-        )).data,
-      );
-      final eq = expenseQuery(period, r);
-      var bought = const <Expense>[];
-      try {
-        bought = await ApiExpenseRepository.fetch(_dio, eq.period, eq.day);
-      } on DioException catch (e) {
-        // Bozorlik bo'limi serverda hali bo'lmasa, qolgan hisobot ishlayveradi.
-        if (e.response?.statusCode != 404) rethrow;
+      // Har qism alohida: bittasi xato bersa, qolgani ko'rsatiladi.
+      final errors = <FinancePart, (Object, StackTrace)>{};
+      Future<T?> part<T>(FinancePart p, Future<T> Function() f) async {
+        try {
+          return await f();
+        } on Object catch (e, st) {
+          // Kutilmagan javob shakli (TypeError) ham shu qismni "yuklanmadi"
+          // qiladi — logda ko'rinsin.
+          debugPrint('Moliya: ${p.name} yuklanmadi: $e');
+          errors[p] = (e, st);
+          return null;
+        }
       }
+
+      final eq = expenseQuery(period, r);
+      final (salesJ, fabricJ, movesJ, paysJ, debtsJ, boughtJ) = await (
+        part(
+          FinancePart.sales,
+          () async =>
+              (await _dio.get('/hisobotlar/sotuv', queryParameters: q)).data
+                  as Map<String, dynamic>,
+        ),
+        part(
+          FinancePart.fabric,
+          () async =>
+              (await _dio.get('/hisobotlar/mato', queryParameters: q)).data
+                  as Map<String, dynamic>,
+        ),
+        part(
+          FinancePart.fabricMoves,
+          () async => asRows(
+            (await _dio.get(
+              '/ombor/mato-harakatlari',
+              queryParameters: {...q, 'harakat_turi': 'kirim', 'limit': 500},
+            )).data,
+          ),
+        ),
+        part(
+          FinancePart.salaryPayments,
+          () async => asRows((await _dio.get('/oylik/tolovlar')).data),
+        ),
+        part(
+          FinancePart.debts,
+          () async => asRows(
+            (await _dio.get(
+              '/qarzlar',
+              queryParameters: {'faqat_qarzdorlar': true},
+            )).data,
+          ),
+        ),
+        part(FinancePart.purchases, () async {
+          try {
+            return await ApiExpenseRepository.fetch(_dio, eq.period, eq.day);
+          } on DioException catch (e) {
+            // Bozorlik bo'limi serverda hali bo'lmasa — bo'sh (xato emas).
+            if (e.response?.statusCode != 404) rethrow;
+            return const <Expense>[];
+          }
+        }),
+      ).wait;
+      // Hech narsa kelmadi (internet yo'q, sessiya tugagan) — butun blok
+      // xato. Bozorlik hisobga olinmaydi: u 404 da ham bo'sh qaytadi.
+      if (errors.keys.toSet().containsAll(
+        FinancePart.values.where((p) => p != FinancePart.purchases),
+      )) {
+        final (e, st) = errors.values.first;
+        Error.throwWithStackTrace(e, st);
+      }
+      final sales = salesJ ?? const <String, dynamic>{};
+      final fabric = fabricJ ?? const <String, dynamic>{};
+      final moves = movesJ ?? const <Map<String, dynamic>>[];
+      final pays = paysJ ?? const <Map<String, dynamic>>[];
+      final debts = debtsJ ?? const <Map<String, dynamic>>[];
+      final bought = boughtJ ?? const <Expense>[];
       final purchases = [
         for (final e in bought)
           if (!e.cancelled && !e.date.isBefore(r.from) && !e.date.isAfter(r.to))
@@ -288,6 +405,7 @@ class FinanceRepository {
               dec(m['summa']),
             ),
         ]..sort((a, b) => b.pieces.compareTo(a.pieces)),
+        missing: errors.keys.toSet(),
       );
     },
   );

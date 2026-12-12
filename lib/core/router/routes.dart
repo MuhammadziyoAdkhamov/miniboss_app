@@ -41,4 +41,9 @@ abstract final class Routes {
   static const sewing = '/tikuv';
   static const packaging = '/upakovka';
   static const models = '/modellar';
+
+  /// Bos: filiallar ro'yxati va bitta filial tahlili.
+  static const branches = '/filiallar';
+  static const branchPattern = '/filiallar/:id';
+  static String branch(int id) => '/filiallar/$id';
 }

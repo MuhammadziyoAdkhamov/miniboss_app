@@ -11,6 +11,7 @@ import 'package:miniboss/core/widgets/ui.dart';
 import 'package:miniboss/data/demo/demo_store.dart';
 import 'package:miniboss/features/auth/domain/user.dart';
 import 'package:miniboss/features/auth/presentation/auth_controller.dart';
+import 'package:miniboss/features/home/presentation/boss_overview.dart';
 import 'package:miniboss/features/home/presentation/home_screen.dart';
 import 'package:miniboss/features/xodimlar/presentation/staff_screen.dart';
 import 'package:miniboss/l10n/app_localizations.dart';
@@ -132,21 +133,43 @@ void main() {
       await tester.pumpAndSettle();
       final l = AppL10n.of(tester.element(find.byType(HomeScreen)));
 
-      // Bos sahifasi (BossOverview): foyda, tayyor mahsulot, filiallar
-      // bo'yicha ish jadvali va menyu kataklari.
+      // Bos sahifasi (BossOverview): bugungi dashboard — foyda, ishlab
+      // chiqarish bosqichlari alohida, tayyor mahsulot, oylik/qarz/zakaz.
       expect(find.text('Фойда'), findsOneWidget);
+      expect(find.text(l.stageCutDone), findsOneWidget);
+      expect(find.text(l.stagePackedDone), findsOneWidget);
       expect(find.text(l.readyStock), findsOneWidget);
-      expect(find.text('Филиаллар бўйича иш'), findsOneWidget);
-      // Filial nomi tepadagi tanlovda ham, filial kartasida ham chiqadi.
+      expect(find.text(l.overdueOrdersLabel), findsOneWidget);
+      // Filiallar jadvali bosh sahifadan "Filiallar" bo'limiga ko'chdi.
+      expect(find.text('Филиаллар бўйича иш'), findsNothing);
+      // Filial nomi tepadagi tanlovda chiqadi.
       expect(find.text('1-филиал'), findsWidgets);
-      // Bo'limlar ≡ menyuda: moliya hisoboti va ish yozish.
+      // Bo'limlar ≡ menyuda: moliya hisoboti, ish yozish va filiallar.
       await tester.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
       await tester.pumpAndSettle();
       expect(find.text(l.financeReport), findsOneWidget);
       expect(find.text(l.workWriteTitle), findsOneWidget);
+      expect(find.text(l.branchesTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('bos "Filiallar" sahifasi: filiallar bo‘yicha ish va jarayon', (
+    tester,
+  ) async {
+    await _setSize(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      _app(const BranchesScreen(), Role.bos, demoStore: DemoStore()),
+    );
+    await tester.pumpAndSettle();
+    final l = AppL10n.of(tester.element(find.byType(BranchesScreen)));
+    expect(find.text('Филиаллар бўйича иш'), findsOneWidget);
+    // Filial kartasida nomi va bosqichlar alohida.
+    expect(find.text('1-филиал'), findsWidgets);
+    expect(find.text(l.stageBichuv), findsOneWidget);
+    expect(find.text(l.processTitle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('GroupRow: katta qiymat 320dp da toshmaydi', (tester) async {
     await _setSize(tester, const Size(320, 640));

@@ -15,7 +15,8 @@ import '../../../../core/widgets/ui.dart';
 import '../../../../core/theme/tokens.dart';
 
 /// Boshliq menyusi (≡): Asosiy oyna, Sotuv tarixi, Moliya (+ Analitika),
-/// Ishlab chiqarish, Sozlamalar va Chiqish — iOS uslubidagi guruhlar.
+/// Ishlab chiqarish (+ Filiallar), Sozlamalar va Chiqish — iOS uslubidagi
+/// guruhlar.
 /// Bos daftaridagi tartib bilan.
 class BossDrawer extends ConsumerWidget {
   const BossDrawer({super.key});
@@ -107,6 +108,13 @@ class BossDrawer extends ConsumerWidget {
             _MenuGroup(
               title: l.menuProduction,
               children: [
+                // Filiallar: har filial bosqichlari, jarayon va to'liq tahlil.
+                item(
+                  CupertinoIcons.building_2_fill,
+                  AppColors.indigo,
+                  l.branchesTitle,
+                  () => go(Routes.branches, push: true),
+                ),
                 item(
                   CupertinoIcons.list_bullet,
                   AppColors.blue,

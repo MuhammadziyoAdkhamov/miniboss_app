@@ -1,7 +1,9 @@
 part of '../boss_overview.dart';
 
-/// Pul bloki: eng kattasi foyda, keyin tushum va chiqim, so'ng sotildi,
-/// tayyor mahsulot va pul oqimi qatorlari.
+/// Pul bloki: eng kattasi foyda, keyin tushum va chiqim, so'ng pul oqimi.
+/// Bitta so'rov (masalan, qarzlar) xato bersa, blok yo'qolmaydi: faqat
+/// shu qismga bog'liq son "—" bo'ladi va nima yuklanmagani yoziladi.
+/// Hammasi xato bo'lsa — xato faqat shu blokda, "Qayta urinish" bilan.
 class _MoneyBlock extends ConsumerWidget {
   const _MoneyBlock();
 
@@ -9,41 +11,51 @@ class _MoneyBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final p = context.appPalette;
-    final stock = ref.watch(stockProvider).value;
-    final ready = stock == null ? null : stockSetCount(stock);
     final prev = ref.watch(previousSalesProvider).value;
+    String money(Decimal? v) => v == null ? '—' : somText(context, v.round());
     return AsyncValueView(
       value: ref.watch(financeProvider),
       onRetry: () => ref.invalidate(financeProvider),
       builder: (s) {
-        final loss = s.profit < Decimal.zero;
+        final profit = s.profitOrNull;
+        final income = s.incomeOrNull;
+        final cash = s.cashNetOrNull;
+        final loss = profit != null && profit < Decimal.zero;
+        // Pul bloki sonlariga ta'sir qiladigan, lekin kelmagan qismlar.
+        final missing = {...s.profitMissing, ...s.cashMissing};
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ProfitCard(
               label: l.profit,
-              value: somText(context, s.profit.round()),
-              color: loss ? p.danger : p.success,
-              hint: s.report == null ? l.profitHint : l.profitHintExact,
+              value: money(profit),
+              color: profit == null
+                  ? p.muted
+                  : loss
+                  ? p.danger
+                  : p.success,
+              hint: s.profitMissing.isNotEmpty
+                  ? financeMissingText(context, s.profitMissing)
+                  : s.report == null
+                  ? l.profitHint
+                  : l.profitHintExact,
+              hintColor: s.profitMissing.isEmpty ? null : p.danger,
               onTap: () => context.push(Routes.finance),
             ),
             const SizedBox(height: AppSpace.md),
             _MoneyPair(
               left: _MoneyCard(
                 label: l.income,
-                value: somText(context, s.income),
-                note: prev == null
+                value: money(income),
+                note: prev == null || income == null
                     ? null
-                    : percentChange(
-                        s.income.toDouble(),
-                        prev.income.toDouble(),
-                      ),
+                    : percentChange(income.toDouble(), prev.income.toDouble()),
                 color: p.success,
                 onTap: () => context.push(Routes.finance),
               ),
               right: _MoneyCard(
                 label: l.expense,
-                value: somText(context, s.expense.round()),
+                value: money(s.expenseOrNull),
                 color: p.danger,
                 onTap: () => context.push(Routes.finance),
               ),
@@ -52,33 +64,26 @@ class _MoneyBlock extends ConsumerWidget {
             _StatGroup(
               children: [
                 _StatRow(
-                  icon: CupertinoIcons.bag_fill,
-                  color: AppColors.pink,
-                  label: l.kpiSold,
-                  value: l.pcsShort(s.salesPieces),
-                  note: prev == null
-                      ? null
-                      : percentChange(s.salesPieces, prev.pieces),
-                  onTap: () => context.go(Routes.sales),
-                ),
-                _StatRow(
-                  icon: CupertinoIcons.cube_box_fill,
-                  color: AppColors.indigo,
-                  label: l.readyStock,
-                  value: ready == null ? '—' : l.pcsShort(ready),
-                  onTap: () => context.go(Routes.sales),
-                ),
-                _StatRow(
                   icon: CupertinoIcons.arrow_right_arrow_left,
-                  color: s.cashNet < Decimal.zero ? p.danger : AppColors.teal,
+                  color: cash != null && cash < Decimal.zero
+                      ? p.danger
+                      : AppColors.teal,
                   label: l.cashFlow,
-                  value: somText(context, s.cashNet.round()),
-                  valueColor: s.cashNet < Decimal.zero ? p.danger : null,
+                  value: money(cash),
+                  valueColor: cash != null && cash < Decimal.zero
+                      ? p.danger
+                      : null,
                   onTap: () => context.push(Routes.finance),
                 ),
               ],
             ),
-            _Footnote(l.cashFlowHint),
+            if (s.unpricedSales > 0)
+              _Footnote(l.unpricedSalesWarn(s.unpricedSales), color: p.danger),
+            if (missing.isNotEmpty)
+              _MissingLine(
+                parts: missing,
+                onRetry: () => ref.invalidate(financeProvider),
+              ),
           ],
         );
       },
@@ -86,7 +91,9 @@ class _MoneyBlock extends ConsumerWidget {
   }
 }
 
-/// Bitta filial puli: shu filial sotuvlari, ularning tannarxi va xarajatlari.
+/// Bitta filial puli: shu filial sotuvlari, ularning tannarxi va xarajatlari
+/// (serverda hisoblanadi, /hisobotlar/foyda?filial_id=). Xato — faqat shu
+/// blokda.
 class _BranchMoney extends ConsumerWidget {
   const _BranchMoney({required this.branch});
   final int branch;
@@ -146,11 +153,6 @@ class _BranchMoney extends ConsumerWidget {
                     title: l.defectsCost,
                     value: somText(context, r.defects.round()),
                   ),
-                GroupRow(
-                  title: l.kpiSold,
-                  value: l.pcsShort(r.soldParts),
-                  onTap: () => context.go(Routes.sales),
-                ),
               ],
             ),
             if (r.uncostedSales > 0)
@@ -170,12 +172,16 @@ class _ProfitCard extends StatelessWidget {
     required this.color,
     required this.hint,
     required this.onTap,
+    this.hintColor,
   });
   final String label;
   final String value;
   final Color color;
   final String hint;
   final VoidCallback onTap;
+
+  /// Izoh rangi (qism yuklanmaganda — qizil).
+  final Color? hintColor;
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +241,10 @@ class _ProfitCard extends StatelessWidget {
               const SizedBox(height: AppSpace.xs),
               Text(
                 hint,
-                style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+                style: TextStyle(
+                  fontSize: AppFont.caption,
+                  color: hintColor ?? p.muted,
+                ),
               ),
             ],
           ),
@@ -398,7 +407,9 @@ class _StatRow extends StatelessWidget {
     required this.value,
     required this.onTap,
     this.note,
+    this.subtitle,
     this.valueColor,
+    this.stacked = false,
   });
   final IconData icon;
   final Color color;
@@ -406,7 +417,14 @@ class _StatRow extends StatelessWidget {
   final String value;
   final VoidCallback onTap;
   final String? note;
+
+  /// Nom ostidagi kulrang izoh (masalan, sotuv summasi, davr).
+  final String? subtitle;
   final Color? valueColor;
+
+  /// Qiymat nom ostida, katta (uzun summa va uzun nom bir qatorga
+  /// sig'maganda — nom torayib qolmaydi).
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
@@ -439,28 +457,54 @@ class _StatRow extends StatelessWidget {
                           color: p.text,
                         ),
                       ),
+                      if (stacked)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: AppFont.titleLarge,
+                              fontWeight: FontWeight.w800,
+                              color: valueColor ?? p.text,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (subtitle case final t?)
+                        Text(
+                          t,
+                          style: TextStyle(
+                            fontSize: AppFont.caption,
+                            color: p.muted,
+                          ),
+                        ),
                       if (note case final n?) _Delta(n),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: AppFont.titleLarge,
-                        fontWeight: FontWeight.w800,
-                        color: valueColor ?? p.text,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                if (!stacked)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: AppFont.titleLarge,
+                          fontWeight: FontWeight.w800,
+                          color: valueColor ?? p.text,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 const SizedBox(width: AppSpace.xs),
                 Icon(
                   CupertinoIcons.chevron_forward,

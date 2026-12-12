@@ -17,6 +17,7 @@ import '../../ish_yozish/data/work_repository.dart';
 import '../../ish_yozish/domain/work_models.dart';
 import '../data/production_repository.dart';
 import 'bar_chart.dart';
+import 'finance_parts.dart';
 import '../../../core/theme/tokens.dart';
 
 /// Bos uchun "Hisobotlar": davr yoki istalgan aniq kun tanlanadi.
@@ -190,10 +191,12 @@ class _Money extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final p = context.appPalette;
-    final loss = s.profit < Decimal.zero;
+    final profit = s.profitOrNull;
+    final loss = profit != null && profit < Decimal.zero;
     // Davrda sotuv ham, chiqim ham bo'lmasa — nol ustunlar va nol qatorlar
-    // o'rniga bitta aniq xabar.
+    // o'rniga bitta aniq xabar. Biror qism kelmagan bo'lsa — bo'sh emas.
     final empty =
+        s.missing.isEmpty &&
         s.salesPieces == 0 &&
         s.income == Decimal.zero &&
         s.expense == Decimal.zero &&
@@ -206,11 +209,18 @@ class _Money extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Foydaga kerak qism kelmagan bo'lsa — "—" va nima kelmagani.
         _Hero(
           label: l.profit,
-          hint: l.profitHint,
-          value: s.profit,
-          color: loss ? p.danger : p.success,
+          hint: s.profitMissing.isEmpty
+              ? l.profitHint
+              : financeMissingText(context, s.profitMissing),
+          value: profit,
+          color: profit == null
+              ? p.muted
+              : loss
+              ? p.danger
+              : p.success,
         ),
         const SizedBox(height: AppSpace.md),
         Row(
@@ -218,30 +228,40 @@ class _Money extends StatelessWidget {
             Expanded(
               child: _Tile(
                 label: l.income,
-                value: s.income,
+                value: s.incomeOrNull,
                 color: p.success,
                 note: switch (prev) {
-                  final v? => percentChange(
+                  final v? when s.incomeOrNull != null => percentChange(
                     s.income.toDouble(),
                     v.income.toDouble(),
                   ),
-                  null => null,
+                  _ => null,
                 },
               ),
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(
-              child: _Tile(label: l.expense, value: s.expense, color: p.danger),
+              child: _Tile(
+                label: l.expense,
+                value: s.expenseOrNull,
+                color: p.danger,
+              ),
             ),
           ],
         ),
+        if (s.missing.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          _Warning(financeMissingText(context, s.missing)),
+        ],
         if (s.unpricedSales > 0) ...[
           const SizedBox(height: AppSpace.md),
           _Warning(l.unpricedSalesWarn(s.unpricedSales)),
         ],
         const SizedBox(height: AppSpace.lg),
         if (empty) _PeriodEmpty(l.noMoneyPeriod),
-        if (!empty) ...[
+        // Sotuv hisoboti kelmagan bo'lsa — "0 dona" va bo'sh ustunlar
+        // o'rniga bu bo'lim ko'rsatilmaydi (ogohlantirish tepada).
+        if (!empty && !s.lacks(FinancePart.sales)) ...[
           _Title(l.sales),
           SectionCard(
             title: [
@@ -289,31 +309,43 @@ class _Money extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpace.lg),
+        ],
+        if (!empty) ...[
           _Title(l.expenseBreakdown),
           GroupSection(
             children: [
               GroupRow(
                 title: l.fabricPurchase,
-                value: somText(context, s.fabricCost),
+                value: s.lacks(FinancePart.fabric)
+                    ? '—'
+                    : somText(context, s.fabricCost),
               ),
               GroupRow(
                 title: s.labor == null ? l.salaryPaid : l.laborCost,
-                value: somText(context, s.laborCost),
+                value: s.labor == null && s.lacks(FinancePart.salaryPayments)
+                    ? '—'
+                    : somText(context, s.laborCost),
               ),
               GroupRow(
                 title: l.purchases,
-                value: somText(context, s.purchases),
+                value: s.lacks(FinancePart.purchases)
+                    ? '—'
+                    : somText(context, s.purchases),
               ),
               GroupRow(
                 title: l.expense,
-                value: somText(context, s.expense),
+                value: switch (s.expenseOrNull) {
+                  final v? => somText(context, v),
+                  null => '—',
+                },
                 valueColor: p.danger,
               ),
             ],
           ),
         ],
         // Qarz chiqim emas va davrga bog'liq emas — alohida.
-        if (s.debt > Decimal.zero) ...[
+        // Qarzlar kelmagan bo'lsa — qator "—" bilan (yo'qolib qolmaydi).
+        if (s.lacks(FinancePart.debts) || s.debt > Decimal.zero) ...[
           const SizedBox(height: AppSpace.lg),
           GroupSection(
             children: [
@@ -321,7 +353,10 @@ class _Money extends StatelessWidget {
                 icon: CupertinoIcons.person_crop_circle_badge_exclam,
                 iconColor: p.danger,
                 title: l.debtNow,
-                value: somText(context, s.debt),
+                value: switch (s.debtOrNull) {
+                  final v? => somText(context, v),
+                  null => '—',
+                },
                 valueColor: p.danger,
               ),
             ],
@@ -530,7 +565,9 @@ class _Hero extends StatelessWidget {
   });
   final String label;
   final String? hint;
-  final Decimal value;
+
+  /// Null — hisoblab bo'lmadi ("—").
+  final Decimal? value;
   final Color color;
 
   @override
@@ -555,7 +592,7 @@ class _Hero extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            somText(context, value),
+            value == null ? '—' : somText(context, value),
             maxLines: 1,
             style: TextStyle(
               fontSize: AppFont.hero,
@@ -587,7 +624,9 @@ class _Tile extends StatelessWidget {
     this.note,
   });
   final String label;
-  final Decimal value;
+
+  /// Null — hisoblab bo'lmadi ("—").
+  final Decimal? value;
   final Color color;
 
   /// O'tgan davrga nisbatan o'zgarish ("+12%").
@@ -617,7 +656,7 @@ class _Tile extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            somText(context, value),
+            value == null ? '—' : somText(context, value),
             maxLines: 1,
             style: TextStyle(
               fontSize: AppFont.headline,

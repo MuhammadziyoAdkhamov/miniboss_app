@@ -28,6 +28,15 @@ const _weekdays = [
 
 String monthName(BuildContext c, int month) => c.tr(_months[month - 1]);
 
+/// Hafta kuni nomi: "Шанба" / "Shanba".
+String weekdayName(BuildContext c, DateTime d) =>
+    c.tr(_weekdays[d.weekday - 1]);
+
+/// To'liq sana, yili va hafta kuni bilan: "12-dekabr 2026, shanba".
+String fullDate(BuildContext c, DateTime d) =>
+    '${d.day}-${monthName(c, d.month)} ${d.year}, '
+    '${weekdayName(c, d).toLowerCase()}';
+
 /// "Душанба, 30-ноябрь"
 String dayHeading(BuildContext c, DateTime d) =>
     '${c.tr(_weekdays[d.weekday - 1])}, ${d.day}-${monthName(c, d.month)}';

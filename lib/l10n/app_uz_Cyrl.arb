@@ -679,5 +679,24 @@
       }
     }
   },
-  "outboxOnlineHint": "Интернет бор — «Қайта уриниш»ни босинг"
+  "outboxOnlineHint": "Интернет бор — «Қайта уриниш»ни босинг",
+  "branchesTitle": "Филиаллар",
+  "moneyTitle": "Пул",
+  "salesAndStock": "Сотув ва омбор",
+  "duesTitle": "Ойлик, қарз, заказлар",
+  "stageCutDone": "Бичилди",
+  "stageSewnDone": "Тикилди",
+  "stagePackedDone": "Қадоқланди",
+  "fabricWarehouse": "Мато омбори",
+  "overdueOrdersLabel": "Кечиккан заказлар",
+  "customerDebts": "Мижозлар қарзи",
+  "dataMissing": "Юкланмади: {parts}",
+  "partSalesReport": "сотув ҳисоботи",
+  "partFabricReport": "мато ҳисоботи",
+  "partFabricMoves": "мато кирими",
+  "partSalaryPayments": "ойлик тўловлари",
+  "partDebts": "қарзлар",
+  "partPurchases": "бозорлик",
+  "staffAndSalary": "Ходимлар ва ойлик",
+  "productionStagesHint": "Ҳар босқич алоҳида: шу даврда қабул қилинган комплект сони."
 }
