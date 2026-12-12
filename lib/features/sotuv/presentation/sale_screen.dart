@@ -248,7 +248,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         await repo.addSale(draft, branchId: branchId);
       }
       if (!mounted) return;
-      context.toast(context.l10n.saved);
+      // Kimga, nechta sotilgani bir qarashda tasdiqlanadi.
+      final name = _customerName;
+      context.toast(
+        name == null
+            ? context.l10n.saved
+            : context.l10n.savedEntry(_qty, context.tr(name)),
+      );
       _clearForm();
     } on QueuedWrite catch (e) {
       // Telefonda saqlandi, internet kelganda yuboriladi — forma tozalanadi,
@@ -283,6 +289,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final p = context.appPalette;
     final state = ref.watch(authProvider);
     final isBos = state is AuthLoggedIn && state.user.role == Role.bos;
     final canEdit =
@@ -298,6 +305,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
     final branchIsReady = selectedBranchId != null && selectedBranchId > 0;
     final stock = ref.watch(stockProvider);
     final catalog = ref.watch(catalogProvider);
+    final customersState = ref.watch(customersProvider(''));
     final rowsNow = stock.value;
     final row = rowsNow == null ? null : _row(rowsNow);
     // Bos: 1 dona (komplekt) tannarxi — narx undan past bo'lsa saqlanmaydi.
@@ -309,14 +317,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         _priceValue != null &&
         _priceValue! > Decimal.zero &&
         _priceValue! < unitCost;
+    final left = row == null ? 0 : row.quantity - _qty;
+    final enough = row != null && left >= 0;
+    final qtyReady = row != null && _qty > 0 && enough;
     final saveBtn = AppButton(
       label: l.save,
       icon: CupertinoIcons.checkmark,
       busy: _busy,
       onPressed:
           row != null &&
-              _qty > 0 &&
-              row.quantity >= _qty &&
+              qtyReady &&
               _customer != null &&
               branchIsReady &&
               !belowCost
@@ -324,10 +334,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           : null,
     );
 
+    // Pastki panel: nima yetishmayotgani (qadamlar tartibida) yoki jami.
     final matches = (rowsNow ?? const <StockRow>[]).where(
       (r) => r.modelId == _model && _ofType(r),
     );
     final needs = [
+      if (_customer == null) l.pickCustomerFirst,
+      if (canChooseBranch && !branchIsReady) l.branchLabel,
       if (_model == null) l.model,
       if (_type == null) l.itemType,
       if (_color == null && matches.any((r) => r.colorId != null)) l.color,
@@ -337,17 +350,101 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
               .any((r) => r.sizeId != null))
         l.size,
       if (_qty <= 0) l.quantityQuestion,
-      if (_customer == null) l.pickCustomerFirst,
-      if (!branchIsReady) l.branchLabel,
     ];
-    final missing = needs.isEmpty ? null : MissingHint(needs);
+    final (String? hint, bool hintIsError) = !canChooseBranch && !branchIsReady
+        ? (l.branchNotAssigned, true)
+        : needs.isNotEmpty
+        ? (l.chooseMissing(needs.join(', ').toLowerCase()), false)
+        : row != null && !enough
+        ? (l.notEnough, true)
+        : belowCost
+        ? (l.belowCostWarn(fmtNum(unitCost.round())), true)
+        : (null, false);
+    final total = isBos && _priceValue != null
+        ? l.totalSum(fmtNum(_priceValue! * Decimal.fromInt(_qty)))
+        : null;
 
-    final branchPicker = canChooseBranch
-        ? SectionCard(
+    // Qadam raqamlari: mijoz → (filial) → mahsulot → soni → (narx).
+    final productNo = canChooseBranch ? 3 : 2;
+
+    final customerStep = _Step(
+      number: 1,
+      title: l.customerQuestion,
+      done: _customer != null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AsyncValueView(
+            value: customersState,
+            onRetry: () => ref.invalidate(customersProvider('')),
+            builder: (list) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ChoiceGroup<int>(
+                  choices: [
+                    for (final c in list) Choice(c.id, context.tr(c.name)),
+                  ],
+                  value: _customer,
+                  onChanged: (v) => setState(() {
+                    _customer = v;
+                    _noOrder = false;
+                  }),
+                  onLongPress: canEdit
+                      ? (id) => editCustomer(
+                          context,
+                          list.firstWhere((c) => c.id == id),
+                        )
+                      : null,
+                ),
+                if (_orderFor(
+                      list.where((c) => c.id == _customer).firstOrNull?.name,
+                    )
+                    case final o?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: _OrderLine(
+                      text:
+                          '${l.orderLabel} №${o.id}'
+                          '${o.deadline == null ? '' : ' · ${shortDate(o.deadline!)}'}',
+                      onRemove: () => setState(() => _noOrder = true),
+                    ),
+                  ),
+                if (canEdit && list.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.sm),
+                    child: Text(
+                      l.holdToEdit,
+                      style: TextStyle(
+                        fontSize: AppFont.caption,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.newCustomer,
+            icon: CupertinoIcons.person_add,
+            kind: AppButtonKind.text,
+            onPressed: _addCustomer,
+          ),
+        ],
+      ),
+    );
+
+    final branchStep = canChooseBranch
+        ? _Step(
+            number: 2,
             title: l.branchLabel,
+            done: branchIsReady,
             child: branchesState!.when(
               data: (branches) => branches.isEmpty
-                  ? Text(l.branchUnavailable)
+                  ? Text(
+                      l.branchUnavailable,
+                      style: TextStyle(fontSize: AppFont.body, color: p.muted),
+                    )
                   : ChoiceGroup<int>(
                       choices: [
                         for (final branch in branches)
@@ -359,27 +456,30 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                       value: _branch,
                       onChanged: (value) => setState(() => _branch = value),
                     ),
-              loading: () => const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpace.md),
-                  child: CircularProgressIndicator(),
-                ),
-              ),
+              loading: () => const LoadingState(),
               error: (_, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l.branchUnavailable),
-                  TextButton(
+                  Text(
+                    l.branchUnavailable,
+                    style: TextStyle(fontSize: AppFont.body, color: p.danger),
+                  ),
+                  AppButton(
+                    label: l.retry,
+                    icon: CupertinoIcons.refresh,
+                    kind: AppButtonKind.text,
                     onPressed: () => ref.invalidate(branchesProvider),
-                    child: Text(l.retry),
                   ),
                 ],
               ),
             ),
           )
-        : const SizedBox.shrink();
+        : null;
 
-    final product = SectionCard(
+    final productStep = _Step(
+      number: productNo,
+      title: l.readyStock,
+      done: row != null,
       child: AsyncValueView(
         value: stock,
         onRetry: () => ref.invalidate(stockProvider),
@@ -387,17 +487,18 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           value: catalog,
           onRetry: () => ref.invalidate(catalogProvider),
           builder: (c) {
+            if (rows.isEmpty) {
+              return const EmptyState(icon: CupertinoIcons.cube_box);
+            }
             final typeRows = rows.where((r) => r.modelId == _model);
             final colorRows = typeRows.where(_ofType);
             final sizeRows = colorRows.where(
               (r) => _color == null || _same(r.colorId, _color),
             );
-            final left = row == null ? 0 : row.quantity - _qty;
-            final enough = row != null && left >= 0;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _label(l.model),
+                _label(l.model, first: true),
                 ChoiceGroup<int>(
                   choices: _choices(
                     _distinct(rows.map((r) => r.modelId)),
@@ -487,110 +588,6 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     onChanged: (v) => setState(() => _size = v),
                   ),
                 ],
-                if (rows.isEmpty) const EmptyState(),
-                _label(l.quantityQuestion),
-                TextField(
-                  controller: _qtyCtl,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(5),
-                  ],
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: AppFont.display,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(
-                      fontSize: AppFont.display,
-                      fontWeight: FontWeight.w700,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                if (row != null && _qty > 0) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  Center(
-                    child: Pill(
-                      enough ? l.stockLeft(left, row.quantity) : l.notEnough,
-                      color: enough
-                          ? context.appPalette.success
-                          : context.appPalette.danger,
-                      icon: enough
-                          ? CupertinoIcons.cube_box
-                          : CupertinoIcons.exclamationmark_circle,
-                    ),
-                  ),
-                  if (!enough && row.quantity > 0)
-                    Center(
-                      child: TextButton(
-                        onPressed: () =>
-                            setState(() => _qtyCtl.text = '${row.quantity}'),
-                        child: Text(l.takeAll(row.quantity)),
-                      ),
-                    ),
-                ],
-                if (isBos) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  TextField(
-                    controller: _price,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
-                    ],
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: l.unitPrice,
-                      suffixText: l.som,
-                    ),
-                  ),
-                  if (unitCost != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.sm),
-                      child: Text(
-                        belowCost
-                            ? l.belowCostWarn(fmtNum(unitCost.round()))
-                            : _priceValue == null
-                            ? l.costPriceIs(fmtNum(unitCost.round()))
-                            : l.costAndProfit(
-                                fmtNum(unitCost.round()),
-                                fmtNum(
-                                  ((_priceValue! - unitCost) *
-                                          Decimal.fromInt(_qty))
-                                      .round(),
-                                ),
-                              ),
-                        style: TextStyle(
-                          color: belowCost
-                              ? context.appPalette.danger
-                              : context.appPalette.muted,
-                          fontWeight: belowCost
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          fontSize: AppFont.label,
-                        ),
-                      ),
-                    ),
-                  if (_priceValue != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.sm),
-                      child: Text(
-                        l.totalSum(
-                          fmtNum(_priceValue! * Decimal.fromInt(_qty)),
-                        ),
-                        style: TextStyle(
-                          color: context.appPalette.text,
-                          fontWeight: FontWeight.w700,
-                          fontSize: AppFont.bodyLarge,
-                        ),
-                      ),
-                    ),
-                ],
               ],
             );
           },
@@ -598,131 +595,388 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       ),
     );
 
-    final customers = SectionCard(
-      title: l.customerQuestion,
+    final qtyStep = _Step(
+      number: productNo + 1,
+      title: l.quantityQuestion,
+      done: qtyReady,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AsyncValueView(
-            value: ref.watch(customersProvider('')),
-            onRetry: () => ref.invalidate(customersProvider('')),
-            builder: (list) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          TextField(
+            controller: _qtyCtl,
+            keyboardType: TextInputType.number,
+            textInputAction: isBos
+                ? TextInputAction.next
+                : TextInputAction.done,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(5),
+            ],
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: AppFont.display,
+              fontWeight: FontWeight.w700,
+            ),
+            decoration: InputDecoration(
+              hintText: '0',
+              hintStyle: TextStyle(
+                fontSize: AppFont.display,
+                fontWeight: FontWeight.w700,
+                color: p.muted,
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (row != null && _qty > 0) ...[
+            const SizedBox(height: AppSpace.md),
+            Center(
+              child: Pill(
+                enough ? l.stockLeft(left, row.quantity) : l.notEnough,
+                color: enough ? p.success : p.danger,
+                icon: enough
+                    ? CupertinoIcons.cube_box
+                    : CupertinoIcons.exclamationmark_circle,
+              ),
+            ),
+            if (!enough && row.quantity > 0)
+              AppButton(
+                label: l.takeAll(row.quantity),
+                kind: AppButtonKind.text,
+                onPressed: () =>
+                    setState(() => _qtyCtl.text = '${row.quantity}'),
+              ),
+          ],
+        ],
+      ),
+    );
+
+    final priceStep = isBos
+        ? _Step(
+            number: productNo + 2,
+            title: l.unitPrice,
+            done:
+                _priceValue != null &&
+                _priceValue! > Decimal.zero &&
+                !belowCost,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ChoiceGroup<int>(
-                  choices: [
-                    for (final c in list) Choice(c.id, context.tr(c.name)),
-                  ],
-                  value: _customer,
-                  onChanged: (v) => setState(() {
-                    _customer = v;
-                    _noOrder = false;
-                  }),
-                  onLongPress: canEdit
-                      ? (id) => editCustomer(
-                          context,
-                          list.firstWhere((c) => c.id == id),
-                        )
-                      : null,
-                ),
-                if (_orderFor(
-                      list.where((c) => c.id == _customer).firstOrNull?.name,
-                    )
-                    case final o?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.sm),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${l.orderLabel} №${o.id}'
-                            '${o.deadline == null ? '' : ' · ${shortDate(o.deadline!)}'}',
-                            style: const TextStyle(
-                              fontSize: AppFont.body,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => setState(() => _noOrder = true),
-                          icon: const Icon(CupertinoIcons.xmark_circle),
-                        ),
-                      ],
-                    ),
+                TextField(
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                if (canEdit && list.isNotEmpty)
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(
+                    fontSize: AppFont.titleLarge,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(hintText: '0', suffixText: l.som),
+                ),
+                if (unitCost != null)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpace.sm),
                     child: Text(
-                      l.holdToEdit,
+                      belowCost
+                          ? l.belowCostWarn(fmtNum(unitCost.round()))
+                          : _priceValue == null
+                          ? l.costPriceIs(fmtNum(unitCost.round()))
+                          : l.costAndProfit(
+                              fmtNum(unitCost.round()),
+                              fmtNum(
+                                ((_priceValue! - unitCost) *
+                                        Decimal.fromInt(_qty))
+                                    .round(),
+                              ),
+                            ),
                       style: TextStyle(
-                        fontSize: AppFont.caption,
-                        color: context.appPalette.muted,
+                        color: belowCost ? p.danger : p.muted,
+                        fontWeight: belowCost
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        fontSize: AppFont.label,
                       ),
                     ),
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpace.md),
-          OutlinedButton.icon(
-            onPressed: _addCustomer,
-            icon: const Icon(CupertinoIcons.person_add),
-            label: Text(l.newCustomer),
-          ),
-        ],
-      ),
-    );
+          )
+        : null;
+
+    const gap = SizedBox(height: AppSpace.lg);
+    final form = isWide(context)
+        ? _FormList(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      children: [
+                        customerStep,
+                        if (branchStep != null) ...[gap, branchStep],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.lg),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      children: [
+                        productStep,
+                        gap,
+                        qtyStep,
+                        if (priceStep != null) ...[gap, priceStep],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          )
+        : _FormList(
+            children: [
+              customerStep,
+              ?branchStep,
+              productStep,
+              qtyStep,
+              ?priceStep,
+            ],
+          );
 
     return AppShell(
       title: l.saleHandoff,
       activePath: Routes.sale,
-      child: isWide(context)
-          ? SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              child: Column(
-                children: [
-                  if (canChooseBranch) ...[
-                    branchPicker,
-                    const SizedBox(height: AppSpace.lg),
-                  ],
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 3, child: product),
-                      const SizedBox(width: AppSpace.lg),
-                      Expanded(flex: 2, child: customers),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SizedBox(width: 320, child: saveBtn),
-                  ),
-                  ?missing,
-                ],
-              ),
-            )
-          : PageList(
-              children: [
-                if (canChooseBranch) branchPicker,
-                customers,
-                product,
-                saveBtn,
-                ?missing,
-              ],
+      child: Column(
+        children: [
+          // Ro'yxat pastki panel ustida tugaydi: klaviatura ochilganda ham
+          // maydon va tugma ko'rinib turadi (Scaffold tanani qisqartiradi).
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: form,
             ),
+          ),
+          _SaleBar(
+            button: saveBtn,
+            hint: hint,
+            hintIsError: hintIsError,
+            count: _qty > 0 ? l.pcs(_qty) : null,
+            total: total,
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _label(String t) => Padding(
-    padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.md),
+  Widget _label(String t, {bool first = false}) => Padding(
+    padding: EdgeInsets.only(top: first ? 0 : AppSpace.lg, bottom: AppSpace.sm),
     child: Text(
       t,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: AppFont.bodyLarge,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
+        color: context.appPalette.muted,
       ),
     ),
   );
+}
+
+/// Raqamlangan qadam kartasi: "1. Kimga berildi?" — tayyor bo'lsa ✓.
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.number,
+    required this.title,
+    required this.done,
+    required this.child,
+  });
+  final int number;
+  final String title;
+  final bool done;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: '$number. $title',
+    trailing: done
+        ? Icon(
+            CupertinoIcons.checkmark_circle_fill,
+            size: AppIcon.lg,
+            color: context.appPalette.success,
+          )
+        : null,
+    child: child,
+  );
+}
+
+/// Mijozning faol zakazi: sotuv unga bog'lanadi, × — bog'lamaslik.
+class _OrderLine extends StatelessWidget {
+  const _OrderLine({required this.text, required this.onRemove});
+  final String text;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return Container(
+      padding: const EdgeInsets.only(left: AppSpace.md),
+      decoration: BoxDecoration(
+        color: p.accent.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.doc_text, size: AppIcon.md, color: p.accent),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFont.body,
+                fontWeight: FontWeight.w600,
+                color: p.text,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: onRemove,
+            icon: Icon(CupertinoIcons.xmark_circle, color: p.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Forma ro'yxati: barmoq bilan surilganda klaviatura yopiladi.
+class _FormList extends StatelessWidget {
+  const _FormList({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+    physics: const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    ),
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.lg,
+      AppSpace.xs,
+      AppSpace.lg,
+      AppSpace.xl,
+    ),
+    itemCount: children.length,
+    separatorBuilder: (_, _) => const SizedBox(height: AppSpace.lg),
+    itemBuilder: (_, i) => children[i],
+  );
+}
+
+/// Pastda qotirilgan panel: yetishmayotgan qadam yoki soni/jami va
+/// asosiy tugma — bosh barmoq yetadigan joyda, klaviatura ustida.
+class _SaleBar extends StatelessWidget {
+  const _SaleBar({
+    required this.button,
+    this.hint,
+    this.hintIsError = false,
+    this.count,
+    this.total,
+  });
+  final Widget button;
+  final String? hint;
+  final bool hintIsError;
+  final String? count;
+  final String? total;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final wide = isWide(context);
+    final Widget? info = hint != null
+        ? Text(
+            hint!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: wide ? TextAlign.start : TextAlign.center,
+            style: TextStyle(
+              fontSize: AppFont.label,
+              color: hintIsError ? p.danger : p.muted,
+              fontWeight: hintIsError ? FontWeight.w600 : FontWeight.w500,
+            ),
+          )
+        : count != null
+        ? Row(
+            children: [
+              Text(
+                count!,
+                style: TextStyle(
+                  fontSize: AppFont.bodyLarge,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
+              ),
+              if (total != null) ...[
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      total!,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: AppFont.title,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          )
+        : null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(top: BorderSide(color: p.outline, width: 0.5)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.md,
+          AppSpace.lg,
+          AppSpace.md,
+        ),
+        child: wide
+            ? Row(
+                children: [
+                  Expanded(child: info ?? const SizedBox.shrink()),
+                  const SizedBox(width: AppSpace.lg),
+                  SizedBox(width: 320, child: button),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (info != null) ...[
+                    info,
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                  button,
+                ],
+              ),
+      ),
+    );
+  }
 }
