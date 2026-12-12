@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -198,41 +199,22 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
     void go(DateTime d) => setState(
       () => _day = d == today ? null : DateTime(d.year, d.month, d.day),
     );
-    return Row(
-      children: [
-        IconButton(
-          iconSize: 30,
-          onPressed: () => go(DateTime(shown.year, shown.month, shown.day - 1)),
-          icon: const Icon(CupertinoIcons.chevron_left),
-        ),
-        Expanded(
-          child: TextButton(
-            onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: shown,
-                firstDate: DateTime(today.year - 2),
-                lastDate: today,
-              );
-              if (d != null) go(d);
-            },
-            child: Text(
-              dayHeading(context, shown),
-              style: const TextStyle(
-                fontSize: AppFont.title,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        IconButton(
-          iconSize: 30,
-          onPressed: shown.isBefore(today)
-              ? () => go(DateTime(shown.year, shown.month, shown.day + 1))
-              : null,
-          icon: const Icon(CupertinoIcons.chevron_right),
-        ),
-      ],
+    return _DayNavigator(
+      day: shown,
+      today: today,
+      onPrev: () => go(DateTime(shown.year, shown.month, shown.day - 1)),
+      onNext: shown.isBefore(today)
+          ? () => go(DateTime(shown.year, shown.month, shown.day + 1))
+          : null,
+      onPick: () async {
+        final d = await showDatePicker(
+          context: context,
+          initialDate: shown,
+          firstDate: DateTime(today.year - 2),
+          lastDate: today,
+        );
+        if (d != null) go(d);
+      },
     );
   }
 
@@ -278,181 +260,447 @@ class _TodayEntriesState extends ConsumerState<TodayEntriesScreen> {
       child: AsyncValueView(
         value: today,
         onRetry: reload,
-        builder: (all) => PageList(
-          onRefresh: reload,
-          children: [
-            if (overview) _dayBar(context, day),
-            if (overview && (branches?.length ?? 0) > 1)
-              ChoiceGroup<int?>(
-                choices: [
-                  Choice<int?>(null, l.all),
-                  for (final b in branches!)
-                    Choice<int?>(b.id, branchName(context, b.id, branches)),
-                ],
-                value: _branch,
-                onChanged: (v) => setState(() => _branch = v),
-              ),
-            for (final t in [
-              TodayEntries(
-                entries: all.entries
-                    .where(
-                      (e) =>
-                          _branch == null ||
-                          (api
-                              ? deptBranch[e.departmentId] == _branch
-                              : workers[e.workerId]?.branch == _branch),
-                    )
-                    .toList(),
-              ),
-            ]) ...[
-              SectionCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Bosqichlar qo'shib yuborilmaydi (bitta mahsulot har
-                    // bosqichdan o'tadi): har bo'lim alohida, zanjir tartibida.
-                    Text(
-                      l.entriesCount(t.count),
-                      style: const TextStyle(
-                        fontSize: AppFont.bodyLarge,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+        builder: (all) {
+          final t = TodayEntries(
+            entries: all.entries
+                .where(
+                  (e) =>
+                      _branch == null ||
+                      (api
+                          ? deptBranch[e.departmentId] == _branch
+                          : workers[e.workerId]?.branch == _branch),
+                )
+                .toList(),
+          );
+          return PageList(
+            onRefresh: reload,
+            children: [
+              if (overview) _dayBar(context, day),
+              if (overview && (branches?.length ?? 0) > 1)
+                _BranchFilter(
+                  child: ChoiceGroup<int?>(
+                    choices: [
+                      Choice<int?>(null, l.all),
+                      for (final b in branches!)
+                        Choice<int?>(b.id, branchName(context, b.id, branches)),
+                    ],
+                    value: _branch,
+                    onChanged: (v) => setState(() => _branch = v),
+                  ),
+                ),
+              if (t.entries.isEmpty)
+                EmptyState(icon: CupertinoIcons.doc_text, message: l.noWorkYet)
+              else ...[
+                // Bosqichlar qo'shib yuborilmaydi (bitta mahsulot har
+                // bosqichdan o'tadi): har bo'lim alohida, zanjir tartibida.
+                _Summary(
+                  title: l.entriesCount(t.count),
+                  rows: [
                     for (final d in deptList)
                       if (setCount(
                             t.entries.where((e) => e.departmentId == d.id),
                           )
                           case final n when n > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.sm),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  context.tr(
-                                    _branch == null ? d.fullName : d.baseName,
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: AppFont.body,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                l.pcsShort(n),
-                                style: const TextStyle(
-                                  fontSize: AppFont.body,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
+                        (
+                          context.tr(_branch == null ? d.fullName : d.baseName),
+                          l.pcsShort(n),
                         ),
-                    if (t.entries.isNotEmpty)
-                      Text(
-                        l.tapToEdit,
-                        style: TextStyle(
-                          fontSize: AppFont.caption,
-                          color: context.appPalette.muted,
-                        ),
+                  ],
+                ),
+                if (t.entries.any((e) => !e.pending)) _Hint(text: l.tapToEdit),
+                GroupSection(
+                  children: [
+                    for (final e in t.entries)
+                      _EntryRow(
+                        name: context.tr(names[e.workerId] ?? ''),
+                        product: catalog == null
+                            ? ''
+                            : productLabel(
+                                context,
+                                catalog,
+                                modelId: e.modelId,
+                                typeId: e.typeId,
+                                part: e.note,
+                                colorId: e.colorId,
+                                sizeId: e.sizeId,
+                              ),
+                        meta: [
+                          if (e.recordedAt case final at?)
+                            '${at.hour.toString().padLeft(2, '0')}:'
+                                '${at.minute.toString().padLeft(2, '0')}',
+                          if (overview)
+                            l.writer(context.tr(writers[e.writerId] ?? '—')),
+                        ].join(' · '),
+                        quantity: l.pcsShort(e.quantity),
+                        // Summa serverdan (yozuvning o'z narxi): model narxi
+                        // butun to'plamniki, qism/bo'lim bo'yicha emas.
+                        amount: switch (role.seesMoney ? e.amount : null) {
+                          final a? when a > Decimal.zero => somText(context, a),
+                          _ => null,
+                        },
+                        pending: e.pending,
+                        // Navbatdagi yozuvning server id'si yo'q — tahrirlanmaydi.
+                        onTap: e.pending
+                            ? null
+                            : () => _actions(context, ref, e),
                       ),
                   ],
                 ),
-              ),
-              if (t.entries.isEmpty) const EmptyState(),
-              for (final e in t.entries)
-                AppCard(
-                  // Navbatdagi yozuvning server id'si yo'q — tahrirlanmaydi.
-                  onTap: e.pending ? null : () => _actions(context, ref, e),
-                  onLongPress: e.pending
-                      ? null
-                      : () => _actions(context, ref, e),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                    vertical: AppSpace.md,
-                  ),
-                  child: Row(
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Kun almashtirgich: ‹ oldingi kun | sana (bosilsa kalendar) | keyingi kun ›.
+/// Bugun yoki kecha bo'lsa sana ustida aniq yoziladi.
+class _DayNavigator extends StatelessWidget {
+  const _DayNavigator({
+    required this.day,
+    required this.today,
+    required this.onPrev,
+    required this.onNext,
+    required this.onPick,
+  });
+  final DateTime day;
+  final DateTime today;
+  final VoidCallback onPrev;
+  final VoidCallback? onNext;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    // UTC'da sanaymiz: yozgi vaqtga o'tish kuni ham aniq bir kun chiqadi.
+    final diff = DateTime.utc(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+    final relative = switch (diff) {
+      0 => l.today,
+      1 => l.yesterday,
+      _ => '${day.year}',
+    };
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          _NavArrow(
+            icon: CupertinoIcons.chevron_left,
+            tooltip: l.previousDay,
+            onTap: onPrev,
+          ),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: l.specificDate,
+              child: InkWell(
+                onTap: onPick,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  child: Column(
                     children: [
-                      Avatar(name: context.tr(names[e.workerId] ?? '')),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.tr(names[e.workerId] ?? ''),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              catalog == null
-                                  ? ''
-                                  : productLabel(
-                                      context,
-                                      catalog,
-                                      modelId: e.modelId,
-                                      typeId: e.typeId,
-                                      part: e.note,
-                                      colorId: e.colorId,
-                                      sizeId: e.sizeId,
-                                    ),
-                              style: TextStyle(
-                                color: context.appPalette.muted,
-                                fontSize: AppFont.label,
-                              ),
-                            ),
-                            if (overview)
-                              Text(
-                                l.writer(
-                                  context.tr(writers[e.writerId] ?? '—'),
-                                ),
-                                style: TextStyle(
-                                  color: context.appPalette.muted,
-                                  fontSize: AppFont.caption,
-                                ),
-                              ),
-                            if (e.recordedAt != null)
-                              Text(
-                                '${e.recordedAt!.hour.toString().padLeft(2, '0')}:${e.recordedAt!.minute.toString().padLeft(2, '0')}',
-                                style: TextStyle(
-                                  color: context.appPalette.muted,
-                                  fontSize: AppFont.caption,
-                                ),
-                              ),
-                            if (e.pending) const NotSentMark(),
-                          ],
+                      Text(
+                        relative,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFont.label,
+                          fontWeight: FontWeight.w600,
+                          color: diff == 0 ? p.accent : p.muted,
                         ),
                       ),
-                      const SizedBox(width: AppSpace.sm),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      const SizedBox(height: AppSpace.xxs),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            l.pcsShort(e.quantity),
-                            style: TextStyle(
-                              fontSize: AppFont.title,
-                              fontWeight: FontWeight.w700,
-                              color: context.appPalette.text,
-                            ),
-                          ),
-                          // Summa serverdan (yozuvning o'z narxi): model narxi
-                          // butun to'plamniki, qism/bo'lim bo'yicha emas.
-                          if ((role.seesMoney ? e.amount : null)
-                              case final amount? when amount > Decimal.zero)
-                            Text(
-                              somText(context, amount),
+                          Flexible(
+                            child: Text(
+                              dayHeading(context, day),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: AppFont.caption,
-                                color: context.appPalette.muted,
+                                fontSize: AppFont.title,
+                                fontWeight: FontWeight.w700,
+                                color: p.text,
                               ),
                             ),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Icon(
+                            CupertinoIcons.calendar,
+                            size: AppIcon.sm,
+                            color: p.accent,
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-            ],
+              ),
+            ),
+          ),
+          _NavArrow(
+            icon: CupertinoIcons.chevron_right,
+            tooltip: l.nextDay,
+            onTap: onNext,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kun almashtirgichdagi katta (≥48) o'q tugmasi; o'chiq bo'lsa xira.
+class _NavArrow extends StatelessWidget {
+  const _NavArrow({required this.icon, required this.tooltip, this.onTap});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        width: kMinTap + AppSpace.sm,
+        height: kMinTap + AppSpace.lg,
+        child: Icon(
+          icon,
+          size: AppIcon.lg,
+          color: onTap == null
+              ? context.appPalette.chevron
+              : context.appPalette.accent,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Filial filtri: kichik sarlavha va tanlov tugmalari.
+class _BranchFilter extends StatelessWidget {
+  const _BranchFilter({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(left: AppSpace.xs, bottom: AppSpace.sm),
+        child: Text(
+          context.l10n.branch,
+          style: TextStyle(
+            fontSize: AppFont.label,
+            fontWeight: FontWeight.w600,
+            color: context.appPalette.muted,
+          ),
+        ),
+      ),
+      child,
+    ],
+  );
+}
+
+/// Kunlik jami: "N ta yozuv" va bo'limlar bo'yicha dona (zanjir tartibida).
+class _Summary extends StatelessWidget {
+  const _Summary({required this.title, required this.rows});
+  final String title;
+  final List<(String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return SectionCard(
+      title: title,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const Divider(height: AppSpace.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    rows[i].$1,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: AppFont.body, color: p.text),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Text(
+                  rows[i].$2,
+                  style: TextStyle(
+                    fontSize: AppFont.bodyLarge,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Ro'yxat ustidagi izoh: yozuvni bosib o'zgartirish mumkinligi.
+class _Hint extends StatelessWidget {
+  const _Hint({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          CupertinoIcons.hand_point_right,
+          size: AppIcon.sm,
+          color: context.appPalette.muted,
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: AppFont.caption,
+              color: context.appPalette.muted,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Bitta yozuv: kim (avatar + ism), nima (model/rang), qachon/kim yozgani,
+/// o'ngda katta son va summa. Bosilsa yoki bosib turilsa — amallar.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.name,
+    required this.product,
+    required this.meta,
+    required this.quantity,
+    required this.amount,
+    required this.pending,
+    required this.onTap,
+  });
+  final String name;
+  final String product;
+  final String meta;
+  final String quantity;
+  final String? amount;
+  final bool pending;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onTap == null
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              onTap!();
+            },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap + AppSpace.lg),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.md,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Avatar(name: name),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFont.bodyLarge,
+                        fontWeight: FontWeight.w600,
+                        color: p.text,
+                      ),
+                    ),
+                    if (product.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: Text(
+                          product,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFont.label,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                    if (meta.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFont.caption,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                    if (pending)
+                      const Padding(
+                        padding: EdgeInsets.only(top: AppSpace.xs),
+                        child: NotSentMark(),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    quantity,
+                    style: TextStyle(
+                      fontSize: AppFont.titleLarge,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (amount != null)
+                    Text(
+                      amount!,
+                      style: TextStyle(
+                        fontSize: AppFont.caption,
+                        color: p.muted,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

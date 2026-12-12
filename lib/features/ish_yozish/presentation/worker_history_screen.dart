@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -64,7 +65,7 @@ class _WorkerHistoryScreenState extends ConsumerState<WorkerHistoryScreen> {
           onRetry: () => ref.invalidate(workerEntriesProvider(range)),
           builder: (list) => PageList(
             onRefresh: () => ref.invalidate(workerEntriesProvider(range)),
-            spacing: 20,
+            spacing: AppSpace.xl,
             children: [
               _MonthBar(
                 title: '${monthName(context, _month.month)} ${_month.year}',
@@ -72,7 +73,7 @@ class _WorkerHistoryScreenState extends ConsumerState<WorkerHistoryScreen> {
                 onNext: _isCurrent ? null : () => _go(1),
               ),
               if (list.isEmpty)
-                const EmptyState()
+                EmptyState(icon: CupertinoIcons.doc_text, message: l.noWorkYet)
               else ...[
                 _Dashboard(entries: list, showMoney: showMoney),
                 _ModelTotals(entries: list, catalog: c, showMoney: showMoney),
@@ -108,6 +109,8 @@ Decimal _sum(Iterable<WorkEntry> es) =>
 
 int _qty(Iterable<WorkEntry> es) => setCount(es);
 
+/// Oy almashtirgich: ‹ oldingi oy | "Dekabr 2026" | keyingi oy ›.
+/// O'qlar katta (≥48); joriy oydan keyinga o'tib bo'lmaydi.
 class _MonthBar extends StatelessWidget {
   const _MonthBar({required this.title, required this.onPrev, this.onNext});
   final String title;
@@ -115,34 +118,53 @@ class _MonthBar extends StatelessWidget {
   final VoidCallback? onNext;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      CupertinoButton(
-        padding: const EdgeInsets.all(AppSpace.sm),
-        onPressed: onPrev,
-        child: const Icon(CupertinoIcons.chevron_left, size: 26),
-      ),
-      Expanded(
-        child: Text(
-          title,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: AppFont.headline,
-            fontWeight: FontWeight.w700,
-            color: context.appPalette.text,
-          ),
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    Widget arrow(IconData icon, VoidCallback? onTap) => InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        width: kMinTap + AppSpace.sm,
+        height: kMinTap + AppSpace.lg,
+        child: Icon(
+          icon,
+          size: AppIcon.lg,
+          color: onTap == null ? p.chevron : p.accent,
         ),
       ),
-      CupertinoButton(
-        padding: const EdgeInsets.all(AppSpace.sm),
-        onPressed: onNext,
-        child: const Icon(CupertinoIcons.chevron_right, size: 26),
+    );
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          arrow(CupertinoIcons.chevron_left, onPrev),
+          Expanded(
+            child: Text(
+              // Oy nomi bosh harf bilan: "Dekabr 2026".
+              title.isEmpty
+                  ? title
+                  : title[0].toUpperCase() + title.substring(1),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFont.titleLarge,
+                fontWeight: FontWeight.w700,
+                color: p.text,
+              ),
+            ),
+          ),
+          arrow(CupertinoIcons.chevron_right, onNext),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
 
 /// Oy bo'yicha katta sonlar: dona, ish kunlari, kuniga o'rtacha, summa.
+/// Telefonda 2 ustun (toq bo'lsa oxirgisi to'liq kenglikda), keng ekranda
+/// hammasi bir qatorda — kartalar tekis turadi.
 class _Dashboard extends StatelessWidget {
   const _Dashboard({required this.entries, required this.showMoney});
   final List<WorkEntry> entries;
@@ -151,6 +173,7 @@ class _Dashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final p = context.appPalette;
     final total = _qty(entries);
     final days = {for (final e in entries) e.date}.length;
     final sum = _sum(entries);
@@ -160,42 +183,57 @@ class _Dashboard extends StatelessWidget {
       (l.perDayAvg, l.pcsShort(days == 0 ? 0 : (total / days).round())),
       if (showMoney && sum > Decimal.zero) (l.sumTotal, somText(context, sum)),
     ];
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final (label, value) in cards)
-          Container(
-            constraints: const BoxConstraints(minWidth: 150),
-            padding: const EdgeInsets.all(AppSpace.lg),
-            decoration: BoxDecoration(
-              color: context.appPalette.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: AppFont.label,
-                    color: context.appPalette.muted,
-                  ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cols = box.maxWidth >= 600 ? cards.length : 2;
+        // Pastga yaxlitlanadi: kasr qoldiq kartani yangi qatorga tushirmasin.
+        final w = ((box.maxWidth - AppSpace.md * (cols - 1)) / cols)
+            .floorToDouble();
+        return Wrap(
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.md,
+          children: [
+            for (final (i, (label, value)) in cards.indexed)
+              Container(
+                width: cols == 2 && i == cards.length - 1 && cards.length.isOdd
+                    ? box.maxWidth
+                    : w,
+                padding: const EdgeInsets.all(AppSpace.lg),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: AppFont.headline,
-                    fontWeight: FontWeight.w800,
-                    color: context.appPalette.text,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppFont.label, color: p.muted),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: AppFont.headline,
+                          fontWeight: FontWeight.w800,
+                          color: p.text,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -293,29 +331,43 @@ class _DayCard extends StatelessWidget {
             AppSpace.xs,
             AppSpace.sm,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  dayHeading(context, day),
-                  style: TextStyle(
-                    fontSize: AppFont.title,
-                    fontWeight: FontWeight.w700,
-                    color: context.appPalette.text,
+          // Jami qator kengligining ko'pi bilan yarmini oladi va kerak bo'lsa
+          // kichrayadi: kun nomi ustuvor, ikkalasi ham sig'adi.
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dayHeading(context, day),
+                    style: TextStyle(
+                      fontSize: AppFont.title,
+                      fontWeight: FontWeight.w700,
+                      color: context.appPalette.text,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                showMoney && sum > Decimal.zero
-                    ? '${l.pcsShort(_qty(entries))} · ${somText(context, sum)}'
-                    : l.pcsShort(_qty(entries)),
-                style: TextStyle(
-                  fontSize: AppFont.bodyLarge,
-                  fontWeight: FontWeight.w700,
-                  color: context.appPalette.text,
+                const SizedBox(width: AppSpace.md),
+                // Uzun summa katta shriftda ham sig'adi (kichrayadi).
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      showMoney && sum > Decimal.zero
+                          ? '${l.pcsShort(_qty(entries))} · ${somText(context, sum)}'
+                          : l.pcsShort(_qty(entries)),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: AppFont.bodyLarge,
+                        fontWeight: FontWeight.w700,
+                        color: context.appPalette.text,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         GroupSection(
