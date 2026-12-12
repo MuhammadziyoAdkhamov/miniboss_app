@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
+import '../../../core/models/catalog.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
@@ -13,6 +15,9 @@ import '../../../core/theme/tokens.dart';
 /// Hamma model rasmlari bir joyda: bosilsa katta ko'rinadi.
 class PhotosScreen extends ConsumerWidget {
   const PhotosScreen({super.key});
+
+  /// Bitta katakning eng kichik eni: telefonda 2, planshetda 3–4 ustun.
+  static const double _minTile = 160;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,39 +36,78 @@ class PhotosScreen extends ConsumerWidget {
           if (models.isEmpty) {
             return const EmptyState(icon: CupertinoIcons.photo);
           }
-          final wide = MediaQuery.sizeOf(context).width >= 720;
-          return RefreshIndicator(
+          return RefreshIndicator.adaptive(
             onRefresh: () async => ref.invalidate(catalogProvider),
-            child: GridView.count(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              crossAxisCount: wide ? 3 : 2,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 14,
-              childAspectRatio: 0.8,
-              children: [
-                for (final m in models)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: ModelPhoto(modelId: m.id, height: 400)),
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        context.tr(m.name),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: AppFont.bodyLarge,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final width = box.maxWidth - AppSpace.lg * 2;
+                final cols = (width / _minTile).floor().clamp(2, 4);
+                return GridView.builder(
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
                   ),
-              ],
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.xs,
+                    AppSpace.lg,
+                    AppSpace.xxl + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: AppSpace.md,
+                    crossAxisSpacing: AppSpace.md,
+                    childAspectRatio: 0.78,
+                  ),
+                  itemCount: models.length,
+                  itemBuilder: (_, i) => _PhotoTile(model: models[i]),
+                );
+              },
             ),
           );
         },
       ),
     );
   }
+}
+
+/// Oq katak: rasm (bosilsa butun ekranda) va ostida model nomi.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.model});
+  final CatalogItem model;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: context.appPalette.surface,
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Balandlik katta: rasm katakni to'ldiradi (Expanded o'zi qisadi).
+          Expanded(child: ModelPhoto(modelId: model.id, height: 400)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xs,
+              AppSpace.sm,
+              AppSpace.xs,
+              AppSpace.xs,
+            ),
+            child: Text(
+              context.tr(model.name),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFont.bodyLarge,
+                fontWeight: FontWeight.w700,
+                color: context.appPalette.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

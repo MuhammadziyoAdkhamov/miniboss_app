@@ -3276,6 +3276,12 @@ abstract class AppL10n {
   /// **'Настел матоси'**
   String get nastelFabric;
 
+  /// No description provided for @nastelSection.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Настел (таннарх учун)'**
+  String get nastelSection;
+
   /// No description provided for @notSelected.
   ///
   /// In uz_Cyrl, this message translates to:

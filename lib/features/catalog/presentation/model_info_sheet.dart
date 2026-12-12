@@ -30,12 +30,13 @@ class ModelInfoButton extends StatelessWidget {
     onPressed: () => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => ModelInfoSheet(modelId: modelId),
     ),
     icon: Icon(
       CupertinoIcons.info_circle,
-      size: 22,
+      size: AppIcon.md,
       color: context.appPalette.muted,
     ),
   );
@@ -45,6 +46,9 @@ class ModelInfoSheet extends ConsumerWidget {
   const ModelInfoSheet({super.key, required this.modelId});
   final int modelId;
 
+  /// Rasm katta ko'rinsin: bichuvchi chizmani bir qarashda tanisin.
+  static const double _photoHeight = 200;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
@@ -53,6 +57,9 @@ class ModelInfoSheet extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final isBoss = auth is AuthLoggedIn && auth.user.role == Role.bos;
     final catalog = ref.watch(catalogProvider).value;
+    final hasPhoto =
+        catalog?.models.any((m) => m.id == modelId && m.photo != null) ??
+        false;
     final allowed = api && (ref.watch(ratesAllowedProvider).value ?? false);
     final rates = allowed
         ? ref.watch(pieceRatesProvider(modelId)).value ?? const <PieceRate>[]
@@ -100,6 +107,8 @@ class ModelInfoSheet extends ConsumerWidget {
         children: [
           Text(
             context.tr(catalog?.model(modelId) ?? '$modelId'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: AppFont.titleLarge,
               fontWeight: FontWeight.w800,
@@ -110,31 +119,36 @@ class ModelInfoSheet extends ConsumerWidget {
               padding: const EdgeInsets.only(top: AppSpace.xxs),
               child: Text(
                 '${l.modelCode}: $c',
-                style: TextStyle(fontSize: AppFont.label, color: p.muted),
+                style: TextStyle(fontSize: AppFont.body, color: p.muted),
               ),
             ),
-          const SizedBox(height: AppSpace.md),
-          ModelPhoto(modelId: modelId),
-          const SizedBox(height: AppSpace.lg),
-          if (details?.extraName case final n? when n.trim().isNotEmpty)
+          // Rasm yo'q bo'lsa bo'sh joy qolmaydi.
+          if (hasPhoto) ...[
+            const SizedBox(height: AppSpace.lg),
+            ModelPhoto(modelId: modelId, height: _photoHeight),
+          ],
+          if (details?.extraName case final n? when n.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xl),
             GroupSection(
+              title: l.extraService,
               children: [
                 GroupRow(
                   title: n,
-                  subtitle: l.extraService,
                   value: somText(context, details!.extraPrice ?? Decimal.zero),
                 ),
               ],
             ),
+          ],
           if (allowed) ...[
-            const SizedBox(height: AppSpace.sm),
+            const SizedBox(height: AppSpace.xl),
             if (order.isEmpty)
-              Text(
-                l.noPricesYet,
-                style: TextStyle(fontSize: AppFont.label, color: p.muted),
+              EmptyState(
+                icon: CupertinoIcons.money_dollar_circle,
+                message: l.noPricesYet,
               )
             else
-              for (final id in order) ...[
+              for (final (i, id) in order.indexed) ...[
+                if (i > 0) const SizedBox(height: AppSpace.xl),
                 GroupSection(
                   title: context.tr(depts[id]!.fullName),
                   children: [
@@ -145,11 +159,10 @@ class ModelInfoSheet extends ConsumerWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.sm),
               ],
           ],
           if (isBoss && api) ...[
-            const SizedBox(height: AppSpace.sm),
+            const SizedBox(height: AppSpace.xl),
             ModelCostCard(modelId: modelId),
           ],
         ],

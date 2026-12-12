@@ -1782,6 +1782,9 @@ class AppL10nUz extends AppL10n {
   String get nastelFabric => 'Nastel matosi';
 
   @override
+  String get nastelSection => 'Nastel (tannarx uchun)';
+
+  @override
   String get notSelected => 'Tanlanmagan';
 
   @override
@@ -3627,6 +3630,9 @@ class AppL10nUzCyrl extends AppL10nUz {
 
   @override
   String get nastelFabric => 'Настел матоси';
+
+  @override
+  String get nastelSection => 'Настел (таннарх учун)';
 
   @override
   String get notSelected => 'Танланмаган';

@@ -101,6 +101,7 @@ Future<void> _show(BuildContext context, Widget sheet) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => sheet,
     );
@@ -168,62 +169,64 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final p = context.appPalette;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
+        top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
-            AppSpace.xl,
+            AppSpace.lg,
             0,
-            AppSpace.xl,
-            AppSpace.xl,
+            AppSpace.lg,
+            AppSpace.lg,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.title,
-                style: const TextStyle(
-                  fontSize: AppFont.title,
-                  fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                child: Text(
+                  widget.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: AppFont.titleLarge,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpace.lg),
-              TextField(
-                controller: _name,
-                autofocus: widget.initial.isEmpty,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(labelText: widget.label),
-              ),
-              if (widget.initialColor != null) ...[
-                const SizedBox(height: AppSpace.lg),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final c in _palette)
-                      GestureDetector(
-                        onTap: () => setState(() => _color = c),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _color == c
-                                  ? context.appPalette.accent
-                                  : context.appPalette.outline,
-                              width: _color == c ? 4 : 1,
+                    TextField(
+                      controller: _name,
+                      autofocus: widget.initial.isEmpty,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(labelText: widget.label),
+                    ),
+                    if (widget.initialColor != null) ...[
+                      const SizedBox(height: AppSpace.lg),
+                      Wrap(
+                        spacing: AppSpace.md,
+                        runSpacing: AppSpace.md,
+                        children: [
+                          for (final c in _palette)
+                            _Swatch(
+                              color: c,
+                              selected: _color == c,
+                              onTap: () => setState(() => _color = c),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
+                    ],
                   ],
                 ),
-              ],
-              const SizedBox(height: AppSpace.lg),
+              ),
+              const SizedBox(height: AppSpace.xl),
               AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
@@ -239,8 +242,8 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                 const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.appPalette.danger,
-                    side: BorderSide(color: context.appPalette.danger),
+                    foregroundColor: p.danger,
+                    side: BorderSide(color: p.danger),
                   ),
                   onPressed: _busy ? null : _delete,
                   icon: const Icon(CupertinoIcons.delete),
@@ -248,6 +251,48 @@ class _NameSheetState extends ConsumerState<_NameSheet> {
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rang doirachasi: 48 px (barmoq bilan oson), tanlangani — ko'k halqa va ✓.
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    // Och rangda qora, to'q rangda oq belgi ko'rinadi.
+    final mark = color.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: color,
+        shape: CircleBorder(
+          side: BorderSide(
+            color: selected ? p.accent : p.outline,
+            width: selected ? 3 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: kMinTap,
+            child: selected
+                ? Icon(CupertinoIcons.checkmark, size: AppIcon.md, color: mark)
+                : null,
           ),
         ),
       ),

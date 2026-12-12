@@ -603,6 +603,7 @@
   },
   "extraServicePrice": "Хизмат нархи",
   "nastelFabric": "Настел матоси",
+  "nastelSection": "Настел (таннарх учун)",
   "notSelected": "Танланмаган",
   "stageBusyCaption": "Жараёнда",
   "acceptedTodayCaption": "бугун қабул: {n}",

@@ -156,7 +156,7 @@ class _PhotoImage extends ConsumerWidget {
     final broken = Center(
       child: Icon(
         CupertinoIcons.photo,
-        size: 36,
+        size: AppIcon.xl,
         color: context.appPalette.muted,
       ),
     );
@@ -201,7 +201,7 @@ Future<void> _showFull(BuildContext context, String src) => showDialog<void>(
               padding: const EdgeInsets.all(AppSpace.sm),
               child: IconButton.filled(
                 tooltip: ctx.l10n.close,
-                iconSize: 30,
+                iconSize: AppIcon.xl,
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
                   foregroundColor: Colors.white,
@@ -274,8 +274,6 @@ class NewModelPhotoPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    final p = context.appPalette;
     Future<void> pick() async {
       final picked = await pickModelPhotoPath(context);
       if (picked != null) onPicked(picked);
@@ -288,30 +286,62 @@ class NewModelPhotoPicker extends StatelessWidget {
         child: PickedPhoto(path!, height: 160),
       );
     }
+    return _AddPhotoTile(height: 100, onTap: pick);
+  }
+}
+
+/// Rasm yo'q joy: kamera belgisi va "Расм қўшиш" (butun maydon bosiladi).
+class _AddPhotoTile extends StatelessWidget {
+  const _AddPhotoTile({
+    required this.height,
+    required this.onTap,
+    this.busy = false,
+  });
+  final double height;
+  final VoidCallback onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
     return Material(
       color: p.fill,
       borderRadius: BorderRadius.circular(AppRadius.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: pick,
+        onTap: busy ? null : onTap,
         child: SizedBox(
-          height: 100,
+          height: height,
           width: double.infinity,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(CupertinoIcons.camera, size: 36, color: p.muted),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                l.addPhoto,
-                style: TextStyle(
-                  fontSize: AppFont.bodyLarge,
-                  fontWeight: FontWeight.w600,
-                  color: p.text,
+          child: busy
+              ? const Center(child: CupertinoActivityIndicator())
+              // Kichik maydon va katta shriftda ham sig'adi.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.md),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.camera,
+                          size: AppIcon.xl,
+                          color: p.muted,
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                        Text(
+                          l.addPhoto,
+                          style: TextStyle(
+                            fontSize: AppFont.bodyLarge,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -353,7 +383,6 @@ class _PickButtonState extends ConsumerState<_PickButton> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final p = context.appPalette;
     final height = widget.placeholderHeight;
     if (height == null) {
       return OutlinedButton.icon(
@@ -368,40 +397,6 @@ class _PickButtonState extends ConsumerState<_PickButton> {
         ),
       );
     }
-    return Material(
-      color: p.fill,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: _busy ? null : _pick,
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: _busy
-              ? const Center(child: CupertinoActivityIndicator(radius: 14))
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.md),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(CupertinoIcons.camera, size: 40, color: p.muted),
-                        const SizedBox(height: AppSpace.sm),
-                        Text(
-                          l.addPhoto,
-                          style: TextStyle(
-                            fontSize: AppFont.bodyLarge,
-                            fontWeight: FontWeight.w600,
-                            color: p.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-      ),
-    );
+    return _AddPhotoTile(height: height, busy: _busy, onTap: _pick);
   }
 }

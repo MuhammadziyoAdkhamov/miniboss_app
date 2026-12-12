@@ -543,6 +543,7 @@
   "defectsTooMany": "Brak {n} donadan kam boʻlishi kerak",
   "extraServicePrice": "Xizmat narxi",
   "nastelFabric": "Nastel matosi",
+  "nastelSection": "Nastel (tannarx uchun)",
   "notSelected": "Tanlanmagan",
   "stageBusyCaption": "Jarayonda",
   "acceptedTodayCaption": "bugun qabul: {n}",

@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../moliya/presentation/model_cost_card.dart';
@@ -54,13 +55,36 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
         auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    final manyBranches = allBranches && branches.length > 1;
+    // Model kodi faqat bosga (serverda) keladi — model formasidagi kabi.
+    final details = boss && ref.watch(apiModeProvider)
+        ? ref.watch(modelDetailsProvider).value ?? const <int, ModelDetails>{}
+        : const <int, ModelDetails>{};
+
+    // Qator izohi: kod · filial · narx (bori ko'rinadi).
+    String? subtitle(CatalogItem m) {
+      final parts = [
+        if (details[m.id]?.code case final c? when c.trim().isNotEmpty)
+          '${l.modelCode}: ${c.trim()}',
+        if (manyBranches)
+          m.branchId == null
+              ? l.allBranches
+              : branchName(context, m.branchId!, branches),
+        if (boss && m.rate != null) l.pieceRate(fmtNum(m.rate)),
+      ];
+      // Qism ichida qator bo'linmaydi ("12 000 so'm" yaxlit), faqat " · " da.
+      return parts.isEmpty
+          ? null
+          : parts.map((t) => t.replaceAll(' ', '\u00A0')).join(' · ');
+    }
+
     return AppShell(
       title: l.models,
       activePath: Routes.models,
       fab: FloatingActionButton.extended(
         onPressed: () => openModelForm(context, ref),
         icon: const Icon(CupertinoIcons.plus),
-        label: Text(l.model),
+        label: Text(l.addModel),
       ),
       child: AsyncValueView(
         value: catalog,
@@ -74,7 +98,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
           return PageList(
             withFab: true,
             children: [
-              if (allBranches && branches.length > 1)
+              if (manyBranches)
                 ChoiceGroup<int>(
                   choices: [
                     Choice(0, l.allBranches),
@@ -84,55 +108,118 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                   value: _branch,
                   onChanged: (v) => setState(() => _branch = v),
                 ),
-              if (models.isEmpty) const EmptyState(),
-              for (final model in models)
-                AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                    vertical: AppSpace.lg,
-                  ),
-                  onTap: () => openModelForm(context, ref, model: model),
-                  onLongPress: () => openModelForm(context, ref, model: model),
-                  child: Row(
-                    children: [
-                      if (model.photo != null) ...[
-                        SizedBox(
-                          width: 56,
-                          child: ModelPhoto(modelId: model.id, height: 56),
-                        ),
-                        const SizedBox(width: AppSpace.lg),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.tr(model.name),
-                              style: const TextStyle(
-                                fontSize: AppFont.bodyLarge,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (boss && model.rate != null)
-                              Text(
-                                l.pieceRate(fmtNum(model.rate)),
-                                style: TextStyle(
-                                  color: context.appPalette.muted,
-                                ),
-                              ),
-                          ],
-                        ),
+              if (models.isEmpty)
+                // Qo'shish tugmasi — pastdagi FAB (takror tugma yo'q).
+                const EmptyState(icon: CupertinoIcons.square_stack_3d_up)
+              else
+                GroupSection(
+                  children: [
+                    for (final model in models)
+                      _ModelRow(
+                        model: model,
+                        subtitle: subtitle(model),
+                        onTap: () => openModelForm(context, ref, model: model),
                       ),
-                      Icon(
-                        CupertinoIcons.pencil,
-                        color: context.appPalette.chevron,
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Model qatori: rasm (yo'q bo'lsa — kulrang belgi), nomi, izoh va ›.
+/// Bosish va bosib turish — tahrirlash oynasi; rasm bosilsa kattalashadi.
+class _ModelRow extends StatelessWidget {
+  const _ModelRow({
+    required this.model,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final CatalogItem model;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  static const double _thumb = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        onTap();
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _thumb + AppSpace.xl),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.md,
+            AppSpace.md,
+          ),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: _thumb,
+                child: model.photo != null
+                    ? ModelPhoto(modelId: model.id, height: _thumb)
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: p.fill,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Icon(
+                          CupertinoIcons.photo,
+                          size: AppIcon.md,
+                          color: p.chevron,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr(model.name),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFont.title,
+                        fontWeight: FontWeight.w600,
+                        color: p.text,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppFont.label,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Icon(
+                CupertinoIcons.chevron_forward,
+                size: AppIcon.sm,
+                color: p.chevron,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -147,6 +234,7 @@ Future<void> openModelForm(
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (_) => _ModelForm(
       model: model,
@@ -371,90 +459,71 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     }
   }
 
-  List<Widget> _bossFields(AppL10n l) {
+  /// Bos (serverda): qo'shimcha xizmat va nastel — tannarx hisobi uchun.
+  List<Widget> _bossFields(AppL10n l, CatalogItem? m) {
     const dec = TextInputType.numberWithOptions(decimal: true);
     final fabrics = ref.watch(fabricsProvider).value ?? const <Fabric>[];
     return [
-      const SizedBox(height: AppSpace.lg),
-      TextField(
-        controller: _code,
-        decoration: InputDecoration(labelText: l.modelCode),
-      ),
-      const SizedBox(height: AppSpace.md),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      _FormHeader(l.extraService),
+      _FieldsCard(
         children: [
-          Expanded(
-            flex: 3,
-            child: TextField(
-              controller: _extraName,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: l.extraService),
-            ),
+          TextField(
+            controller: _extraName,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: l.whColName),
           ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: _extraPrice,
-              keyboardType: dec,
-              decoration: InputDecoration(
-                labelText: l.extraServicePrice,
-                suffixText: l.som,
-              ),
+          TextField(
+            controller: _extraPrice,
+            keyboardType: dec,
+            decoration: InputDecoration(
+              labelText: l.extraServicePrice,
+              suffixText: l.som,
             ),
           ),
         ],
       ),
-      const SizedBox(height: AppSpace.md),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      _FormHeader(l.nastelSection),
+      _FieldsCard(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _nastelKg,
-              keyboardType: dec,
-              decoration: InputDecoration(labelText: l.nastelKg),
-            ),
+          TextField(
+            controller: _nastelKg,
+            keyboardType: dec,
+            decoration: InputDecoration(labelText: l.nastelKg),
           ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: TextField(
-              controller: _nastelPcs,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l.nastelPcs),
-            ),
+          TextField(
+            controller: _nastelPcs,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: l.nastelPcs),
           ),
+          DropdownButtonFormField<int?>(
+            key: ValueKey(_nastelFabric),
+            initialValue: fabrics.any((f) => f.id == _nastelFabric)
+                ? _nastelFabric
+                : null,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: l.nastelFabric),
+            items: [
+              DropdownMenuItem<int?>(value: null, child: Text(l.notSelected)),
+              for (final f in fabrics)
+                DropdownMenuItem<int?>(
+                  value: f.id,
+                  child: Text(
+                    context.tr(f.name),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _nastelFabric = v),
+          ),
+          _Hint(l.nastelHint),
         ],
       ),
-      const SizedBox(height: AppSpace.md),
-      DropdownButtonFormField<int?>(
-        key: ValueKey(_nastelFabric),
-        initialValue: fabrics.any((f) => f.id == _nastelFabric)
-            ? _nastelFabric
-            : null,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: l.nastelFabric),
-        items: [
-          DropdownMenuItem<int?>(value: null, child: Text(l.notSelected)),
-          for (final f in fabrics)
-            DropdownMenuItem<int?>(
-              value: f.id,
-              child: Text(context.tr(f.name), overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (v) => setState(() => _nastelFabric = v),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(top: AppSpace.sm),
-        child: Text(
-          l.nastelHint,
-          style: TextStyle(
-            fontSize: AppFont.caption,
-            color: context.appPalette.muted,
-          ),
-        ),
-      ),
+      // Tannarx avtomatik (mato + ish haqi + umumiy xarajat).
+      if (m != null) ...[
+        const SizedBox(height: AppSpace.md),
+        ModelCostCard(modelId: m.id),
+      ],
     ];
   }
 
@@ -462,149 +531,230 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final m = widget.model;
+    final showRates =
+        m != null &&
+        ref.read(apiModeProvider) &&
+        (ref.watch(ratesAllowedProvider).value ?? false);
+    final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.xl,
-            0,
-            AppSpace.xl,
-            AppSpace.xl,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl,
+                0,
+                AppSpace.xl,
+                AppSpace.sm,
+              ),
+              child: Text(
                 m == null ? l.addModel : context.tr(m.name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: AppFont.title,
+                  fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: AppSpace.lg),
-              if (m != null)
-                ModelPhoto(modelId: m.id, editable: true)
-              else
-                NewModelPhotoPicker(
-                  path: _newPhoto,
-                  onPicked: (p) => setState(() => _newPhoto = p),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  0,
+                  AppSpace.lg,
+                  AppSpace.lg,
                 ),
-              const SizedBox(height: AppSpace.lg),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _name,
-                      autofocus: m == null,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: l.modelCodeOrName,
-                        hintText: l.modelCodeHint,
-                      ),
-                    ),
-                  ),
-                  if (_showPrice) ...[
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: _rate,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _FormHeader(l.model, first: true),
+                    _FieldsCard(
+                      children: [
+                        TextField(
+                          controller: _name,
+                          autofocus: m == null,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: l.modelCodeOrName,
+                            hintText: l.modelCodeHint,
+                          ),
                         ),
-                        decoration: InputDecoration(
-                          labelText: _priceNew ? l.setPrice : l.unitPrice,
-                          suffixText: l.som,
-                        ),
-                      ),
+                        if (_bossApi)
+                          TextField(
+                            controller: _code,
+                            decoration: InputDecoration(
+                              labelText: l.modelCode,
+                            ),
+                          ),
+                      ],
                     ),
+                    _FormHeader(l.modelPhoto),
+                    if (m != null)
+                      ModelPhoto(modelId: m.id, editable: true)
+                    else
+                      NewModelPhotoPicker(
+                        path: _newPhoto,
+                        onPicked: (p) => setState(() => _newPhoto = p),
+                      ),
+                    if (_canPickBranch) ...[
+                      _FormHeader(l.branchLabel),
+                      _FieldsCard(
+                        children: [
+                          ChoiceGroup<int>(
+                            choices: [
+                              Choice(0, l.allBranches),
+                              for (final b in branches)
+                                Choice(
+                                  b.id,
+                                  branchName(context, b.id, branches),
+                                ),
+                            ],
+                            value: _branch,
+                            onChanged: (v) => setState(() => _branch = v),
+                          ),
+                        ],
+                      ),
+                    ],
+                    // Narx maydoni faqat bosga (_showPrice avvalgidek).
+                    // Yangi modelda narx bir komplekt uchun, qismlarga o'zi
+                    // bo'linadi.
+                    if (_showPrice) ...[
+                      _FormHeader(l.pieceRates),
+                      _FieldsCard(
+                        children: [
+                          TextField(
+                            controller: _rate,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: _priceNew ? l.setPrice : l.unitPrice,
+                              suffixText: l.som,
+                            ),
+                          ),
+                          if (_priceNew) _Hint(l.setPriceHint),
+                        ],
+                      ),
+                    ],
+                    // Bo'lim (bosqich) va qism bo'yicha narxlar — alohida oynada.
+                    if (showRates) ...[
+                      _FormHeader(l.pieceRates),
+                      GroupSection(
+                        children: [
+                          GroupRow(
+                            title: l.stagesTitle,
+                            subtitle: l.pieceRatesHint,
+                            icon: CupertinoIcons.money_dollar_circle,
+                            iconColor: AppColors.green,
+                            onTap: () => showPieceRates(context, m),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_bossApi) ..._bossFields(l, m),
+                    // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
+                    if (m != null && _canPickBranch) ...[
+                      const SizedBox(height: AppSpace.xl),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: context.appPalette.danger,
+                          side: BorderSide(color: context.appPalette.danger),
+                        ),
+                        onPressed: _busy ? null : _delete,
+                        icon: const Icon(CupertinoIcons.delete),
+                        label: Text(l.delete),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-              if (_priceNew)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Text(
-                    l.setPriceHint,
-                    style: TextStyle(
-                      fontSize: AppFont.caption,
-                      color: context.appPalette.muted,
-                    ),
-                  ),
-                ),
-              if (_canPickBranch) ...[
-                const SizedBox(height: AppSpace.lg),
-                Text(
-                  l.branchLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: AppSpace.md),
-                ChoiceGroup<int>(
-                  choices: [
-                    Choice(0, l.allBranches),
-                    for (final b
-                        in ref.watch(branchesProvider).value ??
-                            const <Branch>[])
-                      Choice(
-                        b.id,
-                        branchName(
-                          context,
-                          b.id,
-                          ref.watch(branchesProvider).value,
-                        ),
-                      ),
-                  ],
-                  value: _branch,
-                  onChanged: (v) => setState(() => _branch = v),
-                ),
-              ],
-              if (m != null &&
-                  ref.read(apiModeProvider) &&
-                  (ref.watch(ratesAllowedProvider).value ?? false)) ...[
-                const SizedBox(height: AppSpace.md),
-                OutlinedButton.icon(
-                  onPressed: () => showPieceRates(context, m),
-                  icon: const Icon(CupertinoIcons.money_dollar_circle),
-                  label: Text(l.pieceRates),
-                ),
-              ],
-              if (_bossApi) ..._bossFields(l),
-              // Bos: tannarx avtomatik (mato + ish haqi + umumiy xarajat).
-              if (m != null && _isBoss(ref) && ref.read(apiModeProvider)) ...[
-                const SizedBox(height: AppSpace.lg),
-                ModelCostCard(modelId: m.id),
-              ],
-              const SizedBox(height: AppSpace.lg),
-              AppButton(
+            ),
+            // Saqlash doim pastda, klaviatura ustida — skrolsiz ko'rinadi.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.sm,
+                AppSpace.lg,
+                AppSpace.lg,
+              ),
+              child: AppButton(
                 label: l.save,
                 icon: CupertinoIcons.checkmark,
                 busy: _busy,
                 onPressed: _name.text.trim().isEmpty ? null : _save,
               ),
-              // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
-              if (m != null && _canPickBranch) ...[
-                const SizedBox(height: AppSpace.md),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: context.appPalette.danger,
-                    side: BorderSide(color: context.appPalette.danger),
-                  ),
-                  onPressed: _busy ? null : _delete,
-                  icon: const Icon(CupertinoIcons.delete),
-                  label: Text(l.delete),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Forma bo'limi sarlavhasi (iOS sozlamalaridagidek, kartaning ustida).
+class _FormHeader extends StatelessWidget {
+  const _FormHeader(this.text, {this.first = false});
+  final String text;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      AppSpace.xs,
+      first ? 0 : AppSpace.xl,
+      AppSpace.xs,
+      AppSpace.sm,
+    ),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: AppFont.bodyLarge,
+        fontWeight: FontWeight.w700,
+        color: context.appPalette.text,
+      ),
+    ),
+  );
+}
+
+/// Oq karta ichida maydonlar ustma-ust (kichik telefonda ham sig'adi).
+class _FieldsCard extends StatelessWidget {
+  const _FieldsCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpace.md),
+          children[i],
+        ],
+      ],
+    ),
+  );
+}
+
+/// Maydon ostidagi tushuntirish (o'qiladigan o'lchamda).
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      fontSize: AppFont.label,
+      color: context.appPalette.muted,
+    ),
+  );
 }
 
 /// Bos: model uchun ishbay narxlar — har bo'lim va qism uchun alohida.
@@ -612,6 +762,7 @@ Future<void> showPieceRates(BuildContext context, CatalogItem model) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (_) => _PieceRatesSheet(model: model),
     );
@@ -720,13 +871,22 @@ class _PieceRatesSheet extends ConsumerWidget {
             ),
             children: [
               Text(
-                '${l.pieceRates} · ${context.tr(model.name)}',
+                l.pieceRates,
                 style: const TextStyle(
                   fontSize: AppFont.titleLarge,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: AppSpace.sm),
+              Text(
+                context.tr(model.name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFont.body,
+                  color: context.appPalette.muted,
+                ),
+              ),
+              const SizedBox(height: AppSpace.lg),
               GroupSection(
                 title: l.partPrices,
                 children: [
@@ -750,16 +910,23 @@ class _PieceRatesSheet extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                l.byDepartmentHint,
-                style: TextStyle(
-                  fontSize: AppFont.label,
-                  color: context.appPalette.muted,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xs,
+                  AppSpace.sm,
+                  AppSpace.xs,
+                  0,
+                ),
+                child: Text(
+                  l.byDepartmentHint,
+                  style: TextStyle(
+                    fontSize: AppFont.label,
+                    color: context.appPalette.muted,
+                  ),
                 ),
               ),
               for (final d in depts) ...[
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.xl),
                 GroupSection(
                   title: context.tr(d.fullName),
                   children: [
