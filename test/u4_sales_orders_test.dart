@@ -130,7 +130,7 @@ void main() {
           tester.state<FormFieldState<int>>(dropdowns.at(i)).value,
       ];
       expect(values(), [4, 1, 3]);
-      await tester.tap(find.byIcon(CupertinoIcons.minus_circle).at(1));
+      await tester.tap(find.byIcon(CupertinoIcons.minus_circle_fill).at(1));
       await tester.pumpAndSettle();
       expect(values(), [4, 3]);
     },

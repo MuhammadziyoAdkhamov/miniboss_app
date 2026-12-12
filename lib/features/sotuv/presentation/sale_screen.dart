@@ -201,6 +201,11 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   Decimal? get _priceValue =>
       Decimal.tryParse(_price.text.replaceAll(' ', '').replaceAll(',', '.'));
 
+  /// "Saqlandi" xabari pastdagi "Saqlash" tugmasi ustida suzadi: keyingi
+  /// sotuv boshlanishi bilan (mijoz yoki model tanlansa) yopiladi, aks holda
+  /// tez sotganda bosish tugmaga emas, xabarga tushadi.
+  void _hideToast() => ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
   void _clearForm() {
     setState(() {
       _model = _type = _color = _size = null;
@@ -385,10 +390,13 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     for (final c in list) Choice(c.id, context.tr(c.name)),
                   ],
                   value: _customer,
-                  onChanged: (v) => setState(() {
-                    _customer = v;
-                    _noOrder = false;
-                  }),
+                  onChanged: (v) {
+                    _hideToast();
+                    setState(() {
+                      _customer = v;
+                      _noOrder = false;
+                    });
+                  },
                   onLongPress: canEdit
                       ? (id) => editCustomer(
                           context,
@@ -505,11 +513,14 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                     c.model,
                   ),
                   value: _model,
-                  onChanged: (v) => setState(() {
-                    _model = v;
-                    _type = _color = _size = null;
-                    _autoPick(rows);
-                  }),
+                  onChanged: (v) {
+                    _hideToast();
+                    setState(() {
+                      _model = v;
+                      _type = _color = _size = null;
+                      _autoPick(rows);
+                    });
+                  },
                   onLongPress: canEdit
                       ? (id) {
                           final m = c.models

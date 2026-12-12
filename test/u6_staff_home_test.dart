@@ -137,8 +137,12 @@ void main() {
       expect(find.text('Фойда'), findsOneWidget);
       expect(find.text(l.readyStock), findsOneWidget);
       expect(find.text('Филиаллар бўйича иш'), findsOneWidget);
-      expect(find.text('1-филиал'), findsOneWidget);
-      expect(find.text('Ҳисоботлар'), findsOneWidget);
+      // Filial nomi tepadagi tanlovda ham, filial kartasida ham chiqadi.
+      expect(find.text('1-филиал'), findsWidgets);
+      // Bo'limlar ≡ menyuda: moliya hisoboti va ish yozish.
+      await tester.tap(find.byIcon(CupertinoIcons.line_horizontal_3));
+      await tester.pumpAndSettle();
+      expect(find.text(l.financeReport), findsOneWidget);
       expect(find.text(l.workWriteTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

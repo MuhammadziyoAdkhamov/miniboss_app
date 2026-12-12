@@ -192,6 +192,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Қабул қилинди').last);
       await tester.pumpAndSettle();
+      // Qabul qilishda "Nechtasi brak?" so'raladi: 0 bilan tasdiqlanadi.
+      await tester.tap(find.text('Сақлаш').last);
+      await tester.pumpAndSettle();
       edited = store.entries.singleWhere((e) => e.id == 9101);
       expect(edited.inProgress, isFalse);
       expect((edited.quantity, edited.typeId, edited.note), (17, 1, 'Иштон'));
