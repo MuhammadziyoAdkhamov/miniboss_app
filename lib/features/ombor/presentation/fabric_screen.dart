@@ -312,7 +312,10 @@ class _StockRow extends StatelessWidget {
 /// Uzoq bosilganda: nomini o'zgartirish yoki o'chirish (tasdiq bilan).
 Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
   final l = context.l10n;
-  final name = TextEditingController(text: context.tr(f.name));
+  // Maydonda nom joriy yozuvda (kirill/lotin) ko'rinadi; o'zgarmasa serverga
+  // qayta yozilmaydi (aks holda asl yozuv ko'ringaniga almashib qolardi).
+  final shown = context.tr(f.name);
+  final name = TextEditingController(text: shown);
   final action = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -370,7 +373,7 @@ Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
         return;
       }
       await repo.deleteFabric(f.id);
-    } else if (text.length >= 2) {
+    } else if (text.length >= 2 && text != shown.trim() && text != f.name) {
       await repo.renameFabric(f, text);
     }
   } catch (e) {

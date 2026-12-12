@@ -517,7 +517,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l10n = AppL10n.of(tester.element(find.byType(ProfileScreen)));
-    expect(find.text(l10n.unsent), findsNothing);
+    // Boshqaruvchi ham yuborilmaganlarni ko'radi (router bilan bir xil).
+    expect(find.text(l10n.unsent), findsOneWidget);
     await tester.tap(find.text(l10n.save));
     await tester.pumpAndSettle();
     final auth = ProviderScope.containerOf(

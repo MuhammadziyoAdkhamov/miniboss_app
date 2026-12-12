@@ -47,6 +47,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         auth is AuthLoggedIn &&
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
+    // Filial filtri faqat ko'rinib turganda ishlaydi: filiallar 1 tagacha
+    // kamaysa yoki tanlangani ro'yxatdan chiqsa — "Hammasi".
+    final showBranches = allBranches && branches.length > 1;
+    final branchFilter = showBranches && branches.any((b) => b.id == _branch)
+        ? _branch
+        : 0;
     final value = ref.watch(expensesProvider(_period));
     return AppShell(
       title: l.purchases,
@@ -76,7 +82,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   onChanged: (p) => setState(() => _period = p),
                 ),
               ),
-              if (allBranches && branches.length > 1) ...[
+              if (showBranches) ...[
                 const SizedBox(height: AppSpace.sm),
                 _FilterRow(
                   child: ChoiceGroup<int>(
@@ -85,7 +91,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       for (final b in branches)
                         Choice(b.id, branchName(context, b.id, branches)),
                     ],
-                    value: _branch,
+                    value: branchFilter,
                     onChanged: (v) => setState(() => _branch = v),
                   ),
                 ),
@@ -110,7 +116,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             builder: (all) {
               final list = [
                 for (final e in all)
-                  if ((!allBranches || _branch == 0 || e.branchId == _branch) &&
+                  if ((branchFilter == 0 || e.branchId == branchFilter) &&
                       (_kind < 0 || e.kind.index == _kind))
                     e,
               ];

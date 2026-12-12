@@ -273,7 +273,8 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
     final c = CutDetails(
       layers: _pos(_layers),
       perLayer: _pos(_perLayer),
-      kg: _posDec(_kg),
+      // Kg maydoni faqat mato tanlanganda ko'rinadi: matosiz kg yuborilmaydi.
+      kg: _fabric == null ? null : _posDec(_kg),
       meters: _posDec(_meters),
       width: _posDec(_width),
     );
@@ -605,9 +606,11 @@ class _ColorQtySheetState extends ConsumerState<_ColorQtySheet> {
                                 ),
                             ],
                             value: _fabric,
-                            onChanged: (id) => setState(
-                              () => _fabric = _fabric == id ? null : id,
-                            ),
+                            onChanged: (id) => setState(() {
+                              _fabric = _fabric == id ? null : id;
+                              // Tanlov olib tashlansa — yashirin kg qolmasin.
+                              if (_fabric == null) _kg.clear();
+                            }),
                           ),
                           if (fabric != null) ...[
                             const SizedBox(height: AppSpace.lg),
