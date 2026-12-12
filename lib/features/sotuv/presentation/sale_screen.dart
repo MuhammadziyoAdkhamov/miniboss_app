@@ -234,7 +234,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
       // Komplekt: hamma qism bitta so'rovda (server qoldig'i qism bo'yicha
       // yuritiladi, narxni qismlarga tannarx ulushi bo'yicha bo'ladi).
       final types = row.typeId == _set
-          ? _parts(ref.read(stockProvider).value ?? const [])
+          ? _parts(ref.read(branchStockProvider(branchId)).value ?? const [])
           : [row.typeId];
       final draft = SaleDraft(
         modelId: row.modelId,
@@ -308,7 +308,10 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         ? state.user.branch
         : null;
     final branchIsReady = selectedBranchId != null && selectedBranchId > 0;
-    final stock = ref.watch(stockProvider);
+    // Qoldiq — sotuv chiqadigan filial omboridan (jami emas).
+    final stock = ref.watch(
+      branchStockProvider(branchIsReady ? selectedBranchId : null),
+    );
     final catalog = ref.watch(catalogProvider);
     final customersState = ref.watch(customersProvider(''));
     final rowsNow = stock.value;

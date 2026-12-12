@@ -111,7 +111,13 @@ class OrderDetailScreen extends ConsumerWidget {
                         _ProgressRow(
                           label: context.tr(
                             [
-                                  catalog?.type(line.typeId),
+                                  // Ilova zakazga tur tanlatmaydi (server talabi
+                                  // uchun bitta tur qo'yiladi): nomi faqat
+                                  // qatorlar turi har xil bo'lsa ma'noli.
+                                  if (o.lines.any(
+                                    (x) => x.typeId != line.typeId,
+                                  ))
+                                    catalog?.type(line.typeId),
                                   catalog?.color(line.colorId),
                                   catalog?.size(line.sizeId),
                                 ]

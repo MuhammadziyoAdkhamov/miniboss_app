@@ -2007,6 +2007,16 @@ class AppL10nUz extends AppL10n {
   @override
   String get tarkibRequired =>
       'Narx uchun komplekt tarkibini tanlang (masalan, Kofta + Shim)';
+
+  @override
+  String get modelPrices => 'Narxlar';
+
+  @override
+  String get tarkibFirstHint =>
+      'Avval model maʼlumotida komplekt tarkibini tanlang';
+
+  @override
+  String get openModelInfo => 'Model maʼlumoti';
 }
 
 /// The translations for Uzbek, using the Cyrillic script (`uz_Cyrl`).
@@ -4006,4 +4016,14 @@ class AppL10nUzCyrl extends AppL10nUz {
   @override
   String get tarkibRequired =>
       'Нарх учун комплект таркибини танланг (масалан, Кофта + Шим)';
+
+  @override
+  String get modelPrices => 'Нархлар';
+
+  @override
+  String get tarkibFirstHint =>
+      'Аввал модел маълумотида комплект таркибини танланг';
+
+  @override
+  String get openModelInfo => 'Модел маълумоти';
 }

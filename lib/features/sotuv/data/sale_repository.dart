@@ -19,7 +19,9 @@ import '../../auth/presentation/auth_controller.dart';
 import '../domain/sale_models.dart';
 
 abstract class SaleRepository {
-  Future<List<StockRow>> stock();
+  /// Tayyor mahsulot qoldig'i. [branchId] berilsa — faqat shu filial ombori
+  /// (sotuv shu filialdan bo'ladi), aks holda hamma filiallar jami.
+  Future<List<StockRow>> stock({int? branchId});
   Future<List<Customer>> customers({String? query});
   Future<Customer> addCustomer(String name);
   Future<void> renameCustomer(int id, String name);
@@ -63,7 +65,7 @@ class DemoSaleRepository implements SaleRepository {
   );
 
   @override
-  Future<List<StockRow>> stock() async =>
+  Future<List<StockRow>> stock({int? branchId}) async =>
       _d.store.stock.where((s) => s.quantity > 0).toList();
 
   @override
@@ -130,11 +132,7 @@ class DemoSaleRepository implements SaleRepository {
   }
 
   @override
-  Future<void> addKitSale(
-    SaleDraft d,
-    List<int> types,
-    {int? branchId}
-  ) async {
+  Future<void> addKitSale(SaleDraft d, List<int> types, {int? branchId}) async {
     final price = d.price;
     for (final (i, t) in types.indexed) {
       // Demo: narx teng bo'linadi, qoldiq oxirgi qismga.
@@ -253,8 +251,13 @@ class ApiSaleRepository implements SaleRepository {
   }
 
   @override
-  Future<List<StockRow>> stock() => apiCall(() async {
-    final rows = asRows((await _dio.get('/ombor/tayyor-mahsulot')).data);
+  Future<List<StockRow>> stock({int? branchId}) => apiCall(() async {
+    final rows = asRows(
+      (await _dio.get(
+        '/ombor/tayyor-mahsulot',
+        queryParameters: {'filial_id': ?branchId},
+      )).data,
+    );
     // Navbatdagi (yuborilmagan) sotuvlar qoldiqdan ayriladi: bir mahsulot
     // internetsiz ikki marta sotilib ketmasin.
     final queued = <(int, int, int?, int?), int>{};
@@ -264,6 +267,8 @@ class ApiSaleRepository implements SaleRepository {
             .pendingOpsFor('POST', '/sotuvlar')) {
       if (op.body == null) continue;
       final b = jsonDecode(op.body!) as Map<String, dynamic>;
+      // Boshqa filialga navbatdagi sotuv bu filial qoldig'iga tegmaydi.
+      if (branchId != null && asInt(b['filial_id']) != branchId) continue;
       final k = (
         asInt(b['model_id']) ?? 0,
         asInt(b['tur_id']) ?? 0,
@@ -366,11 +371,7 @@ class ApiSaleRepository implements SaleRepository {
   }
 
   @override
-  Future<void> addKitSale(
-    SaleDraft d,
-    List<int> types,
-    {int? branchId}
-  ) async {
+  Future<void> addKitSale(SaleDraft d, List<int> types, {int? branchId}) async {
     final auth = _ref.read(authProvider);
     final effectiveBranchId =
         branchId ?? (auth is AuthLoggedIn ? auth.user.branch : null);
@@ -380,24 +381,26 @@ class ApiSaleRepository implements SaleRepository {
         detail: 'Akkauntga filial biriktirilmagan (filial_id)',
       );
     }
-    final r = await _ref
-        .read(offlineWriterProvider)
-        .send('POST', '/sotuvlar/komplekt', {
-          'uuid': const Uuid().v4(),
-          'filial_id': effectiveBranchId,
-          'model_id': d.modelId,
-          'rang_id': ?d.colorId,
-          'razmer_id': ?d.sizeId,
-          'soni': d.quantity,
-          'qismlar': [
-            for (final t in types) {'tur_id': t},
-          ],
-          'komplekt_narx': (d.price ?? Decimal.zero).toString(),
-          'mijoz_id': ?d.customerId,
-          'buyurtma_id': ?d.orderId,
-          'sana': apiDate(tashkentToday()),
-          if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
-        });
+    final r = await _ref.read(offlineWriterProvider).send(
+      'POST',
+      '/sotuvlar/komplekt',
+      {
+        'uuid': const Uuid().v4(),
+        'filial_id': effectiveBranchId,
+        'model_id': d.modelId,
+        'rang_id': ?d.colorId,
+        'razmer_id': ?d.sizeId,
+        'soni': d.quantity,
+        'qismlar': [
+          for (final t in types) {'tur_id': t},
+        ],
+        'komplekt_narx': (d.price ?? Decimal.zero).toString(),
+        'mijoz_id': ?d.customerId,
+        'buyurtma_id': ?d.orderId,
+        'sana': apiDate(tashkentToday()),
+        if (d.note != null && d.note!.isNotEmpty) 'izoh': d.note,
+      },
+    );
     _refresh();
     if (r is Queued) throw const QueuedWrite();
   }
@@ -494,6 +497,17 @@ final saleRepositoryProvider = Provider<SaleRepository>(
 final stockProvider = FutureProvider<List<StockRow>>(
   (ref) => ref.watch(saleRepositoryProvider).stock(),
 );
+
+/// Bitta filial ombori (sotuv oynasi: sotuv shu filialdan chiqadi). null —
+/// hamma filiallar jami ([stockProvider]). [stockProvider] yangilansa bu ham.
+final branchStockProvider = FutureProvider.family<List<StockRow>, int?>((
+  ref,
+  branchId,
+) async {
+  final all = await ref.watch(stockProvider.future);
+  if (branchId == null) return all;
+  return ref.watch(saleRepositoryProvider).stock(branchId: branchId);
+});
 final customersProvider = FutureProvider.family<List<Customer>, String>(
   (ref, q) => ref.watch(saleRepositoryProvider).customers(query: q),
 );

@@ -643,5 +643,8 @@
   "dtfTotal": "DTF jami",
   "materialPerSet": "Mato (komplekt)",
   "costPriceSet": "Tannarx (komplekt)",
-  "tarkibRequired": "Narx uchun komplekt tarkibini tanlang (masalan, Kofta + Shim)"
+  "tarkibRequired": "Narx uchun komplekt tarkibini tanlang (masalan, Kofta + Shim)",
+  "modelPrices": "Narxlar",
+  "tarkibFirstHint": "Avval model maʼlumotida komplekt tarkibini tanlang",
+  "openModelInfo": "Model maʼlumoti"
 }

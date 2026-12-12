@@ -156,7 +156,8 @@ class ModelPrices {
         if (allowed.contains(s))
           if (base[s] case final v?)
             {'bosqich': s, 'narx': v.toString()}
-          else if (previous?.base[s] != null && previous!.base[s]! > Decimal.zero)
+          else if (previous?.base[s] != null &&
+              previous!.base[s]! > Decimal.zero)
             {'bosqich': s, 'narx': '0'},
     ];
     if (stages.isEmpty) return null;

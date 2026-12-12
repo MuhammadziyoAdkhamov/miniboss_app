@@ -23,14 +23,8 @@ class SellerSection extends ConsumerWidget {
     final catalog = ref.watch(catalogProvider).value;
     final stockAsync = ref.watch(stockProvider);
     final stock = stockAsync.value ?? const <StockRow>[];
-    final grouped = <(int, int?), int>{};
-    for (final s in stock) {
-      grouped.update(
-        (s.modelId, s.colorId),
-        (v) => v + s.quantity,
-        ifAbsent: () => s.quantity,
-      );
-    }
+    // Komplektda (qismlar yig'indisi emas) — bos ekranidagi son bilan bir xil.
+    final grouped = stockSetsByColor(stock);
     final today = tashkentToday();
     final soldToday = saleSetCount(
       (ref.watch(salesProvider).value ?? const <SaleRecord>[]).where(

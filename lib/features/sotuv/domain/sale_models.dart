@@ -106,6 +106,28 @@ int stockSetCount(Iterable<StockRow> rows) {
   return total;
 }
 
+/// Tayyor mahsulot (model, rang) kesimida, komplektda — [stockSetCount] bilan
+/// bir xil qoida. Tarkib modelning hamma qatorlaridan olinadi: shu rangda
+/// bir qism qolmagan bo'lsa, komplekt yo'q (0 — ro'yxatga kirmaydi).
+Map<(int, int?), int> stockSetsByColor(Iterable<StockRow> rows) {
+  final parts = <int, Set<int>>{};
+  final by = <(int, int?, int?), Map<int, int>>{};
+  for (final r in rows) {
+    parts.putIfAbsent(r.modelId, () => {}).add(r.typeId);
+    final m = by.putIfAbsent((r.modelId, r.colorId, r.sizeId), () => {});
+    m[r.typeId] = (m[r.typeId] ?? 0) + r.quantity;
+  }
+  final result = <(int, int?), int>{};
+  for (final MapEntry(key: (model, color, _), value: m) in by.entries) {
+    final n = parts[model]!
+        .map((t) => m[t] ?? 0)
+        .reduce((a, b) => a < b ? a : b);
+    if (n <= 0) continue;
+    result.update((model, color), (v) => v + n, ifAbsent: () => n);
+  }
+  return result;
+}
+
 /// Sotilgan son komplekt bo'yicha: bir sotuvdagi qismlar (bir kun, mijoz,
 /// model, rang, razmer) bitta mahsulot — eng ko'p qism soni.
 int saleSetCount(Iterable<SaleRecord> sales) {

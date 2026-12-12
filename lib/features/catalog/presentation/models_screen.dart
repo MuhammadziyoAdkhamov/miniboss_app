@@ -1,11 +1,10 @@
-import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/data/branch_repository.dart';
-import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_mode.dart';
 
 import '../../../core/data/catalog_repository.dart';
@@ -25,8 +24,6 @@ import '../domain/model_prices.dart';
 import 'model_prices_editor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../moliya/data/cost_repository.dart';
-import '../../ombor/data/fabric_repository.dart';
-import '../../ombor/domain/fabric_models.dart';
 import '../data/model_details_repository.dart';
 import 'model_photo.dart';
 import '../../../core/theme/tokens.dart';
@@ -57,6 +54,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
         (auth.user.role == Role.bos || auth.user.role == Role.admin);
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     final manyBranches = allBranches && branches.length > 1;
+    final pricesPage = boss && ref.watch(apiModeProvider);
     // Model kodi faqat bosga (serverda) keladi — model formasidagi kabi.
     final details = boss && ref.watch(apiModeProvider)
         ? ref.watch(modelDetailsProvider).value ?? const <int, ModelDetails>{}
@@ -83,7 +81,13 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
       title: l.models,
       activePath: Routes.models,
       fab: FloatingActionButton.extended(
-        onPressed: () => openModelForm(context, ref),
+        onPressed: () async {
+          final id = await openModelForm(context, ref);
+          // Yangi model: bos darhol narxlarini yozadi.
+          if (id != null && pricesPage && context.mounted) {
+            context.push(Routes.modelPrices(id));
+          }
+        },
         icon: const Icon(CupertinoIcons.plus),
         label: Text(l.addModel),
       ),
@@ -119,7 +123,13 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                       _ModelRow(
                         model: model,
                         subtitle: subtitle(model),
-                        onTap: () => openModelForm(context, ref, model: model),
+                        // Bos (serverda): bosish — narxlar sahifasi, bosib
+                        // turish — model ma'lumoti. Boshqalarga ikkalasi forma.
+                        onTap: pricesPage
+                            ? () => context.push(Routes.modelPrices(model.id))
+                            : () => openModelForm(context, ref, model: model),
+                        onLongPress: () =>
+                            openModelForm(context, ref, model: model),
                       ),
                   ],
                 ),
@@ -138,10 +148,12 @@ class _ModelRow extends StatelessWidget {
     required this.model,
     required this.subtitle,
     required this.onTap,
+    required this.onLongPress,
   });
   final CatalogItem model;
   final String? subtitle;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
   static const double _thumb = 56;
 
@@ -152,7 +164,7 @@ class _ModelRow extends StatelessWidget {
       onTap: onTap,
       onLongPress: () {
         HapticFeedback.mediumImpact();
-        onTap();
+        onLongPress();
       },
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: _thumb + AppSpace.xl),
@@ -226,13 +238,14 @@ class _ModelRow extends StatelessWidget {
   }
 }
 
-/// Model qo'shish / tahrirlash / o'chirish. Narx faqat bosga ko'rinadi.
-Future<void> openModelForm(
+/// Model qo'shish / tahrirlash / o'chirish (rasm, kod, nom, filial, tarkib).
+/// Narxlar — alohida sahifada ([Routes.modelPrices]). Saqlansa model id.
+Future<int?> openModelForm(
   BuildContext context,
   WidgetRef ref, {
   CatalogItem? model,
 }) async {
-  final saved = await showModalBottomSheet<bool>(
+  final saved = await showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -242,7 +255,8 @@ Future<void> openModelForm(
       editRate: _isBoss(ref) && !ref.read(apiModeProvider),
     ),
   );
-  if (saved == true && context.mounted) context.toast(context.l10n.saved);
+  if (saved != null && context.mounted) context.toast(context.l10n.saved);
+  return saved;
 }
 
 class _ModelForm extends ConsumerStatefulWidget {
@@ -264,13 +278,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
   bool _busy = false;
   String? _newPhoto;
 
-  // Bos (serverda): kod, tarkib, nastel; bosqich narxlari, qo'shimcha xizmat
-  // va DTF — [_prices] da.
+  // Bos (serverda): kod va tarkib. Narxlar va nastel — narx sahifasida.
   final _code = TextEditingController();
-  final _nastelKg = TextEditingController();
-  final _nastelPcs = TextEditingController();
-  int? _nastelFabric;
-  final _prices = ModelPricesDraft();
 
   /// Komplekt qismlari (mahsulot turi id). Tahrirda serverdan kelguncha null
   /// — saqlashda o'zgartirilmaydi.
@@ -290,35 +299,22 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     super.initState();
     final id = widget.model?.id;
     if (id == null || !_bossApi) return;
-    ref.read(modelDetailsProvider.future).then((all) {
-      final d = all[id];
-      if (d == null || !mounted) return;
-      setState(() {
-        _code.text = d.code ?? '';
-        _tarkib = {...?d.tarkib};
-        _loadedTarkib = {...?d.tarkib};
-        _nastelKg.text = d.nastelKg?.toString() ?? '';
-        _nastelPcs.text = d.nastelPcs?.toString() ?? '';
-        _nastelFabric = d.nastelFabricId;
-      });
-    }, onError: (_) {});
-    // Narxlar bir marta formaga yuklanadi (keyin foydalanuvchi o'zgartiradi).
-    ref.listenManual(modelPricesProvider(id), (_, next) {
-      if (next.hasValue && _prices.loaded == null) _prices.load(next.value!);
-    }, fireImmediately: true);
-  }
-
-  ModelDetails _details(AppL10n l) {
-    final v = _prices.value(defaultExtraName: l.extraService);
-    return ModelDetails(
-      code: _code.text,
-      tarkib: _tarkib?.toList(),
-      extraName: v.extra > Decimal.zero ? v.extraName : null,
-      extraPrice: v.extra,
-      nastelKg: parseMoney(_nastelKg.text),
-      nastelPcs: int.tryParse(_nastelPcs.text.replaceAll(' ', '')),
-      nastelFabricId: _nastelFabric,
-    );
+    ref
+        .read(modelDetailsProvider.future)
+        .then(
+          (all) {
+            final d = all[id];
+            if (d == null || !mounted) return;
+            setState(() {
+              _code.text = d.code ?? '';
+              _tarkib = {...?d.tarkib};
+              _loadedTarkib = {...?d.tarkib};
+            });
+          },
+          onError: (Object e) {
+            if (mounted) context.toastError(e);
+          },
+        );
   }
 
   /// Filial (0 — hamma filialga umumiy). Filialga biriktirilgan foydalanuvchi
@@ -354,26 +350,11 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     _name.dispose();
     _rate.dispose();
     _code.dispose();
-    _nastelKg.dispose();
-    _nastelPcs.dispose();
-    _prices.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    final l = context.l10n;
     final bossApi = _bossApi;
-    if (bossApi) {
-      if (_prices.hasInvalid) {
-        context.toastError(ApiException(status: 400, detail: l.invalidAmount));
-        return;
-      }
-      // Server komplekt narxini qismlarga bo'ladi: tarkibsiz narx yozilmaydi.
-      if (_prices.hasStagePrice && (_tarkib?.isEmpty ?? false)) {
-        context.toastError(ApiException(status: 400, detail: l.tarkibRequired));
-        return;
-      }
-    }
     setState(() => _busy = true);
     try {
       final rate = widget.editRate
@@ -397,26 +378,32 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       );
       if (widget.model == null && id != 0) _createdId = id;
       if (bossApi && id != 0) {
-        // 1) Kod, tarkib, qo'shimcha xizmat, nastel (PUT /modellar/{id}).
-        await saveModelDetails(ref, id, _details(l));
-        ref.invalidate(modelCostsProvider);
-        // 2) Bosqich narxlari (PUT /modellar/{id}/narxlar) — o'zgargan
-        // bo'lsa yoki tarkib o'zgargan bo'lsa (server qismlarga qayta
-        // bo'ladi).
-        final value = _prices.value(defaultExtraName: l.extraService);
-        final body = value.toPutJson(
-          date: tashkentToday(),
-          allowed: _allowedStages,
+        // 1) Kod va tarkib (PUT /modellar/{id}); nastel va xizmat tegilmaydi.
+        await saveModelDetails(
+          ref,
+          id,
+          ModelDetails(
+            code: _code.text,
+            tarkib: _tarkib?.toList(),
+            keepNastel: true,
+          ),
         );
+        ref.invalidate(modelCostsProvider);
+        // 2) Tarkib o'zgarsa — server komplekt narxini qismlarga qayta
+        // bo'lishi uchun mavjud narxlar qayta yoziladi.
         final tarkibChanged =
+            widget.model != null &&
             _tarkib != null &&
+            _tarkib!.isNotEmpty &&
             !(_loadedTarkib?.containsAll(_tarkib!) == true &&
                 _tarkib!.containsAll(_loadedTarkib!));
-        final loaded = _prices.loaded;
-        if (body != null &&
-            (loaded == null || !value.sameAs(loaded) || tarkibChanged)) {
-          await saveModelPrices(ref, id, body);
-          _prices.loaded = value;
+        if (tarkibChanged) {
+          final current = await ref.read(modelPricesProvider(id).future);
+          final body = current.toPutJson(
+            date: tashkentToday(),
+            allowed: _allowedStages,
+          );
+          if (body != null) await saveModelPrices(ref, id, body);
         }
         _loadedTarkib = _tarkib == null ? null : {..._tarkib!};
       }
@@ -428,7 +415,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
           if (mounted) context.toastError(e);
         }
       }
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, id == 0 ? null : id);
     } catch (e) {
       // Oyna yopilmaydi: xatoni tuzatib, qayta saqlash mumkin.
       if (mounted) context.toastError(e);
@@ -450,7 +437,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     try {
       await ref.read(catalogRepositoryProvider).deleteModel(widget.model!.id);
       if (!mounted) return;
-      Navigator.pop(context, false);
+      Navigator.pop(context);
       context.toast(l.deleted);
     } catch (e) {
       if (mounted) context.toastError(e);
@@ -459,31 +446,12 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
     }
   }
 
-  /// Bos (serverda): tarkib, bosqich narxlari, qo'shimcha xizmat, nastel va
-  /// pastda jami karta.
-  List<Widget> _bossFields(AppL10n l, CatalogItem? m) {
-    const dec = TextInputType.numberWithOptions(decimal: true);
-    final fabrics = ref.watch(fabricsProvider).value ?? const <Fabric>[];
+  /// Bos (serverda): komplekt tarkibi (narx shu qismlarga bo'linadi).
+  List<Widget> _bossFields(AppL10n l) {
     final types = ref.watch(catalogProvider).value?.types ?? const [];
-    // Ko'rinadigan bosqichlar: filialda bo'limi borlari va narxi borlari.
-    ref.watch(departmentsProvider);
-    final allowed = _allowedStages;
-    final stages = [
-      for (final s in priceStages)
-        if (allowed.contains(s) ||
-            _prices.base[s]!.text.trim().isNotEmpty ||
-            _prices.dtf.any((d) => d.stage == s))
-          s,
-    ];
-    final id = m?.id;
-    final pricesAsync = id == null ? null : ref.watch(modelPricesProvider(id));
-    final cost = id == null ? null : ref.watch(modelCostsProvider).value?[id];
-    final material = cost?.material == null || cost!.partCount == 0
-        ? null
-        : cost.material! * Decimal.fromInt(cost.partCount);
     return [
-      _FormHeader(l.komplektParts),
-      _FieldsCard(
+      FormHeader(l.komplektParts),
+      FieldsCard(
         children: [
           if (_tarkib == null)
             const LoadingState()
@@ -506,60 +474,6 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
               ],
             ),
         ],
-      ),
-      _FormHeader(l.stagePricesTitle),
-      // Tahrirda narxlar serverdan kelguncha (yoki xato bo'lsa) maydon
-      // ko'rsatilmaydi — bo'sh forma eski narxni ustidan yozmasin.
-      if (pricesAsync != null && !pricesAsync.hasValue)
-        AsyncValueView(
-          value: pricesAsync,
-          onRetry: () => ref.invalidate(modelPricesProvider(id!)),
-          builder: (_) => const LoadingState(),
-        )
-      else
-        ModelPricesEditor(draft: _prices, stages: stages),
-      _FormHeader(l.nastelSection),
-      _FieldsCard(
-        children: [
-          TextField(
-            controller: _nastelKg,
-            keyboardType: dec,
-            decoration: InputDecoration(labelText: l.nastelKg),
-          ),
-          TextField(
-            controller: _nastelPcs,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l.nastelPcs),
-          ),
-          DropdownButtonFormField<int?>(
-            key: ValueKey(_nastelFabric),
-            initialValue: fabrics.any((f) => f.id == _nastelFabric)
-                ? _nastelFabric
-                : null,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: l.nastelFabric),
-            items: [
-              DropdownMenuItem<int?>(value: null, child: Text(l.notSelected)),
-              for (final f in fabrics)
-                DropdownMenuItem<int?>(
-                  value: f.id,
-                  child: Text(
-                    context.tr(f.name),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: (v) => setState(() => _nastelFabric = v),
-          ),
-          _Hint(l.nastelHint),
-        ],
-      ),
-      // Jami: ish haqi (komplekt), DTF, mato va tannarx — yozilgan zahoti.
-      _FormHeader(l.costPriceSet),
-      ModelPriceSummary(
-        draft: _prices,
-        material: material,
-        stages: stages,
       ),
     ];
   }
@@ -607,8 +521,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Tartib: rasm, kod, nomi, tarkib, bosqich narxlari.
-                    _FormHeader(l.modelPhoto, first: true),
+                    // Tartib: rasm, kod, nomi, filial, tarkib.
+                    FormHeader(l.modelPhoto, first: true),
                     if (m != null)
                       ModelPhoto(modelId: m.id, editable: true)
                     else
@@ -616,8 +530,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                         path: _newPhoto,
                         onPicked: (p) => setState(() => _newPhoto = p),
                       ),
-                    _FormHeader(l.model),
-                    _FieldsCard(
+                    FormHeader(l.model),
+                    FieldsCard(
                       children: [
                         if (bossApi)
                           TextField(
@@ -638,8 +552,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                       ],
                     ),
                     if (_canPickBranch) ...[
-                      _FormHeader(l.branchLabel),
-                      _FieldsCard(
+                      FormHeader(l.branchLabel),
+                      FieldsCard(
                         children: [
                           ChoiceGroup<int>(
                             choices: [
@@ -659,8 +573,8 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                     // Demo rejimi: serverdagi bosqich narxlari yo'q — modelga
                     // bitta 1 dona narx (ish haqi shundan hisoblanadi).
                     if (widget.editRate) ...[
-                      _FormHeader(l.pieceRates),
-                      _FieldsCard(
+                      FormHeader(l.pieceRates),
+                      FieldsCard(
                         children: [
                           TextField(
                             controller: _rate,
@@ -675,7 +589,7 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
                         ],
                       ),
                     ],
-                    if (bossApi) ..._bossFields(l, m),
+                    if (bossApi) ..._bossFields(l),
                     // Model hamma filialga umumiy: o'chirish faqat bos va adminda.
                     if (m != null && _canPickBranch) ...[
                       const SizedBox(height: AppSpace.xl),
@@ -713,60 +627,4 @@ class _ModelFormState extends ConsumerState<_ModelForm> {
       ),
     );
   }
-}
-
-/// Forma bo'limi sarlavhasi (iOS sozlamalaridagidek, kartaning ustida).
-class _FormHeader extends StatelessWidget {
-  const _FormHeader(this.text, {this.first = false});
-  final String text;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      AppSpace.xs,
-      first ? 0 : AppSpace.xl,
-      AppSpace.xs,
-      AppSpace.sm,
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: AppFont.bodyLarge,
-        fontWeight: FontWeight.w700,
-        color: context.appPalette.text,
-      ),
-    ),
-  );
-}
-
-/// Oq karta ichida maydonlar ustma-ust (kichik telefonda ham sig'adi).
-class _FieldsCard extends StatelessWidget {
-  const _FieldsCard({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SectionCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpace.md),
-          children[i],
-        ],
-      ],
-    ),
-  );
-}
-
-/// Maydon ostidagi tushuntirish (o'qiladigan o'lchamda).
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(fontSize: AppFont.label, color: context.appPalette.muted),
-  );
 }

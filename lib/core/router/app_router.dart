@@ -30,6 +30,7 @@ import '../../features/sotuv/presentation/sales_screen.dart';
 import '../../features/xodimlar/presentation/passwords_screen.dart';
 import '../../features/xodimlar/presentation/permissions_screen.dart';
 import '../../features/xodimlar/presentation/staff_screen.dart';
+import '../../features/catalog/presentation/model_prices_screen.dart';
 import '../../features/catalog/presentation/models_screen.dart';
 import '../../features/catalog/presentation/photos_screen.dart';
 import '../../features/ish_yozish/presentation/worker_history_screen.dart';
@@ -203,6 +204,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.photos, builder: (_, _) => const PhotosScreen()),
       GoRoute(path: Routes.models, builder: (_, _) => const ModelsScreen()),
+      GoRoute(
+        path: Routes.modelPricesPattern,
+        builder: (_, s) => ModelPricesScreen(modelId: _id(s)),
+      ),
       GoRoute(path: Routes.branches, builder: (_, _) => const BranchesScreen()),
       GoRoute(
         path: Routes.branchPattern,

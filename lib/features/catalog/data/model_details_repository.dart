@@ -18,7 +18,15 @@ class ModelDetails {
     this.nastelKg,
     this.nastelPcs,
     this.nastelFabricId,
+    this.keepCode = false,
+    this.keepNastel = false,
   });
+
+  /// Kod yuborilmaydi (serverda o'zgarmaydi) — narx sahifasidan saqlashda.
+  final bool keepCode;
+
+  /// Nastel yuborilmaydi (serverda o'zgarmaydi) — model formasidan saqlashda.
+  final bool keepNastel;
 
   final String? code;
 
@@ -58,7 +66,8 @@ class ModelDetails {
     final hasExtra = name != null && name.isNotEmpty;
     final keepExtra = extraName == null && extraPrice == null;
     return {
-      'model_code': (code?.trim().isEmpty ?? true) ? null : code!.trim(),
+      if (!keepCode)
+        'model_code': (code?.trim().isEmpty ?? true) ? null : code!.trim(),
       'tarkib': ?tarkib,
       if (!keepExtra) ...{
         'qoshimcha_xizmat_nomi': hasExtra ? name : null,
@@ -66,11 +75,13 @@ class ModelDetails {
             ? (extraPrice ?? Decimal.zero).toString()
             : '0',
       },
-      'nastel_kg': nastelKg != null && nastelKg! > Decimal.zero
-          ? nastelKg.toString()
-          : null,
-      'nastel_dona': nastelPcs != null && nastelPcs! > 0 ? nastelPcs : null,
-      'nastel_mato_id': nastelFabricId,
+      if (!keepNastel) ...{
+        'nastel_kg': nastelKg != null && nastelKg! > Decimal.zero
+            ? nastelKg.toString()
+            : null,
+        'nastel_dona': nastelPcs != null && nastelPcs! > 0 ? nastelPcs : null,
+        'nastel_mato_id': nastelFabricId,
+      },
     };
   }
 }

@@ -3695,6 +3695,24 @@ abstract class AppL10n {
   /// In uz_Cyrl, this message translates to:
   /// **'Нарх учун комплект таркибини танланг (масалан, Кофта + Шим)'**
   String get tarkibRequired;
+
+  /// No description provided for @modelPrices.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Нархлар'**
+  String get modelPrices;
+
+  /// No description provided for @tarkibFirstHint.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Аввал модел маълумотида комплект таркибини танланг'**
+  String get tarkibFirstHint;
+
+  /// No description provided for @openModelInfo.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Модел маълумоти'**
+  String get openModelInfo;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

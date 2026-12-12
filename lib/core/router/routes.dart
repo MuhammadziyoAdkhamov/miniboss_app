@@ -42,6 +42,10 @@ abstract final class Routes {
   static const packaging = '/upakovka';
   static const models = '/modellar';
 
+  /// Bos: modelning alohida narxlar sahifasi.
+  static const modelPricesPattern = '/modellar/:id/narxlar';
+  static String modelPrices(int id) => '/modellar/$id/narxlar';
+
   /// Bos: filiallar ro'yxati va bitta filial tahlili.
   static const branches = '/filiallar';
   static const branchPattern = '/filiallar/:id';

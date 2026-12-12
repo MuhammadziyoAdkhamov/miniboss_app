@@ -58,8 +58,7 @@ class ModelInfoSheet extends ConsumerWidget {
     final isBoss = auth is AuthLoggedIn && auth.user.role == Role.bos;
     final catalog = ref.watch(catalogProvider).value;
     final hasPhoto =
-        catalog?.models.any((m) => m.id == modelId && m.photo != null) ??
-        false;
+        catalog?.models.any((m) => m.id == modelId && m.photo != null) ?? false;
     final allowed = api && (ref.watch(ratesAllowedProvider).value ?? false);
     final rates = allowed
         ? ref.watch(pieceRatesProvider(modelId)).value ?? const <PieceRate>[]

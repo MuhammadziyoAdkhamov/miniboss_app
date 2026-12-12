@@ -65,7 +65,9 @@ class ModelPricesDraft extends ChangeNotifier {
     extraPrice.text = _text(p.extra);
     // Eski maydonlar hali chizilib turgan bo'lishi mumkin: keyingi kadrda.
     final old = [...dtf];
-    WidgetsBinding.instance.addPostFrameCallback((_) => old.forEach(_disposeDtf));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => old.forEach(_disposeDtf),
+    );
     dtf
       ..clear()
       ..addAll([
@@ -178,7 +180,7 @@ class ModelPricesEditor extends StatelessWidget {
                 ],
               ),
             ),
-            _Header(l.extraService),
+            FormHeader(l.extraService),
             SectionCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,15 +351,17 @@ class _MoneyField extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header(this.text);
+/// Forma bo'limi sarlavhasi (iOS sozlamalaridagidek, kartaning ustida).
+class FormHeader extends StatelessWidget {
+  const FormHeader(this.text, {super.key, this.first = false});
   final String text;
+  final bool first;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
+    padding: EdgeInsets.fromLTRB(
       AppSpace.xs,
-      AppSpace.xl,
+      first ? 0 : AppSpace.xl,
       AppSpace.xs,
       AppSpace.sm,
     ),
@@ -369,6 +373,37 @@ class _Header extends StatelessWidget {
         color: context.appPalette.text,
       ),
     ),
+  );
+}
+
+/// Oq karta ichida maydonlar ustma-ust (kichik telefonda ham sig'adi).
+class FieldsCard extends StatelessWidget {
+  const FieldsCard({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpace.md),
+          children[i],
+        ],
+      ],
+    ),
+  );
+}
+
+/// Maydon ostidagi tushuntirish (o'qiladigan o'lchamda).
+class FormHint extends StatelessWidget {
+  const FormHint(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(fontSize: AppFont.label, color: context.appPalette.muted),
   );
 }
 
