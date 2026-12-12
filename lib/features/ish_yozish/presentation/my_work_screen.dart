@@ -13,6 +13,7 @@ import '../../sync/presentation/not_sent_mark.dart';
 import '../data/work_repository.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
+import 'work_day_parts.dart';
 import '../../../core/theme/tokens.dart';
 
 class MyWorkScreen extends ConsumerWidget {
@@ -48,43 +49,34 @@ class MyWorkScreen extends ConsumerWidget {
               children: [
                 if (days.isEmpty) const EmptyState(),
                 for (final d in days) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          dayHeading(context, d),
-                          style: const TextStyle(
-                            fontSize: AppFont.title,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        l.pcs(setCount(byDay[d]!)),
-                        style: TextStyle(
-                          fontSize: AppFont.title,
-                          fontWeight: FontWeight.w700,
-                          color: context.appPalette.text,
-                        ),
-                      ),
-                    ],
+                  // Kun sarlavhasi ish yozish ro'yxatidagi kabi: kun va
+                  // katta jami (tor ekranda toshmaydi).
+                  DayHeader(
+                    title: dayHeading(context, d),
+                    value: l.pcs(setCount(byDay[d]!)),
                   ),
                   if (byDay[d]!.any((e) => e.pending))
-                    Row(
-                      children: [
-                        const NotSentMark(),
-                        const Spacer(),
-                        Text(
-                          l.pcsShort(
-                            setCount(byDay[d]!.where((e) => e.pending)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          const Flexible(child: NotSentMark()),
+                          const Spacer(),
+                          Text(
+                            l.pcsShort(
+                              setCount(byDay[d]!.where((e) => e.pending)),
+                            ),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: AppFont.label,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.orange,
+                            ),
                           ),
-                          style: const TextStyle(
-                            fontSize: AppFont.caption,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.orange,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   for (final w in groupByModel(
                     byDay[d]!,

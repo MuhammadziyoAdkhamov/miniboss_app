@@ -3,14 +3,7 @@ import 'dart:math' as math;
 import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart'
-    show
-        Divider,
-        FilledButton,
-        IconButton,
-        InkWell,
-        Material,
-        OutlinedButton,
-        showModalBottomSheet;
+    show FilledButton, IconButton, OutlinedButton, showModalBottomSheet;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -38,6 +31,7 @@ import '../data/work_repository.dart';
 import '../domain/stock_chain.dart';
 import '../domain/work_models.dart';
 import 'model_work_card.dart';
+import 'work_day_parts.dart';
 import '../../../core/theme/tokens.dart';
 
 class WorkScreen extends ConsumerStatefulWidget {
@@ -90,7 +84,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             tooltip: l.history,
             onPressed: () =>
                 context.push(Routes.workerHistory(_worker!.id, _worker!.fio)),
-            icon: const Icon(CupertinoIcons.time, size: 26),
+            icon: const Icon(CupertinoIcons.time, size: AppIcon.lg),
           ),
       ],
       onBack: _worker != null
@@ -132,7 +126,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         // ko'rinsin (sanasidan qat'i nazar), bugun qabul qilingani bilan.
         final all = ref.watch(allEntriesProvider).value ?? const <WorkEntry>[];
         final date = tashkentToday();
-        String? status(int workerId) {
+        // Holat yorliqlari: jarayonda — to'q sariq, bugun qabul qilingani —
+        // yashil (ish kartalaridagi ranglar bilan bir xil).
+        List<Widget> status(int workerId) {
           final mine = all.where(
             (e) => e.departmentId == dept && e.workerId == workerId,
           );
@@ -140,20 +136,25 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           final done = setCount(
             mine.where((e) => e.date == date && !e.inProgress),
           );
-          final parts = [
-            if (busy > 0) '${l.stateInProgress} ${l.pcsShort(busy)}',
-            if (done > 0) l.todayPcs(done),
+          return [
+            if (busy > 0)
+              WorkStatePill(
+                text: '${l.stateInProgress} ${l.pcsShort(busy)}',
+                inProgress: true,
+              ),
+            if (done > 0)
+              WorkStatePill(text: l.todayPcs(done), inProgress: false),
           ];
-          return parts.isEmpty ? null : parts.join(' · ');
         }
 
+        // Nom to'liq kenglikda, holati ostida.
         return GroupSection(
           title: title,
           children: [
             for (final w in workers)
-              GroupRow(
-                title: context.tr(w.fio),
-                value: status(w.id),
+              WorkerLine(
+                name: context.tr(w.fio),
+                below: status(w.id),
                 onTap: () => setState(() => _worker = w),
               ),
           ],
@@ -275,19 +276,23 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 GroupRow(
                   // Filial sarlavhada bor — nomda takrorlanmaydi.
                   title: context.tr(key == null ? d.displayName : d.baseName),
+                  // Bugun qabul qilingani — yashil (holat rangi).
                   value: (totals[d.id] ?? 0) > 0
                       ? l.todayPcs(totals[d.id]!)
                       : null,
+                  valueColor: workStateColor(context, inProgress: false),
                   onTap: () => setState(() => _dept = d.id),
                 ),
             ],
           ),
           const SizedBox(height: AppSpace.xl),
         ],
-        OutlinedButton.icon(
+        // Yagona amal — ro'yxat oxirida.
+        AppButton(
+          label: l.addDepartment,
+          icon: CupertinoIcons.add,
+          kind: AppButtonKind.secondary,
           onPressed: () => _addDepartment(context, list),
-          icon: const Icon(CupertinoIcons.add),
-          label: Text(l.addDepartment),
         ),
       ],
     );
@@ -701,6 +706,8 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
             children: [
               Text(
                 '${l.model.toUpperCase()}: ${context.tr(c.model(job.first.modelId))}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: AppFont.title,
                   fontWeight: FontWeight.w700,
@@ -709,33 +716,50 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
               const SizedBox(height: AppSpace.xs),
               Text(
                 '${_parts(c, job)} · ${l.pcsShort(job.quantity)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: AppFont.label,
                   color: ctx.appPalette.muted,
                 ),
               ),
               const SizedBox(height: AppSpace.lg),
+              // Holat tugmalari kartadagi ranglarda: joriy holat to'la,
+              // ikkinchisi chiziqli.
               Row(
                 children: [
                   for (final (state, icon, label) in [
                     ('progress', CupertinoIcons.gear, _busyLabel(ref)),
                     ('done', CupertinoIcons.checkmark, _doneLabel(ref)),
-                  ]) ...[
-                    if (state == 'done') const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: (state == 'progress') == job.first.inProgress
-                          ? FilledButton.icon(
-                              onPressed: () => Navigator.pop(ctx),
-                              icon: Icon(icon),
-                              label: Text(label),
-                            )
-                          : OutlinedButton.icon(
-                              onPressed: () => Navigator.pop(ctx, state),
-                              icon: Icon(icon),
-                              label: Text(label),
-                            ),
-                    ),
-                  ],
+                  ])
+                    for (final color in [
+                      workStateColor(ctx, inProgress: state == 'progress'),
+                    ]) ...[
+                      if (state == 'done') const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: (state == 'progress') == job.first.inProgress
+                            ? FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: color,
+                                  foregroundColor: ctx.appPalette.onAccent,
+                                  minimumSize: const Size.fromHeight(kMinTap),
+                                ),
+                                onPressed: () => Navigator.pop(ctx),
+                                icon: Icon(icon),
+                                label: Text(label),
+                              )
+                            : OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: color,
+                                  side: BorderSide(color: color),
+                                  minimumSize: const Size.fromHeight(kMinTap),
+                                ),
+                                onPressed: () => Navigator.pop(ctx, state),
+                                icon: Icon(icon),
+                                label: Text(label),
+                              ),
+                      ),
+                    ],
                 ],
               ),
               const SizedBox(height: AppSpace.md),
@@ -743,6 +767,7 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ctx.appPalette.danger,
                   side: BorderSide(color: ctx.appPalette.danger),
+                  minimumSize: const Size.fromHeight(kMinTap),
                 ),
                 onPressed: () => Navigator.pop(ctx, 'delete'),
                 icon: const Icon(CupertinoIcons.delete),
@@ -775,89 +800,34 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
 
   Widget _card(Catalog c, _Job job) {
     final l = context.l10n;
-    final p = context.appPalette;
     final e = job.first;
     final state = e.inProgress ? _busyLabel(ref) : _doneLabel(ref);
-    final color = e.inProgress ? AppColors.orange : p.success;
     final note = e.note?.startsWith(userNoteMark) ?? false
         ? e.note!.substring(userNoteMark.length).trim()
         : null;
-    return Material(
-      color: p.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(c, job),
-        // Uzun bosish — modelni tahrirlash.
-        onLongPress: () => openModelForm(
-          context,
-          ref,
-          model:
-              c.models.where((m) => m.id == e.modelId).firstOrNull ??
-              CatalogItem(e.modelId, c.model(e.modelId)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${l.model.toUpperCase()}: ${context.tr(c.model(e.modelId))}',
-                      style: const TextStyle(
-                        fontSize: AppFont.title,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l.changeQty,
-                    onPressed: () => _changeQty(job),
-                    icon: Icon(CupertinoIcons.pencil, color: p.muted),
-                  ),
-                ],
-              ),
-              Text(
-                _parts(c, job),
-                style: TextStyle(fontSize: AppFont.label, color: p.muted),
-              ),
-              const Divider(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      [
-                        if (e.colorId != null) context.tr(c.color(e.colorId)),
-                        ?note,
-                        shortDate(e.date),
-                      ].join(' · '),
-                      style: const TextStyle(fontSize: AppFont.label),
-                    ),
-                  ),
-                  Text(
-                    l.pcsShort(job.quantity),
-                    style: const TextStyle(
-                      fontSize: AppFont.titleLarge,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                e.pending ? '$state · ${l.queued}' : state,
-                style: TextStyle(
-                  fontSize: AppFont.caption,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return JobCard(
+      model: '${l.model.toUpperCase()}: ${context.tr(c.model(e.modelId))}',
+      parts: _parts(c, job),
+      details: [
+        if (e.colorId != null) context.tr(c.color(e.colorId)),
+        ?note,
+        shortDate(e.date),
+      ].join(' · '),
+      color: c.colorValue(e.colorId),
+      quantity: l.pcsShort(job.quantity),
+      state: e.pending ? '$state · ${l.queued}' : state,
+      inProgress: e.inProgress,
+      editQtyTooltip: l.changeQty,
+      onTap: () => _open(c, job),
+      // Uzun bosish — modelni tahrirlash.
+      onLongPress: () => openModelForm(
+        context,
+        ref,
+        model:
+            c.models.where((m) => m.id == e.modelId).firstOrNull ??
+            CatalogItem(e.modelId, c.model(e.modelId)),
       ),
+      onEditQty: () => _changeQty(job),
     );
   }
 
@@ -907,57 +877,108 @@ class _WorkerDayState extends ConsumerState<_WorkerDay> {
             Decimal.zero,
             (a, e) => a + (e.amount ?? Decimal.zero),
           );
-          return PageList(
+          final p = context.appPalette;
+          Widget segment(String text) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: AppFont.label),
+            ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                [
-                  '${l.today} · ${shortDate(tashkentToday())}',
-                  l.pcsShort(setCount(today)),
-                  if (showMoney && sum > Decimal.zero) somText(context, sum),
-                ].join(' · '),
-                style: TextStyle(
-                  fontSize: AppFont.body,
-                  color: context.appPalette.muted,
+              Expanded(
+                // Pastki tizim chekkasini tugma o'zi hisobga oladi.
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: PageList(
+                    children: [
+                      // Bugungi jami: kun xira, son katta (bitta matn —
+                      // tor ekranda qatorga o'tadi, toshmaydi).
+                      SectionCard(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text:
+                                    '${l.today} · ${shortDate(tashkentToday())} · ',
+                                style: TextStyle(
+                                  fontSize: AppFont.body,
+                                  color: p.muted,
+                                ),
+                              ),
+                              TextSpan(
+                                text: l.pcsShort(setCount(today)),
+                                style: TextStyle(
+                                  fontSize: AppFont.headline,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.text,
+                                ),
+                              ),
+                              if (showMoney && sum > Decimal.zero)
+                                TextSpan(
+                                  text: ' · ${somText(context, sum)}',
+                                  style: TextStyle(
+                                    fontSize: AppFont.bodyLarge,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.text,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      CupertinoSlidingSegmentedControl<bool>(
+                        groupValue: _showDone,
+                        onValueChanged: (v) =>
+                            setState(() => _showDone = v ?? false),
+                        children: {
+                          false: segment(
+                            '${_busyLabel(ref)} (${active.length})',
+                          ),
+                          true: segment('${_doneLabel(ref)} (${done.length})'),
+                        },
+                      ),
+                      if (shown.isEmpty)
+                        EmptyState(
+                          icon: CupertinoIcons.doc_text,
+                          message: l.noWorkYet,
+                        ),
+                      for (final j in shown) _card(c, j),
+                    ],
+                  ),
                 ),
               ),
-              CupertinoSlidingSegmentedControl<bool>(
-                groupValue: _showDone,
-                onValueChanged: (v) => setState(() => _showDone = v ?? false),
-                children: {
-                  false: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                    child: Text('${_busyLabel(ref)} (${active.length})'),
+              // Asosiy amal pastda, bosh barmoq yetadigan joyda.
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.sm,
+                    AppSpace.lg,
+                    AppSpace.lg,
                   ),
-                  true: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                    child: Text('${_doneLabel(ref)} (${done.length})'),
-                  ),
-                },
-              ),
-              if (shown.isEmpty)
-                Text(
-                  l.noWorkYet,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: AppFont.bodyLarge,
-                    color: context.appPalette.muted,
+                  child: AppButton(
+                    label: l.addModel,
+                    icon: CupertinoIcons.add,
+                    onPressed: () async {
+                      final m = await askModel(
+                        context,
+                        showMoney: showMoney,
+                        department: _dept(_departments(ref)),
+                      );
+                      if (m != null && context.mounted) {
+                        await _add(context, ref, c, m);
+                        if (mounted) setState(() => _showDone = false);
+                      }
+                    },
                   ),
                 ),
-              for (final j in shown) _card(c, j),
-              AppButton(
-                label: l.addModel,
-                icon: CupertinoIcons.add,
-                onPressed: () async {
-                  final m = await askModel(
-                    context,
-                    showMoney: showMoney,
-                    department: _dept(_departments(ref)),
-                  );
-                  if (m != null && context.mounted) {
-                    await _add(context, ref, c, m);
-                    if (mounted) setState(() => _showDone = false);
-                  }
-                },
               ),
             ],
           );

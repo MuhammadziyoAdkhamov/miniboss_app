@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_repository.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive_scaffold.dart';
 import '../../../core/widgets/kit.dart';
 import '../../../core/widgets/ui.dart';
+import '../../sync/presentation/not_sent_mark.dart';
 import '../data/work_repository.dart';
+import 'work_day_parts.dart';
 
 class DepartmentScreen extends ConsumerWidget {
   const DepartmentScreen({super.key, required this.id});
@@ -27,34 +29,36 @@ class DepartmentScreen extends ConsumerWidget {
         value: day,
         onRetry: () => ref.invalidate(departmentDayProvider(id)),
         builder: (d) => PageList(
-          spacing: 22,
+          spacing: AppSpace.xl,
           children: [
+            // Bugungi jami va ishchilar soni.
             GroupSection(
               children: [
                 GroupRow(title: l.today, value: l.pcsShort(d.total)),
                 GroupRow(
                   title: l.worker,
                   value: l.workersCount(d.workers.length),
-                  valueColor: context.appPalette.text,
                 ),
               ],
             ),
             if (d.workers.isEmpty)
               const EmptyState()
             else
+              // Ish yozish ro'yxatidagi kabi: nom, ostida oxirgi ish,
+              // o'ngda bugungi soni.
               GroupSection(
                 children: [
                   for (final w in d.workers)
-                    GroupRow(
-                      title: context.tr(w.worker.fio),
+                    WorkerLine(
+                      name: context.tr(w.worker.fio),
                       // Sonida navbatdagi (yuborilmagan) yozuv bor.
-                      icon: w.last?.pending == true
-                          ? CupertinoIcons.cloud_upload
-                          : null,
-                      iconColor: AppColors.orange,
-                      subtitle: w.last?.pending == true
-                          ? l.notSent
-                          : w.last == null || catalog == null
+                      below: [
+                        if (w.last?.pending == true) const NotSentMark(),
+                      ],
+                      subtitle:
+                          w.last == null ||
+                              w.last!.pending ||
+                              catalog == null
                           ? null
                           : productLabel(
                               context,
