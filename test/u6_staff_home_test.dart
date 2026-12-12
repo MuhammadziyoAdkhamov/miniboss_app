@@ -74,16 +74,16 @@ void main() {
     await tester.pump();
     expect(find.text(l.invalidAmount), findsOneWidget);
     expect(
-      tester.widget<GoldButton>(find.byType(GoldButton)).onPressed,
+      tester.widget<AppButton>(find.byType(AppButton)).onPressed,
       isNull,
     );
 
     await tester.enterText(salary, '1 500 000,5');
     await tester.pump();
     expect(find.text(l.invalidAmount), findsNothing);
-    await tester.ensureVisible(find.byType(GoldButton));
+    await tester.ensureVisible(find.byType(AppButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(GoldButton));
+    await tester.tap(find.byType(AppButton));
     await tester.pumpAndSettle();
     expect(
       store.staff.firstWhere((m) => m.id == 1003).monthlySalary,

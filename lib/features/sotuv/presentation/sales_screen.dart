@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:decimal/decimal.dart';
@@ -246,13 +247,17 @@ class SalesScreen extends ConsumerWidget {
                   value: branch,
                   onChanged: ref.read(_salesBranchProvider.notifier).set,
                 ),
-              if (days.isEmpty) const EmptyState(),
-              if (days.isNotEmpty && canManage)
-                Text(
-                  l.holdToEdit,
-                  style: TextStyle(
-                    fontSize: AppFont.caption,
-                    color: context.appPalette.muted,
+              if (days.isEmpty)
+                const EmptyState(icon: CupertinoIcons.bag)
+              else if (canManage)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: Text(
+                    l.holdToEdit,
+                    style: TextStyle(
+                      fontSize: AppFont.caption,
+                      color: context.appPalette.muted,
+                    ),
                   ),
                 ),
               for (final d in days)
@@ -261,97 +266,44 @@ class SalesScreen extends ConsumerWidget {
                   trailing: Text(
                     l.pcs(saleSetCount(byDay[d]!)),
                     style: TextStyle(
+                      fontSize: AppFont.bodyLarge,
                       color: context.appPalette.text,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   child: Column(
                     children: [
-                      for (final v in views(byDay[d]!))
-                        InkWell(
+                      for (final (i, v) in views(byDay[d]!).indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        _SaleRow(
+                          title: catalog == null
+                              ? ''
+                              : productLabel(
+                                  context,
+                                  catalog,
+                                  modelId: v.first.modelId,
+                                  part: v.isKit
+                                      ? v.rows
+                                            .map((r) => catalog.type(r.typeId))
+                                            .join(' + ')
+                                      : null,
+                                  typeId: v.first.typeId,
+                                  colorId: v.first.colorId,
+                                  sizeId: v.first.sizeId,
+                                ),
+                          customer: names[v.first.customerId] == null
+                              ? null
+                              : context.tr(names[v.first.customerId]!),
+                          qty: l.pcsShort(v.first.quantity),
+                          total: isBos && v.total != null
+                              ? somText(context, v.total)
+                              : null,
+                          profit: profitOf(v),
                           onLongPress: canManage
                               ? () => _manage(context, ref, v, isBos: isBos)
                               : null,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpace.sm,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        catalog == null
-                                            ? ''
-                                            : productLabel(
-                                                context,
-                                                catalog,
-                                                modelId: v.first.modelId,
-                                                part: v.isKit
-                                                    ? v.rows
-                                                          .map(
-                                                            (r) => catalog.type(
-                                                              r.typeId,
-                                                            ),
-                                                          )
-                                                          .join(' + ')
-                                                    : null,
-                                                typeId: v.first.typeId,
-                                                colorId: v.first.colorId,
-                                                sizeId: v.first.sizeId,
-                                              ),
-                                      ),
-                                      if (v.first.customerId != null &&
-                                          names[v.first.customerId] != null)
-                                        Text(
-                                          context.tr(
-                                            names[v.first.customerId]!,
-                                          ),
-                                          style: TextStyle(
-                                            color: context.appPalette.muted,
-                                            fontSize: AppFont.label,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      l.pcsShort(v.first.quantity),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    if (isBos && v.total != null)
-                                      Text(
-                                        somText(context, v.total),
-                                        style: TextStyle(
-                                          color: context.appPalette.accent,
-                                          fontSize: AppFont.label,
-                                        ),
-                                      ),
-                                    if (profitOf(v) case final pr?)
-                                      Text(
-                                        '${l.profit}: ${somText(context, pr.round())}',
-                                        style: TextStyle(
-                                          fontSize: AppFont.caption,
-                                          fontWeight: FontWeight.w600,
-                                          color: pr < Decimal.zero
-                                              ? context.appPalette.danger
-                                              : context.appPalette.success,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -389,5 +341,134 @@ class _SaleView {
       sum += r.price!;
     }
     return sum;
+  }
+}
+
+/// Sotuv qatori: chapda mahsulot va mijoz, o'ngda soni, summa va foyda.
+/// Bosib turilsa — tahrirlash menyusi.
+class _SaleRow extends StatelessWidget {
+  const _SaleRow({
+    required this.title,
+    required this.qty,
+    this.customer,
+    this.total,
+    this.profit,
+    this.onLongPress,
+  });
+  final String title;
+  final String qty;
+  final String? customer;
+  final String? total;
+  final Decimal? profit;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final l = context.l10n;
+    final profit = this.profit;
+    Widget fit(String text, TextStyle style) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Text(text, maxLines: 1, style: style),
+    );
+    return InkWell(
+      onLongPress: onLongPress == null
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              onLongPress!();
+            },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFont.body,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                      ),
+                      if (customer != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
+                          child: Row(
+                            children: [
+                              Icon(
+                                CupertinoIcons.person,
+                                size: AppIcon.sm,
+                                color: p.muted,
+                              ),
+                              const SizedBox(width: AppSpace.xs),
+                              Flexible(
+                                child: Text(
+                                  customer!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: AppFont.label,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      fit(
+                        qty,
+                        TextStyle(
+                          fontSize: AppFont.bodyLarge,
+                          fontWeight: FontWeight.w700,
+                          color: p.text,
+                        ),
+                      ),
+                      if (total != null)
+                        fit(
+                          total!,
+                          TextStyle(
+                            fontSize: AppFont.body,
+                            fontWeight: FontWeight.w600,
+                            color: p.accent,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      if (profit != null)
+                        fit(
+                          '${l.profit}: ${somText(context, profit.round())}',
+                          TextStyle(
+                            fontSize: AppFont.caption,
+                            fontWeight: FontWeight.w600,
+                            color: profit < Decimal.zero ? p.danger : p.success,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
