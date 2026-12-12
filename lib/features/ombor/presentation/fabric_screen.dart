@@ -48,8 +48,8 @@ class FabricScreen extends ConsumerWidget {
             TabBar(
               isScrollable: true,
               tabs: [
-                for (final t in tabs) Tab(text: t.$2),
-                if (!wide) Tab(text: l.stockTab),
+                for (final t in tabs) Tab(height: kMinTap, text: t.$2),
+                if (!wide) Tab(height: kMinTap, text: l.stockTab),
               ],
             ),
             Expanded(
@@ -96,6 +96,8 @@ class _StockCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final p = context.appPalette;
     // Inventarizatsiya (/ombor/tuzatish) — bos va asosiy boshqaruvchi.
     final auth = ref.watch(authProvider);
     final canCorrect =
@@ -105,110 +107,202 @@ class _StockCard extends ConsumerWidget {
     final showBranch = auth is AuthLoggedIn && auth.user.picksBranch;
     final branches = ref.watch(branchesProvider).value ?? const <Branch>[];
     return SectionCard(
-      title: context.l10n.fabricStock,
+      title: l.fabricStock,
       child: AsyncValueView(
         value: ref.watch(fabricsProvider),
         onRetry: () => ref.invalidate(fabricsProvider),
         builder: (list) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final f in list)
-              InkWell(
+            if (list.isEmpty) EmptyState(message: l.noData),
+            for (final (i, f) in list.indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              _StockRow(
+                fabric: f,
+                branch: showBranch && f.branchId != null
+                    ? branchName(context, f.branchId!, branches)
+                    : null,
                 onTap: canCorrect ? () => _correct(context, ref, f) : null,
                 onLongPress: () => _editFabric(context, ref, f),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              showBranch && f.branchId != null
-                                  ? '${context.tr(f.name)} · ${branchName(context, f.branchId!, branches)}'
-                                  : context.tr(f.name),
-                              style: const TextStyle(fontSize: AppFont.label),
-                            ),
-                            // Balans: келди − бичувга + қайтди − брак = қолдиқ.
-                            if (f.received != null)
-                              Text(
-                                [
-                                  '${context.l10n.fabricInShort} ${fmtNum(f.received!)}',
-                                  if (f.toCutting case final x?
-                                      when x > Decimal.zero)
-                                    '${context.l10n.toCutting} ${fmtNum(x)}',
-                                  if (f.returned case final x?
-                                      when x > Decimal.zero)
-                                    '${context.l10n.fabricReturned} ${fmtNum(x)}',
-                                  if (f.defect case final x?
-                                      when x > Decimal.zero)
-                                    '${context.l10n.defectShort} ${fmtNum(x)}',
-                                ].join(' · '),
-                                style: TextStyle(
-                                  fontSize: AppFont.caption,
-                                  color: context.appPalette.muted,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: context.appPalette.text,
-                          fontSize: AppFont.label,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
+            ],
             // Jami (kg'dagi matolar) — alohida "umumiy hisob" kartasi o'rniga.
             if (list.where((f) => f.unit == 'kg').toList() case final kgs
-                when kgs.isNotEmpty)
+                when kgs.isNotEmpty) ...[
+              Divider(height: 1, thickness: 1, color: p.outline),
               Padding(
-                padding: const EdgeInsets.only(top: AppSpace.sm),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        context.l10n.pcsTotal,
+                        l.pcsTotal,
                         style: TextStyle(
-                          fontSize: AppFont.bodyLarge,
+                          fontSize: AppFont.title,
                           fontWeight: FontWeight.w800,
-                          color: context.appPalette.text,
+                          color: p.text,
                         ),
                       ),
                     ),
                     Text(
-                      '${fmtNum(kgs.fold<Decimal>(Decimal.zero, (a, f) => a + f.stock))} ${context.l10n.kg}',
+                      '${fmtNum(kgs.fold<Decimal>(Decimal.zero, (a, f) => a + f.stock))} ${l.kg}',
                       style: TextStyle(
-                        fontSize: AppFont.bodyLarge,
+                        fontSize: AppFont.titleLarge,
                         fontWeight: FontWeight.w800,
-                        color: context.appPalette.text,
+                        color: p.text,
                       ),
                     ),
                   ],
                 ),
               ),
-            if (canCorrect) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                context.l10n.tapToCorrect,
-                style: TextStyle(
-                  fontSize: AppFont.caption,
-                  color: context.appPalette.muted,
-                ),
-              ),
             ],
-            const SizedBox(height: AppSpace.sm),
-            OutlinedButton.icon(
+            // Tuzatish: qoldiqni haqiqiy sanoq bilan to'g'rilash (bos/admin).
+            if (canCorrect)
+              Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.pencil_circle,
+                    size: AppIcon.sm,
+                    color: p.muted,
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Text(
+                      l.tapToCorrect,
+                      style: TextStyle(
+                        fontSize: AppFont.caption,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: AppSpace.md),
+            AppButton(
+              label: l.addFabric,
+              icon: CupertinoIcons.plus,
+              kind: AppButtonKind.text,
               onPressed: () => _newFabric(context, ref),
-              icon: const Icon(CupertinoIcons.plus),
-              label: Text(context.l10n.addFabric),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bitta mato: nomi va qoldig'i (katta), ostida harakatlar —
+/// keldi, bichuvga, qaytdi, brak. Bosilsa tuzatish, uzoq bosilsa tahrir.
+class _StockRow extends StatelessWidget {
+  const _StockRow({
+    required this.fabric,
+    required this.onLongPress,
+    this.branch,
+    this.onTap,
+  });
+  final Fabric fabric;
+  final String? branch;
+  final VoidCallback? onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final f = fabric;
+    // Balans: келди − бичувга + қайтди − брак = қолдиқ.
+    final moves = <(String, Decimal)>[
+      if (f.received case final x?) (l.fabricInShort, x),
+      if (f.toCutting case final x? when x > Decimal.zero) (l.toCutting, x),
+      if (f.returned case final x? when x > Decimal.zero) (l.fabricReturned, x),
+      if (f.defect case final x? when x > Decimal.zero) (l.defectShort, x),
+    ];
+    return InkWell(
+      onTap: onTap,
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        onLongPress();
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr(f.name),
+                          style: TextStyle(
+                            fontSize: AppFont.body,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
+                        if (branch != null)
+                          Text(
+                            branch!,
+                            style: TextStyle(
+                              fontSize: AppFont.caption,
+                              color: p.muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Text(
+                    '${fmtNum(f.stock)} ${_unit(context, f.unit)}',
+                    style: TextStyle(
+                      fontSize: AppFont.titleLarge,
+                      fontWeight: FontWeight.w800,
+                      // Nol — kulrang (tugagan), manfiy — qizil (xato).
+                      color: f.stock < Decimal.zero
+                          ? p.danger
+                          : f.stock == Decimal.zero
+                          ? p.muted
+                          : p.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              if (moves.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.sm),
+                Wrap(
+                  spacing: AppSpace.lg,
+                  runSpacing: AppSpace.xs,
+                  children: [
+                    for (final (label, value) in moves)
+                      // Yorliq va son bitta matnda: o'qilishi oson.
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: '$label '),
+                            TextSpan(
+                              text: fmtNum(value),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: p.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          fontSize: AppFont.label,
+                          color: p.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -242,27 +336,27 @@ Future<void> _editFabric(BuildContext context, WidgetRef ref, Fabric f) async {
               decoration: InputDecoration(labelText: l.fabricName),
             ),
             const SizedBox(height: AppSpace.lg),
-            FilledButton(
+            AppButton(
+              label: l.save,
+              icon: CupertinoIcons.checkmark,
               onPressed: () => Navigator.pop(ctx, 'save'),
-              child: Text(l.save),
             ),
-            const SizedBox(height: AppSpace.md),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: ctx.appPalette.danger,
-                side: BorderSide(color: ctx.appPalette.danger),
-              ),
+            // O'chirish «Saqlash»dan uzoqroq; u ham confirmDialog dan o'tadi.
+            const SizedBox(height: AppSpace.xl),
+            AppButton(
+              label: l.delete,
+              icon: CupertinoIcons.delete,
+              kind: AppButtonKind.danger,
               onPressed: () => Navigator.pop(ctx, 'delete'),
-              icon: const Icon(CupertinoIcons.delete),
-              label: Text(l.delete),
             ),
           ],
         ),
       ),
     ),
   );
+  // Controller yopilish animatsiyasi tugaguncha ishlatiladi — GC yig'adi
+  // (oldin darhol dispose qilinardi va animatsiyada xato berardi).
   final text = name.text.trim();
-  name.dispose();
   if (action == null || !context.mounted) return;
   final repo = ref.read(fabricRepositoryProvider);
   try {
@@ -380,85 +474,90 @@ Future<int?> _newFabric(BuildContext context, WidgetRef ref) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    showDragHandle: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) {
         final colors = ref.read(catalogProvider).value?.colors ?? const [];
+        final sectionStyle = TextStyle(
+          fontSize: AppFont.bodyLarge,
+          fontWeight: FontWeight.w700,
+          color: ctx.appPalette.text,
+        );
+        // Tartib: nomi → filial → rangi → «Saqlash» (pastda). Klaviatura
+        // ochilsa varaq yuqoriga ko'tariladi va ichi aylantiriladi.
         return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpace.lg,
-            AppSpace.lg,
-            AppSpace.lg,
-            AppSpace.lg + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                ctx.l10n.whNewFabric,
-                style: TextStyle(
-                  fontSize: AppFont.title,
-                  fontWeight: FontWeight.w700,
-                ),
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.lg,
               ),
-              const SizedBox(height: AppSpace.md),
-              TextField(
-                controller: name,
-                autofocus: true,
-                decoration: InputDecoration(labelText: ctx.l10n.whFabricName),
-                onChanged: (_) => set(() {}),
-              ),
-              if (canChooseBranch) ...[
-                const SizedBox(height: AppSpace.lg),
-                Text(
-                  ctx.l10n.branchLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final b in branches)
-                      ChoiceChip(
-                        label: Text(branchName(ctx, b.id, branches)),
-                        selected: branchId == b.id,
-                        onSelected: (_) => set(() => branchId = b.id),
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    ctx.l10n.whNewFabric,
+                    style: TextStyle(
+                      fontSize: AppFont.title,
+                      fontWeight: FontWeight.w700,
+                      color: ctx.appPalette.text,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                  TextField(
+                    controller: name,
+                    autofocus: true,
+                    style: const TextStyle(fontSize: AppFont.bodyLarge),
+                    decoration: InputDecoration(
+                      labelText: ctx.l10n.whFabricName,
+                    ),
+                    onChanged: (_) => set(() {}),
+                  ),
+                  if (canChooseBranch) ...[
+                    const SizedBox(height: AppSpace.xl),
+                    Text(ctx.l10n.branchLabel, style: sectionStyle),
+                    const SizedBox(height: AppSpace.sm),
+                    ChoiceGroup<int>(
+                      choices: [
+                        for (final b in branches)
+                          Choice(b.id, branchName(ctx, b.id, branches)),
+                      ],
+                      value: branchId,
+                      onChanged: (v) => set(() => branchId = v),
+                    ),
                   ],
-                ),
-              ],
-              if (colors.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.lg),
-                Text(
-                  ctx.l10n.whColor,
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final c in colors)
-                      ChoiceChip(
-                        label: Text(
-                          ctx.tr(c.name),
-                          style: const TextStyle(fontSize: AppFont.label),
-                        ),
-                        selected: color == c.id,
-                        onSelected: (v) => set(() => color = v ? c.id : null),
-                      ),
+                  if (colors.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.xl),
+                    Text(ctx.l10n.whColor, style: sectionStyle),
+                    const SizedBox(height: AppSpace.sm),
+                    ChoiceGroup<int>(
+                      choices: [
+                        for (final c in colors) Choice(c.id, ctx.tr(c.name)),
+                      ],
+                      value: color,
+                      // Qayta bosilsa rang olib tashlanadi (ixtiyoriy).
+                      onChanged: (v) =>
+                          set(() => color = color == v ? null : v),
+                    ),
                   ],
-                ),
-              ],
-              const SizedBox(height: AppSpace.lg),
-              FilledButton(
-                onPressed: name.text.trim().length < 2 || branchId == null
-                    ? null
-                    : () => Navigator.pop(ctx, true),
-                child: Text(ctx.l10n.save),
+                  const SizedBox(height: AppSpace.xl),
+                  // Filial tanlanmaguncha «Saqlash» yopiq (mato filialga
+                  // tegishli).
+                  AppButton(
+                    label: ctx.l10n.save,
+                    icon: CupertinoIcons.checkmark,
+                    onPressed: name.text.trim().length < 2 || branchId == null
+                        ? null
+                        : () => Navigator.pop(ctx, true),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
@@ -667,18 +766,31 @@ class _FabricFormState extends ConsumerState<_FabricForm>
     final decimalFormatter = FilteringTextInputFormatter.allow(
       RegExp(r'[0-9., ]'),
     );
+    // Qadam sarlavhalari ("1. Qaysi mato?") — bir xil, aniq ko'rinadi.
+    final stepStyle = TextStyle(
+      fontSize: AppFont.bodyLarge,
+      fontWeight: FontWeight.w700,
+      color: context.appPalette.text,
+    );
+    final smallStyle = TextStyle(
+      fontSize: AppFont.caption,
+      color: context.appPalette.muted,
+    );
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpace.lg),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.xxl + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         SectionCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l.fabricStep1,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+              Text(l.fabricStep1, style: stepStyle),
               const SizedBox(height: AppSpace.md),
               AsyncValueView(
                 value: fabrics,
@@ -703,66 +815,72 @@ class _FabricFormState extends ConsumerState<_FabricForm>
               ),
               if (widget.action == FabricAction.receive) ...[
                 const SizedBox(height: AppSpace.md),
-                OutlinedButton.icon(
+                AppButton(
+                  label: l.whNewFabric,
+                  icon: CupertinoIcons.plus,
+                  kind: AppButtonKind.text,
                   onPressed: () async {
                     final id = await _newFabric(context, ref);
                     if (id != null && mounted) setState(() => _fabric = id);
                   },
-                  icon: const Icon(CupertinoIcons.plus),
-                  label: Text(context.l10n.whNewFabric),
                 ),
               ],
               if (fabric != null) ...[
                 if (canChooseBranch) ...[
                   const SizedBox(height: AppSpace.lg),
-                  Text(
-                    l.branchLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  Text(l.branchLabel, style: stepStyle),
                   const SizedBox(height: AppSpace.sm),
                   if (fabric.branchId != null)
-                    ChoiceChip(
-                      label: Text(
+                    // Mato filialga bog'langan: o'zgartirib bo'lmaydi,
+                    // shuning uchun tugma emas, belgi.
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Pill(
                         branchName(context, fabric.branchId!, branches),
+                        icon: CupertinoIcons.building_2_fill,
                       ),
-                      selected: true,
-                      onSelected: null,
                     )
                   else
                     branchesState.when(
                       data: (loaded) => loaded.isEmpty
-                          ? Text(l.branchUnavailable)
-                          : Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
+                          ? Text(
+                              l.branchUnavailable,
+                              style: TextStyle(
+                                fontSize: AppFont.body,
+                                color: context.appPalette.danger,
+                              ),
+                            )
+                          : ChoiceGroup<int>(
+                              choices: [
                                 for (final b in loaded)
-                                  ChoiceChip(
-                                    label: Text(
-                                      branchName(context, b.id, loaded),
-                                    ),
-                                    selected: branchId == b.id,
-                                    onSelected: (_) =>
-                                        setState(() => _branch = b.id),
+                                  Choice(
+                                    b.id,
+                                    branchName(context, b.id, loaded),
                                   ),
                               ],
+                              value: branchId,
+                              onChanged: (v) => setState(() => _branch = v),
                             ),
-                      error: (_, _) => TextButton.icon(
+                      error: (_, _) => AppButton(
+                        label: l.retry,
+                        icon: CupertinoIcons.refresh,
+                        kind: AppButtonKind.text,
                         onPressed: () => ref.invalidate(branchesProvider),
-                        icon: const Icon(CupertinoIcons.refresh),
-                        label: Text(l.retry),
                       ),
-                      loading: () => const LinearProgressIndicator(),
+                      loading: () => const LoadingState(),
                     ),
                 ] else if (!branchReady) ...[
                   const SizedBox(height: AppSpace.sm),
-                  Text(l.branchNotAssigned),
+                  Text(
+                    l.branchNotAssigned,
+                    style: TextStyle(
+                      fontSize: AppFont.body,
+                      color: context.appPalette.danger,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: AppSpace.xl),
-                Text(
-                  l.fabricStep2(unit),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                Text(l.fabricStep2(unit), style: stepStyle),
                 const SizedBox(height: AppSpace.md),
                 TextField(
                   controller: _qty,
@@ -778,40 +896,58 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   decoration: InputDecoration(
                     labelText: l.fabricQty,
                     suffixText: unit,
+                    suffixStyle: TextStyle(
+                      fontSize: AppFont.title,
+                      color: context.appPalette.muted,
+                    ),
                     errorText: overStock ? l.notEnough : null,
+                    errorStyle: TextStyle(
+                      fontSize: AppFont.caption,
+                      color: context.appPalette.danger,
+                    ),
                   ),
                 ),
               ],
               if (fabric != null && widget.action == FabricAction.receive) ...[
                 const SizedBox(height: AppSpace.md),
-                Row(
-                  children: [
-                    for (final (c, label, suffix, decimal) in [
-                      (_length, l.fabricLength, 'm', true),
-                      (_width, l.fabricWidth, 'sm', true),
-                      (_count, l.fabricCount, l.pcsUnit, false),
-                    ]) ...[
-                      Expanded(
-                        child: TextField(
-                          controller: c,
-                          keyboardType: TextInputType.numberWithOptions(
-                            decimal: decimal,
+                // O'lcham (ixtiyoriy): keng ekranda bir qatorda, torda
+                // ikki ustunda — yorliqlar kesilmaydi.
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final cols = box.maxWidth >= 420 ? 3 : 2;
+                    final w =
+                        (box.maxWidth - AppSpace.md * (cols - 1)) / cols - 0.01;
+                    return Wrap(
+                      spacing: AppSpace.md,
+                      runSpacing: AppSpace.md,
+                      children: [
+                        for (final (c, label, suffix, decimal) in [
+                          (_length, l.fabricLength, 'm', true),
+                          (_width, l.fabricWidth, 'sm', true),
+                          (_count, l.fabricCount, l.pcsUnit, false),
+                        ])
+                          SizedBox(
+                            width: w,
+                            child: TextField(
+                              controller: c,
+                              keyboardType: TextInputType.numberWithOptions(
+                                decimal: decimal,
+                              ),
+                              inputFormatters: [
+                                decimal
+                                    ? decimalFormatter
+                                    : FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              style: const TextStyle(fontSize: AppFont.title),
+                              decoration: InputDecoration(
+                                labelText: label,
+                                suffixText: suffix,
+                              ),
+                            ),
                           ),
-                          inputFormatters: [
-                            decimal
-                                ? decimalFormatter
-                                : FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          style: const TextStyle(fontSize: AppFont.title),
-                          decoration: InputDecoration(
-                            labelText: label,
-                            suffixText: suffix,
-                          ),
-                        ),
-                      ),
-                      if (c != _count) const SizedBox(width: AppSpace.md),
-                    ],
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ],
               if (remains != null)
@@ -832,26 +968,20 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   widget.action == FabricAction.toCutting &&
                   orders.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xl),
-                Text(
-                  l.orderLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                Text(l.orderLabel, style: stepStyle),
                 const SizedBox(height: AppSpace.md),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
+                ChoiceGroup<int>(
+                  choices: [
                     for (final o in orders)
-                      ChoiceChip(
-                        label: Text(
-                          '№${o.id} · ${context.tr(catalog?.model(o.modelId) ?? '')}',
-                          style: const TextStyle(fontSize: AppFont.label),
-                        ),
-                        selected: _order == o.id,
-                        onSelected: (v) =>
-                            setState(() => _order = v ? o.id : null),
+                      Choice(
+                        o.id,
+                        '№${o.id} · ${context.tr(catalog?.model(o.modelId) ?? '')}',
                       ),
                   ],
+                  value: _order,
+                  // Qayta bosilsa tanlov olib tashlanadi (zakaz ixtiyoriy).
+                  onChanged: (v) =>
+                      setState(() => _order = _order == v ? null : v),
                 ),
               ],
               if (fabric != null && outgoing) ...[
@@ -867,10 +997,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
               ],
               if (fabric != null && showPrice) ...[
                 const SizedBox(height: AppSpace.xl),
-                Text(
-                  l.fabricStep3(unit),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                Text(l.fabricStep3(unit), style: stepStyle),
                 const SizedBox(height: AppSpace.md),
                 ChoiceGroup<bool>(
                   choices: [
@@ -891,6 +1018,7 @@ class _FabricFormState extends ConsumerState<_FabricForm>
                   decoration: InputDecoration(
                     labelText: l.unitPrice,
                     suffixText: _usd ? l.currencyUsd : l.som,
+                    helperStyle: smallStyle,
                     helperText: !_usd
                         ? null
                         : switch (ref.watch(usdRateProvider).value) {

@@ -48,9 +48,28 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final catalog = ref.watch(catalogProvider).value;
-    final sub = TextStyle(
-      color: context.appPalette.muted,
-      fontSize: AppFont.caption,
+    final p = context.appPalette;
+    final sub = TextStyle(color: p.muted, fontSize: AppFont.label);
+    Widget seg(String text) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinTap - AppSpace.sm),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.sm,
+            vertical: AppSpace.sm,
+          ),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: AppFont.label,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+            ),
+          ),
+        ),
+      ),
     );
     final departments = {
       for (final d
@@ -78,52 +97,52 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                 child: CupertinoSlidingSegmentedControl<bool>(
                   groupValue: _fixedTab,
                   children: {
-                    false: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.sm,
-                      ),
-                      child: Text(l.defectsOpenTab),
-                    ),
-                    true: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.sm,
-                      ),
-                      child: Text(l.defectsFixedTab),
-                    ),
+                    false: seg(l.defectsOpenTab),
+                    true: seg(l.defectsFixedTab),
                   },
                   onValueChanged: (v) => setState(() => _fixedTab = v ?? false),
                 ),
               ),
+              // Jami: eng muhim raqam tepada, katta.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                child: Text(
-                  _fixedTab
-                      ? l.defectFixedCount(total)
-                      : l.defectOpenCount(total),
-                  style: TextStyle(
-                    fontSize: AppFont.bodyLarge,
-                    fontWeight: FontWeight.w700,
-                    color: tone,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _fixedTab
+                          ? l.defectFixedCount(total)
+                          : l.defectOpenCount(total),
+                      style: TextStyle(
+                        fontSize: AppFont.title,
+                        fontWeight: FontWeight.w800,
+                        color: tone,
+                      ),
+                    ),
+                    // Izoh har qatorda takrorlanmaydi — bir marta shu yerda.
+                    if (_fixedTab && rows.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        l.fixedNoPayNote,
+                        style: TextStyle(
+                          color: p.muted,
+                          fontSize: AppFont.label,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (rows.isEmpty)
-                Column(
-                  children: [
-                    const EmptyState(),
-                    Text(
-                      _fixedTab ? l.defectsFixedNone : l.defectsNone,
-                      style: TextStyle(color: context.appPalette.muted),
-                    ),
-                  ],
+                EmptyState(
+                  icon: _fixedTab
+                      ? CupertinoIcons.checkmark_seal
+                      : CupertinoIcons.checkmark_circle,
+                  message: _fixedTab ? l.defectsFixedNone : l.defectsNone,
                 ),
               for (final e in rows)
                 AppCard(
                   onTap: _fixedTab || e.pending ? null : () => _fix(e),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                    vertical: AppSpace.lg,
-                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -142,61 +161,46 @@ class _DefectsScreenState extends ConsumerState<DefectsScreen> {
                                       colorId: e.colorId,
                                       sizeId: e.sizeId,
                                     ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: AppFont.body,
                                 fontWeight: FontWeight.w600,
+                                color: p.text,
                               ),
                             ),
                             const SizedBox(height: AppSpace.xs),
+                            // Bo'lim · sana — bitta qatorda.
                             Text(
-                              context.tr(
-                                departments[e.departmentId]?.fullName ?? '',
-                              ),
-                              style: sub,
-                            ),
-                            const SizedBox(height: AppSpace.xxs),
-                            Text(
-                              dayHeading(
-                                context,
-                                _fixedTab ? (e.repairedOn ?? e.date) : e.date,
-                              ),
-                              style: sub,
-                            ),
-                            if (_fixedTab) ...[
-                              const SizedBox(height: AppSpace.xxs),
-                              Text(
-                                l.fixedNoPayNote,
-                                style: TextStyle(
-                                  color: context.appPalette.muted,
-                                  fontSize: AppFont.caption,
+                              [
+                                context.tr(
+                                  departments[e.departmentId]?.fullName ?? '',
                                 ),
+                                dayHeading(
+                                  context,
+                                  _fixedTab ? (e.repairedOn ?? e.date) : e.date,
+                                ),
+                              ].where((t) => t.isNotEmpty).join(' · '),
+                              style: sub,
+                            ),
+                            if (!_fixedTab && !e.pending) ...[
+                              const SizedBox(height: AppSpace.sm),
+                              Pill(
+                                l.markFixed,
+                                icon: CupertinoIcons.checkmark,
+                                color: AppColors.blue,
                               ),
                             ],
                           ],
                         ),
                       ),
                       const SizedBox(width: AppSpace.md),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${qty(e)}',
-                            style: TextStyle(
-                              fontSize: AppFont.headline,
-                              fontWeight: FontWeight.w800,
-                              color: tone,
-                            ),
-                          ),
-                          if (!_fixedTab)
-                            Text(
-                              l.markFixed,
-                              style: const TextStyle(
-                                color: AppColors.blue,
-                                fontSize: AppFont.caption,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                        ],
+                      Text(
+                        '${qty(e)}',
+                        style: TextStyle(
+                          fontSize: AppFont.headlineLarge,
+                          fontWeight: FontWeight.w800,
+                          color: tone,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
                   ),
