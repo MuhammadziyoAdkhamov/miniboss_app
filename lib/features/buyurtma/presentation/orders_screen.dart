@@ -50,6 +50,24 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   OrderStatus? _filter;
   int _branch = 0;
 
+  Future<void> _delete(Order o, String name) async {
+    final l = context.l10n;
+    if (!await confirmDialog(
+          context,
+          l.deleteQuestionNamed(name),
+          confirmLabel: l.delete,
+        ) ||
+        !mounted) {
+      return;
+    }
+    try {
+      await ref.read(orderRepositoryProvider).delete(o.id);
+      if (mounted) context.toast(l.deleted);
+    } catch (e) {
+      if (mounted) context.toastError(e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -94,6 +112,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             onRefresh: () => ref.invalidate(ordersProvider),
             withFab: canManage,
             children: [
+              // Filtrlar: avval filial (faqat bos/admin), keyin holat.
               if (canSeeAllBranches && branches.length > 1)
                 ChoiceGroup<int>(
                   choices: [
@@ -113,147 +132,38 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 value: _filter,
                 onChanged: (v) => setState(() => _filter = v),
               ),
-              if (list.isEmpty) const EmptyState(),
+              if (list.isEmpty)
+                EmptyState(
+                  icon: CupertinoIcons.doc_text,
+                  // Filtr tanlanmagan va zakaz yo'q bo'lsa — darhol yaratish.
+                  actionLabel: canManage && _filter == null ? l.newOrder : null,
+                  onAction: canManage && _filter == null
+                      ? () => showOrderForm(context)
+                      : null,
+                ),
               for (final o in list)
-                AppCard(
+                _OrderCard(
+                  order: o,
+                  title: catalog == null
+                      ? ''
+                      : productLabel(context, catalog, modelId: o.modelId),
+                  branch: canSeeAllBranches && o.branchId != null
+                      ? branchName(context, o.branchId!, branches)
+                      : null,
+                  today: today,
                   onTap: () => context.push(Routes.order(o.id)),
                   onLongPress: canManage
-                      ? () async {
-                          if (!await confirmDialog(
-                                context,
-                                l.deleteQuestionNamed(
-                                  catalog == null
-                                      ? ''
-                                      : productLabel(
-                                          context,
-                                          catalog,
-                                          modelId: o.modelId,
-                                        ),
+                      ? () => _delete(
+                          o,
+                          catalog == null
+                              ? ''
+                              : productLabel(
+                                  context,
+                                  catalog,
+                                  modelId: o.modelId,
                                 ),
-                                confirmLabel: l.delete,
-                              ) ||
-                              !context.mounted) {
-                            return;
-                          }
-                          try {
-                            await ref
-                                .read(orderRepositoryProvider)
-                                .delete(o.id);
-                            if (context.mounted) context.toast(l.deleted);
-                          } catch (e) {
-                            if (context.mounted) context.toastError(e);
-                          }
-                        }
+                        )
                       : null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        catalog == null
-                            ? ''
-                            : productLabel(
-                                context,
-                                catalog,
-                                modelId: o.modelId,
-                              ),
-                        style: const TextStyle(
-                          fontSize: AppFont.title,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (o.isOverdue(today))
-                            Pill(
-                              l.overdue,
-                              color: context.appPalette.danger,
-                              icon:
-                                  CupertinoIcons.exclamationmark_triangle_fill,
-                            ),
-                          Pill(
-                            orderStatusLabel(l, o.status),
-                            color: orderStatusColor(context, o.status),
-                          ),
-                          if (o.branchId != null &&
-                              state is AuthLoggedIn &&
-                              (state.user.role == Role.bos ||
-                                  state.user.role == Role.admin))
-                            Pill(
-                              branchName(
-                                context,
-                                o.branchId!,
-                                ref.watch(branchesProvider).value,
-                              ),
-                              color: context.appPalette.muted,
-                            ),
-                        ],
-                      ),
-                      if (o.customerName != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.xxs),
-                          child: Text(
-                            context.tr(o.customerName!),
-                            style: TextStyle(color: context.appPalette.muted),
-                          ),
-                        ),
-                      const SizedBox(height: AppSpace.md),
-                      ProgressLine(percent: o.percent),
-                      const SizedBox(height: AppSpace.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${l.ready}: ${l.pcsShort(o.ready)} / ${l.pcsShort(o.plan)}',
-                              style: const TextStyle(
-                                fontSize: AppFont.label,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${l.sold}: ${l.pcsShort(o.sold)}',
-                            style: TextStyle(
-                              fontSize: AppFont.label,
-                              color: context.appPalette.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Pill(
-                          o.plan > o.ready
-                              ? l.orderLeft(l.pcsShort(o.plan - o.ready))
-                              : l.orderComplete,
-                          color: o.plan <= o.ready
-                              ? context.appPalette.success
-                              : o.isOverdue(today)
-                              ? context.appPalette.danger
-                              : context.appPalette.accent,
-                          icon: o.plan <= o.ready
-                              ? CupertinoIcons.checkmark_circle_fill
-                              : o.isOverdue(today)
-                              ? CupertinoIcons.exclamationmark_triangle_fill
-                              : CupertinoIcons.clock,
-                        ),
-                      ),
-                      if (o.deadline != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.xs),
-                          child: Text(
-                            shortDate(o.deadline!),
-                            style: TextStyle(
-                              fontSize: AppFont.label,
-                              color: context.appPalette.muted,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
             ],
           );
@@ -263,9 +173,177 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 }
 
+/// Zakaz qatori: nom + holat, mijoz, progress, son va muddat.
+/// Eng muhimi (qaysi model, qaysi holatda) yuqorida.
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({
+    required this.order,
+    required this.title,
+    required this.today,
+    required this.onTap,
+    this.branch,
+    this.onLongPress,
+  });
+  final Order order;
+  final String title;
+  final String? branch;
+  final DateTime today;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final p = context.appPalette;
+    final o = order;
+    final overdue = o.isOverdue(today);
+    final complete = o.plan <= o.ready;
+    final progressColor = complete
+        ? p.success
+        : overdue
+        ? p.danger
+        : p.accent;
+    final subtitle = [
+      if (o.customerName != null && o.customerName!.trim().isNotEmpty)
+        context.tr(o.customerName!),
+      ?branch,
+    ].join(' · ');
+    return AppCard(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppFont.title,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Pill(
+                orderStatusLabel(l, o.status),
+                color: orderStatusColor(context, o.status),
+              ),
+            ],
+          ),
+          if (subtitle.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: AppFont.body, color: p.muted),
+              ),
+            ),
+          const SizedBox(height: AppSpace.md),
+          ProgressLine(percent: o.percent, color: progressColor),
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${o.ready} / ${l.pcsShort(o.plan)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppFont.bodyLarge,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              // Qisqa matn: chapdagi asosiy son joyni ko'proq oladi.
+              Text(
+                complete
+                    ? l.orderComplete
+                    : l.orderLeft(l.pcsShort(o.plan - o.ready)),
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: AppFont.label,
+                  fontWeight: FontWeight.w600,
+                  color: complete
+                      ? p.success
+                      : overdue
+                      ? p.danger
+                      : p.muted,
+                ),
+              ),
+            ],
+          ),
+          if (o.deadline != null || o.sold > 0) ...[
+            const SizedBox(height: AppSpace.sm),
+            // Joy yetmasa "Sotildi" keyingi qatorga tushadi (kesilmaydi).
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: AppSpace.md,
+                runSpacing: AppSpace.xs,
+                children: [
+                  if (o.deadline != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          overdue
+                              ? CupertinoIcons.exclamationmark_triangle_fill
+                              : CupertinoIcons.calendar,
+                          size: AppIcon.sm,
+                          color: overdue ? p.danger : p.muted,
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Flexible(
+                          child: Text(
+                            overdue
+                                ? '${shortDate(o.deadline!)} · ${l.overdue}'
+                                : shortDate(o.deadline!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppFont.label,
+                              fontWeight: overdue
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: overdue ? p.danger : p.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (o.sold > 0)
+                    Text(
+                      l.soldPieces(o.sold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppFont.label, color: p.muted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 Future<void> showOrderForm(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
+  useSafeArea: true,
   showDragHandle: true,
   builder: (_) => const _OrderForm(),
 );
@@ -458,224 +536,370 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
     final selectedBranchValid =
         !_canPickBranch ||
         (branchState.value?.any((b) => b.id == _branch) ?? false);
+    final canSave =
+        _modelName.text.trim().isNotEmpty &&
+        plan != null &&
+        plan > 0 &&
+        selectedBranchValid &&
+        catalog != null;
+    // Klaviatura ochilganda forma uning ustida qoladi; Saqlash tugmasi doim
+    // pastda (bosh barmoq yetadigan joyda), maydonlar esa skroll bo'ladi.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.xl,
-          0,
-          AppSpace.xl,
-          AppSpace.xl,
-        ),
+      child: SafeArea(
+        top: false,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              l.newOrder,
-              style: TextStyle(
-                fontSize: AppFont.title,
-                fontWeight: FontWeight.w700,
-                color: context.appPalette.text,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl,
+                0,
+                AppSpace.xl,
+                AppSpace.md,
               ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            TextField(
-              controller: _modelName,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l.modelCodeOrName,
-                hintText: l.modelCodeHint,
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            if (_rows.isEmpty)
-              TextField(
-                controller: _plan,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(labelText: l.planQty),
-              )
-            else
-              InputDecorator(
-                decoration: InputDecoration(labelText: l.planByColors),
-                child: Text(
-                  '$_rowsTotal',
-                  style: const TextStyle(
-                    fontSize: AppFont.titleLarge,
-                    fontWeight: FontWeight.w700,
-                  ),
+              child: Text(
+                l.newOrder,
+                style: TextStyle(
+                  fontSize: AppFont.titleLarge,
+                  fontWeight: FontWeight.w700,
+                  color: context.appPalette.text,
                 ),
               ),
-            for (final (i, r) in _rows.indexed)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.md),
-                child: Row(
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.xl,
+                  AppSpace.xs,
+                  AppSpace.xl,
+                  AppSpace.lg,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: DropdownButtonFormField<int>(
-                        // Qator o'chirilganda qolganlari o'z rangini saqlasin.
-                        key: ObjectKey(r.qty),
-                        initialValue: r.color,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: l.color),
-                        items: [
-                          for (final c in colors)
-                            DropdownMenuItem(
-                              value: c.id,
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 8,
-                                    backgroundColor:
-                                        c.color ?? context.appPalette.fill,
-                                  ),
-                                  const SizedBox(width: AppSpace.sm),
-                                  Flexible(
-                                    child: Text(
-                                      context.tr(c.name),
-                                      overflow: TextOverflow.ellipsis,
+                    // 1. Filial (faqat bos/admin): model shu filialdan qidiriladi.
+                    if (_canPickBranch) ...[
+                      _FieldLabel(l.branchLabel),
+                      branchState.when(
+                        data: (branches) => branches.isEmpty
+                            ? Text(
+                                l.branchUnavailable,
+                                style: TextStyle(
+                                  fontSize: AppFont.body,
+                                  color: context.appPalette.muted,
+                                ),
+                              )
+                            : ChoiceGroup<int>(
+                                choices: [
+                                  for (final b in branches)
+                                    Choice(
+                                      b.id,
+                                      branchName(context, b.id, branches),
                                     ),
-                                  ),
                                 ],
+                                value: _branch,
+                                onChanged: (v) => setState(() => _branch = v),
                               ),
-                            ),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _rows[i] = (color: v, qty: r.qty)),
+                        error: (_, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () => ref.invalidate(branchesProvider),
+                            icon: const Icon(CupertinoIcons.refresh),
+                            label: Text(l.retry),
+                          ),
+                        ),
+                        loading: () => const LinearProgressIndicator(),
                       ),
+                      const SizedBox(height: AppSpace.xl),
+                    ],
+                    // 2. Model va uning rasmi.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _modelName,
+                            autofocus: true,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: l.modelCodeOrName,
+                              hintText: l.modelCodeHint,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.md),
+                        _PhotoButton(
+                          photo: _photo,
+                          label: l.addPhoto,
+                          onTap: _pickPhoto,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: r.qty,
+                    const SizedBox(height: AppSpace.lg),
+                    // 3. Soni: umumiy yoki ranglar bo'yicha.
+                    if (_rows.isEmpty)
+                      TextField(
+                        controller: _plan,
                         keyboardType: TextInputType.number,
+                        textInputAction: TextInputAction.next,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(labelText: l.planQty),
+                      )
+                    else
+                      InputDecorator(
+                        decoration: InputDecoration(labelText: l.planByColors),
+                        child: Text(
+                          '$_rowsTotal',
+                          style: const TextStyle(
+                            fontSize: AppFont.titleLarge,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    for (final (i, r) in _rows.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.md),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: DropdownButtonFormField<int>(
+                                // Qator o'chirilganda qolganlari o'z rangini
+                                // saqlasin.
+                                key: ObjectKey(r.qty),
+                                initialValue: r.color,
+                                isExpanded: true,
+                                decoration: InputDecoration(labelText: l.color),
+                                items: [
+                                  for (final c in colors)
+                                    DropdownMenuItem(
+                                      value: c.id,
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: AppSpace.lg,
+                                            height: AppSpace.lg,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  c.color ??
+                                                  context.appPalette.fill,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color:
+                                                    context.appPalette.outline,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: AppSpace.sm),
+                                          Flexible(
+                                            child: Text(
+                                              context.tr(c.name),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (v) => setState(
+                                  () => _rows[i] = (color: v, qty: r.qty),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.md),
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: r.qty,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: l.planQty,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: l.delete,
+                              constraints: const BoxConstraints(
+                                minWidth: kMinTap,
+                                minHeight: kMinTap,
+                              ),
+                              onPressed: () => setState(
+                                () => _removed.add(_rows.removeAt(i).qty),
+                              ),
+                              icon: Icon(
+                                CupertinoIcons.minus_circle_fill,
+                                color: context.appPalette.danger,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(kMinTap, kMinTap),
+                        ),
+                        onPressed: colors.isEmpty
+                            ? null
+                            : () => setState(
+                                () => _rows.add((
+                                  color: null,
+                                  qty: TextEditingController(),
+                                )),
+                              ),
+                        icon: const Icon(CupertinoIcons.add_circled),
+                        label: Text(
+                          l.addColor,
+                          style: const TextStyle(fontSize: AppFont.body),
+                        ),
                       ),
                     ),
-                    IconButton(
-                      onPressed: () =>
-                          setState(() => _removed.add(_rows.removeAt(i).qty)),
-                      icon: const Icon(CupertinoIcons.minus_circle),
+                    const SizedBox(height: AppSpace.md),
+                    // 4. Mijoz, muddat va izoh (ixtiyoriy).
+                    TextField(
+                      controller: _customer,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(labelText: l.customerName),
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    _DateField(
+                      label: l.deadline,
+                      value: _deadline == null ? null : shortDate(_deadline!),
+                      onTap: _pickDate,
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    TextField(
+                      controller: _note,
+                      maxLength: 255,
+                      minLines: 1,
+                      maxLines: 3,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: l.note,
+                        counterText: '',
+                      ),
                     ),
                   ],
                 ),
               ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: colors.isEmpty
-                    ? null
-                    : () => setState(
-                        () => _rows.add((
-                          color: null,
-                          qty: TextEditingController(),
-                        )),
-                      ),
-                icon: const Icon(CupertinoIcons.add_circled),
-                label: Text(l.addColor),
-              ),
             ),
-            if (_canPickBranch) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                l.branchLabel,
-                style: const TextStyle(
-                  fontSize: AppFont.body,
-                  fontWeight: FontWeight.w600,
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.xl,
+                AppSpace.sm,
+                AppSpace.xl,
+                AppSpace.lg,
               ),
-              const SizedBox(height: AppSpace.md),
-              branchState.when(
-                data: (branches) => branches.isEmpty
-                    ? Text(l.branchUnavailable)
-                    : ChoiceGroup<int>(
-                        choices: [
-                          for (final b in branches)
-                            Choice(b.id, branchName(context, b.id, branches)),
-                        ],
-                        value: _branch,
-                        onChanged: (v) => setState(() => _branch = v),
-                      ),
-                error: (_, _) => TextButton.icon(
-                  onPressed: () => ref.invalidate(branchesProvider),
-                  icon: const Icon(CupertinoIcons.refresh),
-                  label: Text(l.retry),
-                ),
-                loading: () => const LinearProgressIndicator(),
+              child: AppButton(
+                label: l.save,
+                icon: CupertinoIcons.checkmark,
+                busy: _busy,
+                onPressed: canSave ? _save : null,
               ),
-            ],
-            const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: _customer,
-              decoration: InputDecoration(labelText: l.customerName),
-            ),
-            const SizedBox(height: AppSpace.md),
-            OutlinedButton.icon(
-              onPressed: _pickDate,
-              icon: const Icon(CupertinoIcons.calendar),
-              label: Text(
-                _deadline == null ? l.deadline : shortDate(_deadline!),
-              ),
-            ),
-            const SizedBox(height: AppSpace.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _note,
-                    maxLength: 255,
-                    decoration: InputDecoration(
-                      labelText: l.note,
-                      counterText: '',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                GestureDetector(
-                  onTap: _pickPhoto,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: context.appPalette.fill,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: _photo == null
-                        ? Icon(
-                            CupertinoIcons.camera,
-                            color: context.appPalette.accent,
-                          )
-                        : PickedPhoto(_photo!, height: 56),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.sm),
-            AppButton(
-              label: l.save,
-              icon: CupertinoIcons.checkmark,
-              busy: _busy,
-              onPressed:
-                  _modelName.text.trim().isNotEmpty &&
-                      plan != null &&
-                      plan > 0 &&
-                      selectedBranchValid &&
-                      catalog != null
-                  ? _save
-                  : null,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Forma ichidagi kichik sarlavha (masalan, "Filial").
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: AppSpace.xs, bottom: AppSpace.sm),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: AppFont.body,
+        fontWeight: FontWeight.w600,
+        color: context.appPalette.text,
+      ),
+    ),
+  );
+}
+
+/// Sana maydoni: matn maydonlari bilan bir xil ko'rinishda, bosilsa
+/// kalendar ochiladi.
+class _DateField extends StatelessWidget {
+  const _DateField({required this.label, required this.onTap, this.value});
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    child: InputDecorator(
+      isEmpty: value == null,
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: Icon(
+          CupertinoIcons.calendar,
+          color: context.appPalette.accent,
+        ),
+      ),
+      child: Text(
+        value ?? '',
+        style: TextStyle(
+          fontSize: AppFont.body,
+          color: context.appPalette.text,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Model rasmi: bo'sh bo'lsa kamera belgisi, tanlansa kichik rasm.
+class _PhotoButton extends StatelessWidget {
+  const _PhotoButton({
+    required this.photo,
+    required this.label,
+    required this.onTap,
+  });
+  final String? photo;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const side = kMinTap + AppSpace.sm;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: context.appPalette.surface2,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: side,
+            child: photo == null
+                ? Icon(
+                    CupertinoIcons.camera,
+                    size: AppIcon.lg,
+                    color: context.appPalette.accent,
+                  )
+                : PickedPhoto(photo!, height: side),
+          ),
         ),
       ),
     );
