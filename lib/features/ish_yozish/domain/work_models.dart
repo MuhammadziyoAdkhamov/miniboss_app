@@ -434,7 +434,6 @@ class TodayEntries {
   const TodayEntries({required this.entries});
   final List<WorkEntry> entries;
   int get count => entries.length;
-  int get total => setCount(entries);
 }
 
 /// Bitta tarkib yozuvi: nom + rang + soni. [entryId] bo'lsa — tahrirlanadi.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/data/branch_repository.dart';
 import '../../../../core/router/routes.dart';
+import '../../../../core/sync/sync_controller.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../../../core/utils/format.dart';
@@ -18,15 +21,16 @@ import '../../../ish_yozish/domain/work_models.dart';
 import '../../../sotuv/data/sale_repository.dart';
 import '../../../sotuv/domain/sale_models.dart';
 
-(IconData, Color) _chainStyle(ChainStep step) => switch (step) {
-  ChainStep.cutting => (CupertinoIcons.scissors, AppColors.orange),
-  ChainStep.averlok => (Icons.warehouse_rounded, AppColors.slate),
-  ChainStep.sewing => (Icons.checkroom, AppColors.blue),
-  ChainStep.raspa => (Icons.design_services_rounded, AppColors.pink),
-  ChainStep.cleaning => (Icons.cleaning_services_rounded, AppColors.purple),
-  ChainStep.piston => (Icons.push_pin_rounded, AppColors.indigo),
-  ChainStep.ironing => (Icons.iron_rounded, AppColors.teal),
-  ChainStep.packaging => (CupertinoIcons.cube_box_fill, AppColors.green),
+/// Bosqich belgisi (plitkalar bir xil neytral rangda).
+IconData _chainIcon(ChainStep step) => switch (step) {
+  ChainStep.cutting => CupertinoIcons.scissors,
+  ChainStep.averlok => Icons.warehouse_rounded,
+  ChainStep.sewing => Icons.checkroom,
+  ChainStep.raspa => Icons.design_services_rounded,
+  ChainStep.cleaning => Icons.cleaning_services_rounded,
+  ChainStep.piston => Icons.push_pin_rounded,
+  ChainStep.ironing => Icons.iron_rounded,
+  ChainStep.packaging => CupertinoIcons.cube_box_fill,
 };
 
 /// Bo'lim kartasi bosilganda: hamma bo'lim uchun bitta ekran (ishchilar,
@@ -157,23 +161,32 @@ Future<int?> _departmentBranch(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Bo'limlar zanjiri: har bosqichda hozir turgan mol (katta raqam) va bugun
-/// qabul qilingani, pastida tayyor mahsulot. Bosilsa — shu bo'lim ekrani.
+/// Bo'limlar zanjiri: har bosqichda bugun qabul qilingani (katta raqam),
+/// hozir ishda turgani (bo'lsa), pastida tayyor mahsulot. Plitkalar tartib
+/// bilan, orasida strelka. Bosilsa — shu bo'lim ishchilari.
 class StageChain extends ConsumerWidget {
-  const StageChain({super.key});
+  const StageChain({super.key, this.branchId});
+
+  /// Admin tanlagan filial; null — o'z filiali (boshqaruvchi) yoki hammasi.
+  final int? branchId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final provider = switch (branchId) {
+      final b? => branchStockChainProvider(b),
+      null => stockChainProvider,
+    };
     return AsyncValueView(
-      value: ref.watch(stockChainProvider),
-      onRetry: () => ref.invalidate(stockChainProvider),
+      value: ref.watch(provider),
+      onRetry: () => ref.invalidate(provider),
       builder: (chain) {
         // Bichuv → Averlok → Chok → Raspa → Chistka → Dazmol → Upakovka.
-        // Bo'limi yo'qlari kulrang: bosilsa qo'shiladi.
+        // Bo'limi yo'qlari xira: bosilsa qo'shiladi.
         final byStep = {for (final s in chain.steps) s.step: s};
         final auth = ref.watch(authProvider);
-        final branch = auth is AuthLoggedIn ? auth.user.branch : null;
+        final branch =
+            branchId ?? (auth is AuthLoggedIn ? auth.user.branch : null);
         final packing = chain.packagingDepartment;
         // Filialdagi bo'limlar (admin — hammasi): karta bosilsa shu
         // bo'limning bitta ekrani ochiladi.
@@ -216,19 +229,18 @@ class StageChain extends ConsumerWidget {
           );
         }
 
+        // Bitta neytral uslub; qizil faqat muammoda (bosqichda oldingisidan
+        // ko'p yozilgan — [StepBalance.over]).
         Widget stepTile(ChainStep step, StepBalance s) {
           final group = depsOf(step).isEmpty ? [s.department] : depsOf(step);
           return _ChainTile(
-            icon: _chainStyle(step).$1,
-            color: _chainStyle(step).$2,
+            icon: _chainIcon(step),
             title: step == ChainStep.cutting
-                ? l.cutStock
+                ? l.stageBichuv
                 : context.tr(s.department.baseName),
-            value: l.pcsShort(busyNow(group)),
-            caption: step == ChainStep.cutting
-                ? l.cuttingNow
-                : l.stageBusyCaption,
-            today: l.acceptedTodayCaption(doneToday(group)),
+            today: doneToday(group),
+            busy: busyNow(group),
+            problem: s.over > 0,
             onTap: () => _openDepartment(context, ref, depsOf(step)),
           );
         }
@@ -240,22 +252,18 @@ class StageChain extends ConsumerWidget {
             else if (step == ChainStep.packaging && packing != null)
               // Upakovkada mol turmaydi (darhol tayyor omborga o'tadi).
               _ChainTile(
-                icon: _chainStyle(step).$1,
-                color: _chainStyle(step).$2,
+                icon: _chainIcon(step),
                 title: context.tr(packing.baseName),
-                value: l.pcsShort(busyNow(depsOf(step))),
-                caption: l.stageBusyCaption,
-                today: l.acceptedTodayCaption(chain.packedToday),
+                today: chain.packedToday,
+                busy: busyNow(depsOf(step)),
                 onTap: () => _openDepartment(context, ref, depsOf(step)),
               )
             else if (chain.missing.contains(step))
               _ChainTile(
-                icon: _chainStyle(step).$1,
-                color: AppColors.gray,
+                icon: _chainIcon(step),
                 title: step == ChainStep.cutting
-                    ? l.cutStock
+                    ? l.stageBichuv
                     : context.tr(chainStepNames[step]!),
-                value: '+',
                 onTap: () => _addStep(context, ref, step),
               ),
             // Yordamchi bo'limlar — Bichuvdan keyin.
@@ -263,11 +271,9 @@ class StageChain extends ConsumerWidget {
               for (final MapEntry(key: name, value: group) in extra.entries)
                 _ChainTile(
                   icon: Icons.design_services_rounded,
-                  color: AppColors.pink,
                   title: context.tr(name),
-                  value: l.pcsShort(busyNow(group)),
-                  caption: l.stageBusyCaption,
-                  today: l.acceptedTodayCaption(doneToday(group)),
+                  today: doneToday(group),
+                  busy: busyNow(group),
                   onTap: () => _openDepartment(context, ref, group),
                 ),
           ],
@@ -284,15 +290,11 @@ class StageChain extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.md),
             ],
-            // Telefonda 2 ustun: izohlar kichraymay, o'qiladigan bo'lsin.
-            TileGrid(
-              phoneColumns: 2,
-              gap: AppSpace.md,
-              fillLastRow: true,
-              children: tiles,
-            ),
-            if (tiles.isNotEmpty) const SizedBox(height: AppSpace.md),
-            _ReadyStockBar(chain: chain),
+            if (tiles.isNotEmpty) ...[
+              _ChainFlow(tiles: tiles),
+              const _DownArrow(),
+            ],
+            _ReadyStockBar(chain: chain, branchId: branchId),
           ],
         );
       },
@@ -300,124 +302,255 @@ class StageChain extends ConsumerWidget {
   }
 }
 
-/// Bosqich plitkasi: rangli fon, nom, katta raqam (jarayonda) va bugungisi.
+/// Plitkalar tartib bilan qatorlarda (telefonda 2, planshetda 4 ustun),
+/// orasida "›" strelka; qatorlar orasida "↓".
+class _ChainFlow extends StatelessWidget {
+  const _ChainFlow({required this.tiles});
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final cols = c.maxWidth >= 600 ? 4 : 2;
+      final rows = <Widget>[];
+      for (var i = 0; i < tiles.length; i += cols) {
+        if (i > 0) rows.add(const _DownArrow());
+        rows.add(
+          Row(
+            children: [
+              for (var j = 0; j < cols; j++) ...[
+                if (j > 0)
+                  SizedBox(
+                    width: AppSpace.xl,
+                    child: i + j < tiles.length
+                        ? Icon(
+                            CupertinoIcons.chevron_right,
+                            size: AppIcon.sm,
+                            color: context.appPalette.chevron,
+                          )
+                        : null,
+                  ),
+                Expanded(
+                  child: i + j < tiles.length
+                      ? tiles[i + j]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+    },
+  );
+}
+
+/// Zanjirda keyingi qatorga o'tish belgisi.
+class _DownArrow extends StatelessWidget {
+  const _DownArrow();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: AppSpace.xl,
+    child: Icon(
+      CupertinoIcons.chevron_down,
+      size: AppIcon.sm,
+      color: context.appPalette.chevron,
+    ),
+  );
+}
+
+/// Bosqich plitkasi: neytral fon, nom, katta raqam — bugun qabul qilingani,
+/// ostida "Ishda: N" (faqat N > 0). [today] null — bo'limi yo'q ("+").
 class _ChainTile extends StatelessWidget {
   const _ChainTile({
     required this.icon,
-    required this.color,
     required this.title,
-    required this.value,
     required this.onTap,
-    this.caption,
     this.today,
+    this.busy = 0,
+    this.problem = false,
   });
   final IconData icon;
-  final Color color;
   final String title;
-  final String value;
-
-  /// Katta raqam nima ekanini aytadi ("Jarayonda").
-  final String? caption;
-  final String? today;
+  final int? today;
+  final int busy;
+  final bool problem;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: color,
-    borderRadius: BorderRadius.circular(AppRadius.xl),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      highlightColor: Colors.black.withValues(alpha: 0.12),
-      child: SizedBox(
-        // Uch barmoq balandligi: nom, katta raqam va ikki izoh sig'adi.
-        height: kMinTap * 3,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          // Kenglik — plitkaning o'zi (matn bekorga kichraymaydi); juda katta
-          // shriftda butun mazmun birga kichrayadi (toshmaydi).
-          child: LayoutBuilder(
-            builder: (context, c) => FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: c.maxWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(icon, size: AppIcon.md, color: Colors.white),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: _white(
-                            title,
-                            AppFont.bodyLarge,
-                            FontWeight.w700,
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final l = context.l10n;
+    final missing = today == null;
+    final tone = problem ? p.danger : p.text;
+    return Material(
+      color: p.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        side: problem
+            ? BorderSide(color: p.danger, width: AppSpace.xxs)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          // Nom, katta raqam va ikki izoh sig'adi.
+          height: kMinTap * 2.75,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            // Juda katta shriftda butun mazmun birga kichrayadi (toshmaydi).
+            child: LayoutBuilder(
+              builder: (context, c) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: c.maxWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            icon,
+                            size: AppIcon.md,
+                            color: missing ? p.muted : p.accent,
                           ),
+                          const SizedBox(width: AppSpace.sm),
+                          Expanded(
+                            child: _line(
+                              title,
+                              AppFont.bodyLarge,
+                              FontWeight.w700,
+                              missing ? p.muted : p.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      if (missing)
+                        _line('+', AppFont.headlineLarge, FontWeight.w800, p.muted)
+                      else ...[
+                        _line(
+                          fmtNum(today!),
+                          AppFont.headlineLarge,
+                          FontWeight.w800,
+                          tone,
                         ),
+                        _line(
+                          l.acceptedTodayLabel,
+                          AppFont.caption,
+                          FontWeight.w500,
+                          p.muted,
+                        ),
+                        if (busy > 0)
+                          _line(
+                            l.inWorkCount(busy),
+                            AppFont.caption,
+                            FontWeight.w600,
+                            p.text,
+                          ),
                       ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    _white(value, AppFont.headlineLarge, FontWeight.w800),
-                    ?switch (caption) {
-                      final c? => _white(c, AppFont.caption, FontWeight.w500),
-                      null => null,
-                    },
-                    ?switch (today) {
-                      final t? => _white(t, AppFont.caption, FontWeight.w700),
-                      null => null,
-                    },
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-Widget _white(String text, double size, FontWeight weight) => FittedBox(
-  fit: BoxFit.scaleDown,
-  alignment: Alignment.centerLeft,
-  child: Text(
-    text,
-    maxLines: 1,
-    style: TextStyle(
-      fontSize: size,
-      fontWeight: weight,
-      color: Colors.white,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    ),
-  ),
-);
+Widget _line(String text, double size, FontWeight weight, Color color) =>
+    FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
 
-/// Tayyor mahsulot: server qoldig'i; server bermasa — qadoqlangan minus
-/// sotilgan. Faqat ko'rsatkich (bosilmaydi).
-class _ReadyStockBar extends ConsumerWidget {
-  const _ReadyStockBar({required this.chain});
+/// Tayyor mahsulot — zanjir oxiri: server qoldig'i (sotilgani ayirilgan;
+/// filial tanlansa — shu filial ombori). Server bermasa son ko'rsatilmaydi
+/// (telefondagi hisobdan sotuv ayirilmay qolishi mumkin) va o'zi qayta
+/// urinadi. Ostida bugun qadoqlangani va sotilgani; navbatda yuborilmagan
+/// yozuv bo'lsa — ogohlantirish. Faqat ko'rsatkich (bosilmaydi).
+class _ReadyStockBar extends ConsumerStatefulWidget {
+  const _ReadyStockBar({required this.chain, this.branchId});
   final StockChain chain;
+  final int? branchId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ReadyStockBar> createState() => _ReadyStockBarState();
+}
+
+class _ReadyStockBarState extends ConsumerState<_ReadyStockBar> {
+  /// Qoldiq olinmagan bo'lsa qayta so'raydi: Wi-Fi ulanib turib internet
+  /// qaytsa telefon ulanish o'zgarishini bildirmaydi.
+  late final Timer _retry;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _retry = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!_failed) return;
+      ref.invalidate(stockProvider);
+      ref.invalidate(branchStockProvider);
+      ref.invalidate(salesProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _retry.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = context.l10n;
-    final stock = ref.watch(stockProvider).value;
-    final int inStore;
-    if (stock != null) {
-      inStore = stockSetCount(stock);
-    } else {
-      final sales = ref.watch(salesProvider).value ?? const <SaleRecord>[];
-      final sold = saleSetCount(sales);
-      inStore = (chain.packed - sold).clamp(0, chain.packed);
-    }
-    final white70 = Colors.white.withValues(alpha: 0.8);
+    final p = context.appPalette;
+    final auth = ref.watch(authProvider);
+    // Boshqaruvchi — faqat o'z filiali; admin — tanlangani (null — hammasi).
+    final scope =
+        widget.branchId ??
+        (auth is AuthLoggedIn && auth.user.role == Role.boshqaruvchi
+            ? auth.user.branch
+            : null);
+    final all = ref.watch(stockProvider);
+    final stock = ref.watch(branchStockProvider(scope));
+    // Eski qiymat saqlanib qolgan bo'lsa ham xatoda ko'rsatilmaydi.
+    _failed = all.hasError || stock.hasError;
+    // null — sotuvlar olinmadi: "bugun sotildi" ko'rsatilmaydi.
+    final salesValue = ref.watch(salesProvider);
+    final allSales = salesValue.hasError ? null : salesValue.value;
+    final sales = [
+      for (final s in allSales ?? const <SaleRecord>[])
+        if (scope == null || s.branchId == scope) s,
+    ];
+    final today = tashkentToday();
+    final soldToday = saleSetCount(sales.where((s) => s.date == today));
+    final unsent = ref.watch(syncProvider.select((s) => s.pendingCount)) > 0;
+    final rows = stock.value;
     return Container(
       padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
-        color: AppColors.navy,
+        color: p.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       // Tor ekranda ham nom, katta raqam va izoh to'liq sig'sin: raqam
@@ -427,10 +560,10 @@ class _ReadyStockBar extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.warehouse_rounded,
-                size: AppIcon.xl,
-                color: Colors.white,
+              Icon(
+                CupertinoIcons.cube_box_fill,
+                size: AppIcon.lg,
+                color: p.accent,
               ),
               const SizedBox(width: AppSpace.md),
               Expanded(
@@ -438,39 +571,74 @@ class _ReadyStockBar extends ConsumerWidget {
                   l.readyStock,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppFont.title,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: p.text,
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpace.sm),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              l.pcsShort(inStore),
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: AppFont.display,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                fontFeatures: [FontFeature.tabularFigures()],
+          if (_failed) ...[
+            Text(
+              l.stockNotUpdated,
+              style: TextStyle(
+                fontSize: AppFont.headline,
+                fontWeight: FontWeight.w700,
+                color: p.text,
               ),
             ),
-          ),
+            Text(
+              l.stockWillRefresh,
+              style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ] else
+            // Birinchi yuklanishda son o'rnida "…".
+            _line(
+              rows == null ? '…' : l.pcsShort(stockSetCount(rows)),
+              AppFont.display,
+              FontWeight.w800,
+              p.text,
+            ),
+          // Sotilgani qoldiqdan ayirilgan — "+N" deb yozilmaydi (chalg'itadi).
           Text(
-            chain.packedToday > 0
-                ? '${l.readyForSaleCaption} · '
-                      '${l.todayPlus(chain.packedToday)}'
-                : l.readyForSaleCaption,
-            maxLines: 2,
+            [
+              '${l.packedTodayCaption}: ${fmtNum(widget.chain.packedToday)}',
+              if (allSales != null)
+                '${l.soldTodayCaption}: ${fmtNum(soldToday)}',
+            ].join(' · '),
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: AppFont.label, color: white70),
+            style: TextStyle(fontSize: AppFont.label, color: p.muted),
           ),
+          if (unsent) ...[
+            const SizedBox(height: AppSpace.sm),
+            Row(
+              children: [
+                const Icon(
+                  CupertinoIcons.clock,
+                  size: AppIcon.sm,
+                  color: AppColors.orange,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    l.unsentInaccurate,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: AppFont.caption,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.orange,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

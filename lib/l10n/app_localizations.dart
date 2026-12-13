@@ -3306,6 +3306,54 @@ abstract class AppL10n {
   /// **'бугун қабул: {n}'**
   String acceptedTodayCaption(int n);
 
+  /// No description provided for @acceptedTodayLabel.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун қабул'**
+  String get acceptedTodayLabel;
+
+  /// No description provided for @inWorkCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Ишда: {n}'**
+  String inWorkCount(int n);
+
+  /// No description provided for @openDefectsCount.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Тузатилмаган брак: {n} та'**
+  String openDefectsCount(int n);
+
+  /// No description provided for @unsentEntries.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Юборилмаган ёзувлар: {n}'**
+  String unsentEntries(int n);
+
+  /// No description provided for @soldTodayCaption.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'бугун сотилди'**
+  String get soldTodayCaption;
+
+  /// No description provided for @stockNotUpdated.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Қолдиқ янгиланмади'**
+  String get stockNotUpdated;
+
+  /// No description provided for @stockWillRefresh.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Интернет келганда ўзи янгиланади'**
+  String get stockWillRefresh;
+
+  /// No description provided for @unsentInaccurate.
+  ///
+  /// In uz_Cyrl, this message translates to:
+  /// **'Юборилмаган ёзувлар бор, сон аниқ эмас'**
+  String get unsentInaccurate;
+
   /// No description provided for @branchTodayTotalCaption.
   ///
   /// In uz_Cyrl, this message translates to:

@@ -24,11 +24,11 @@ import '../../sotuv/data/sale_repository.dart';
 import '../../xarajat/data/expense_repository.dart';
 import '../../xodimlar/data/staff_repository.dart';
 import 'boss_overview.dart';
-import 'sections/branch_dashboard.dart';
+import '../../brak/data/defect_repository.dart';
 import 'sections/home_rows.dart';
+import 'sections/manager_home.dart';
 import 'sections/manager_section.dart';
 import 'sections/seller_section.dart';
-import 'sections/stage_chain.dart';
 import 'sections/storekeeper_section.dart';
 import 'sections/tailor_section.dart';
 
@@ -51,8 +51,10 @@ class HomeScreen extends ConsumerWidget {
         spacing: kHomeGap,
         onRefresh: () => _refresh(ref),
         children: [
+          // Admin va boshqaruvchida rad etilganlar "Diqqat" blokida.
           if (ref.watch(syncProvider.select((s) => s.rejectedCount))
-              case final n when n > 0)
+                  case final n
+              when n > 0 && !user.role.writesWork)
             _RejectedBanner(
               n,
               // Navbat sahifasi tikuvchiga yopiq (router _access).
@@ -62,17 +64,12 @@ class HomeScreen extends ConsumerWidget {
           // zanjiri, sotuvchi — "Sotish", tikuvchi — o'z ishi va oyligi.
           ...switch (user.role) {
             Role.bos => const [BossOverview()],
-            Role.admin => const [
-              StageChain(),
-              // Admin ham asosiy boshqaruvchi kabi filiallar kesimini ko'radi.
-              // Oylik serverda adminga yopiq (403) — tugmasiz.
-              BranchDashboard(salary: false),
-              ManagerList(admin: true),
-            ],
+            // Filial tanlovi (admin) takroriy "Filiallar bo'yicha"
+            // kartalari o'rnida.
+            Role.admin => const [ManagerHome(admin: true)],
             Role.boshqaruvchi => [
               if (user.branch case final b?) BranchBadge(branch: b),
-              const StageChain(),
-              const ManagerList(admin: false),
+              const ManagerHome(admin: false),
             ],
             Role.sotuvchi => const [SellerSection()],
             Role.omborchi => const [StorekeeperSection()],
@@ -99,6 +96,7 @@ class HomeScreen extends ConsumerWidget {
     ref.invalidate(financeProvider);
     ref.invalidate(previousSalesProvider);
     ref.invalidate(allEntriesProvider);
+    ref.invalidate(defectEntriesProvider);
   }
 }
 

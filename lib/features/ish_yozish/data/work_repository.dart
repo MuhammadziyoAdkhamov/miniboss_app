@@ -1081,6 +1081,37 @@ final stockChainProvider = FutureProvider<StockChain>((ref) async {
     typeOf: (e) => types[e.note?.trim().toLowerCase()] ?? e.typeId,
   );
 });
+
+/// Bitta filialning zanjiri (admin bosh sahifasida filial tanlanganda):
+/// faqat shu filial bo'limlari va ularning yozuvlari. Qoida [StockChain]
+/// bilan bir xil.
+final branchStockChainProvider = FutureProvider.family<StockChain, int>((
+  ref,
+  branchId,
+) async {
+  final (departments, entries) = await (
+    ref.watch(departmentsProvider.future),
+    ref.watch(allEntriesProvider.future),
+  ).wait;
+  final mine = [
+    for (final d in departments)
+      if (d.branchId == branchId) d,
+  ];
+  final ids = {for (final d in mine) d.id};
+  final types = {
+    for (final t in ref.watch(catalogProvider).value?.types ?? const [])
+      t.name.trim().toLowerCase(): t.id,
+  };
+  return StockChain.from(
+    mine,
+    [
+      for (final e in entries)
+        if (ids.contains(e.departmentId)) e,
+    ],
+    tashkentToday(),
+    typeOf: (e) => types[e.note?.trim().toLowerCase()] ?? e.typeId,
+  );
+});
 final writtenTodayProvider = FutureProvider<TodayEntries>(
   (ref) => ref.watch(workRepositoryProvider).writtenToday(),
 );

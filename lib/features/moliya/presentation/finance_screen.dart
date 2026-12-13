@@ -481,8 +481,9 @@ class _Production extends ConsumerWidget {
                   icon: CupertinoIcons.person_fill,
                   iconColor: AppColors.indigo,
                   title: context.tr(w.name),
-                  subtitle: l.entriesCount(w.entries),
-                  value: l.pcs(w.pieces),
+                  // Faqat yozuvlar soni: dona hamma bosqichdan qo'shilgan
+                  // bo'lardi.
+                  value: l.entriesCount(w.entries),
                 ),
             ],
           ),

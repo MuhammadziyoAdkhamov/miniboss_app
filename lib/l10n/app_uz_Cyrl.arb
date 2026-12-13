@@ -615,6 +615,35 @@
       }
     }
   },
+  "acceptedTodayLabel": "бугун қабул",
+  "inWorkCount": "Ишда: {n}",
+  "@inWorkCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "openDefectsCount": "Тузатилмаган брак: {n} та",
+  "@openDefectsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "unsentEntries": "Юборилмаган ёзувлар: {n}",
+  "@unsentEntries": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "soldTodayCaption": "бугун сотилди",
+  "stockNotUpdated": "Қолдиқ янгиланмади",
+  "stockWillRefresh": "Интернет келганда ўзи янгиланади",
+  "unsentInaccurate": "Юборилмаган ёзувлар бор, сон аниқ эмас",
   "branchTodayTotalCaption": "бугун, барча бўлимлар жами",
   "branchTableHint": "Рақам — танланган даврда шу босқичда қабул қилинган комплект сони.",
   "modelInfo": "Модел маълумоти",

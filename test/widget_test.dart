@@ -13,6 +13,7 @@ import 'package:miniboss/core/theme/app_colors.dart';
 import 'package:miniboss/core/theme/app_theme.dart';
 import 'package:miniboss/core/utils/format.dart';
 import 'package:miniboss/core/utils/translit.dart';
+import 'package:miniboss/core/widgets/kit.dart';
 import 'package:miniboss/data/demo/demo_store.dart';
 import 'package:miniboss/features/auth/domain/user.dart';
 import 'package:miniboss/features/auth/presentation/auth_controller.dart';
@@ -302,8 +303,22 @@ void main() {
         );
       }
       if (role == Role.boshqaruvchi) {
-        expect(find.text('Бугун'), findsNothing);
-        expect(find.text('Бичилган'), findsOneWidget);
+        // Boshqaruvchida "Бугун" hisobot bloki (bos: sotuv va tushum;
+        // tikuvchi: o'z ishi) bo'lmaydi. Yagona "Бугун" — Bozorlik qatorining
+        // izohi: xarajatlar boshqaruvchiga ochiq (router _access). Bu tekshiruv
+        // o'sha qator qo'shilishidan oldin "findsNothing" deb yozilgan va
+        // qator ekrandan pastda chizilmagani uchungina o'tib kelgan; endi
+        // sahifa bitta blok bo'lib chiziladi.
+        final today = find.text('Бугун');
+        expect(today, findsOneWidget);
+        expect(
+          find.ancestor(
+            of: today,
+            matching: find.widgetWithText(GroupRow, 'Бозорлик'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Бичув'), findsOneWidget);
         expect(find.text('Тикув'), findsOneWidget);
         expect(find.text('Тайёр маҳсулот'), findsOneWidget);
       }

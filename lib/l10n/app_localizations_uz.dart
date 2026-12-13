@@ -1797,6 +1797,36 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
+  String get acceptedTodayLabel => 'bugun qabul';
+
+  @override
+  String inWorkCount(int n) {
+    return 'Ishda: $n';
+  }
+
+  @override
+  String openDefectsCount(int n) {
+    return 'Tuzatilmagan brak: $n ta';
+  }
+
+  @override
+  String unsentEntries(int n) {
+    return 'Yuborilmagan yozuvlar: $n';
+  }
+
+  @override
+  String get soldTodayCaption => 'bugun sotildi';
+
+  @override
+  String get stockNotUpdated => 'Qoldiq yangilanmadi';
+
+  @override
+  String get stockWillRefresh => 'Internet kelganda oʻzi yangilanadi';
+
+  @override
+  String get unsentInaccurate => 'Yuborilmagan yozuvlar bor, son aniq emas';
+
+  @override
   String get branchTodayTotalCaption => 'bugun, barcha boʻlimlar jami';
 
   @override
@@ -3810,6 +3840,36 @@ class AppL10nUzCyrl extends AppL10nUz {
   String acceptedTodayCaption(int n) {
     return 'бугун қабул: $n';
   }
+
+  @override
+  String get acceptedTodayLabel => 'бугун қабул';
+
+  @override
+  String inWorkCount(int n) {
+    return 'Ишда: $n';
+  }
+
+  @override
+  String openDefectsCount(int n) {
+    return 'Тузатилмаган брак: $n та';
+  }
+
+  @override
+  String unsentEntries(int n) {
+    return 'Юборилмаган ёзувлар: $n';
+  }
+
+  @override
+  String get soldTodayCaption => 'бугун сотилди';
+
+  @override
+  String get stockNotUpdated => 'Қолдиқ янгиланмади';
+
+  @override
+  String get stockWillRefresh => 'Интернет келганда ўзи янгиланади';
+
+  @override
+  String get unsentInaccurate => 'Юборилмаган ёзувлар бор, сон аниқ эмас';
 
   @override
   String get branchTodayTotalCaption => 'бугун, барча бўлимлар жами';

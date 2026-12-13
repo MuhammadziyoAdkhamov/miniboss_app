@@ -136,7 +136,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           final rows = byWorker.entries.toList()
             ..sort((a, b) => b.value.sum.compareTo(a.value.sum));
           final total = rows.fold(Decimal.zero, (a, r) => a + r.value.sum);
-          final pieces = rows.fold(0, (a, r) => a + r.value.pieces);
           final paidTotal = rows.fold(
             Decimal.zero,
             (a, r) => a + (paid[r.key] ?? Decimal.zero),
@@ -159,8 +158,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   valueColor: AppColors.orange,
                 ),
               ],
+              // Umumiy "jami dona" yo'q: turli bosqichlar qo'shilmaydi
+              // (bitta mahsulot har bosqichdan o'tadi). Har ishchining o'z
+              // soni pastdagi ro'yxatda.
               GroupRow(title: l.workersLabel, value: '${rows.length}'),
-              GroupRow(title: l.piecesLabel, value: l.pcsShort(pieces)),
             ],
           );
 
