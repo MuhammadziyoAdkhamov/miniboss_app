@@ -131,19 +131,14 @@ class DateField extends StatelessWidget {
         onTap: !enabled
             ? null
             : () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: value,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime.now().add(const Duration(days: 366)),
-                );
+                final picked = await pickIosDate(context, value);
                 if (picked != null) onChanged(picked);
               },
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: required ? req(label) : label,
             errorText: serverError,
-            suffixIcon: const Icon(Icons.calendar_today_outlined),
+            suffixIcon: const Icon(CupertinoIcons.calendar),
             enabled: enabled,
           ),
           child: Text(formatDate(value), style: const TextStyle(fontSize: 18)),
@@ -151,6 +146,67 @@ class DateField extends StatelessWidget {
       ),
     );
   }
+}
+
+/// iOS sana barabani: pastdan chiqadi, "Tayyor" bilan tasdiqlanadi.
+Future<DateTime?> pickIosDate(BuildContext context, DateTime initial) {
+  var current = initial;
+  final last = DateTime.now().add(const Duration(days: 366));
+  return showCupertinoModalPopup<DateTime>(
+    context: context,
+    builder: (ctx) {
+      final l = AppL10n.of(ctx);
+      return Container(
+        color: CupertinoColors.systemBackground.resolveFrom(ctx),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(l.commonCancel),
+                  ),
+                  const Spacer(),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(ctx, current),
+                    child: Text(
+                      l.commonSave,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(
+                height: 240,
+                child: CupertinoTheme(
+                  data: const CupertinoThemeData(
+                    textTheme: CupertinoTextThemeData(
+                      dateTimePickerTextStyle: TextStyle(
+                        fontSize: 22,
+                        color: CupertinoColors.label,
+                      ),
+                    ),
+                  ),
+                  child: CupertinoDatePicker(
+                    mode: CupertinoDatePickerMode.date,
+                    initialDateTime: initial.isAfter(last) ? last : initial,
+                    minimumDate: DateTime(2020),
+                    maximumDate: last,
+                    dateOrder: DatePickerDateOrder.dmy,
+                    onDateTimeChanged: (d) =>
+                        current = DateTime(d.year, d.month, d.day),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// Valyuta: so'm yoki dollar.
