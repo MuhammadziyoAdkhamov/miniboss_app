@@ -13,6 +13,7 @@ import '../../../core/widgets/filial_field.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/paged_query.dart';
+import '../../../core/widgets/date_range.dart';
 import '../../../core/widgets/search_row.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -31,6 +32,7 @@ class RawMaterialsScreen extends ConsumerStatefulWidget {
 class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
   String _q = '';
   bool _inStock = true;
+  DateTimeRange? _range;
 
   Future<void> _open([RawMaterial? r]) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -76,6 +78,7 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
             chips: [
               FilterOption(l.rawInStock, _inStock, () => setState(() => _inStock = true)),
               FilterOption(l.commonAll, !_inStock, () => setState(() => _inStock = false)),
+              dateRangeOption(context, _range, (r) => setState(() => _range = r)),
             ],
           ),
           Expanded(
@@ -84,6 +87,7 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
                 'q': _q,
                 'in_stock': _inStock ? true : null,
                 'filial_id': filial,
+                ...rangeParams(_range),
               }, RawMaterial.fromJson),
               empty: EmptyState(
                 text: l.rawEmpty,

@@ -9,6 +9,7 @@ import '../../../core/auth/role.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/paged_query.dart';
+import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
@@ -27,6 +28,48 @@ class ActivityScreen extends ConsumerStatefulWidget {
 
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   DateTimeRange? _range;
+  ({int id, String name})? _user;
+
+  Future<void> _pickUser(PagedQuery query) async {
+    final users = <int, String>{};
+    try {
+      final page = await ref
+          .read(usersRepositoryProvider)
+          .list({'limit': 200});
+      for (final u in page.items) {
+        users[u.id] = u.fullName;
+      }
+    } catch (_) {
+      // Ruxsat bo'lmasa, lentadagi foydalanuvchilardan olinadi.
+      final loaded = ref.read(pagedProvider(query)).value?.items ?? const [];
+      for (final e in loaded.whereType<ActivityEntry>()) {
+        if (e.userId != null) users[e.userId!] = e.userName ?? '#${e.userId}';
+      }
+    }
+    if (!mounted) return;
+    final entries = users.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    final picked = await showModalBottomSheet<MapEntry<int, String>>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final e in entries)
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(e.value),
+                onTap: () => Navigator.of(context).pop(e),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _user = (id: picked.key, name: picked.value));
+    }
+  }
 
   Future<void> _pickRange() async {
     final t = today();
@@ -47,6 +90,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final range = _range;
     final query = PagedQuery('/activity', {
       'filial_id': filialId,
+      'user_id': _user?.id,
       'from': range == null ? null : apiDate(range.start),
       'to': range == null ? null : apiDate(range.end),
     }, ActivityEntry.fromJson);
@@ -77,6 +121,22 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                       ? null
                       : () => setState(() => _range = null),
                   deleteButtonTooltipMessage: StatsStrings.clear,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: InputChip(
+                    avatar: const Icon(Icons.person_outline, size: 18),
+                    label: Text(
+                      _user?.name ?? 'Foydalanuvchi',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    selected: _user != null,
+                    onPressed: () => _pickUser(query),
+                    onDeleted: _user == null
+                        ? null
+                        : () => setState(() => _user = null),
+                    deleteButtonTooltipMessage: StatsStrings.clear,
+                  ),
                 ),
               ],
             ),

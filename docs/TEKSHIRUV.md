@@ -28,3 +28,13 @@ Har qadamdan keyin kutilgan natija yozilgan. Xato chiqsa — ekran rasmini yubor
 ## 5. Boshliq
 - Statistika tablari, Foydalanuvchilar (qo'shish, bloklash, parolni tiklash), ishlab chiqarish sahifasida "Tannarx" kartasi va "Qo'shimcha xarajat".
 - Oylik: oy tanlash, hodim tafsiloti, avans va oylik berish.
+
+## 6. Qo'shimcha (2-yangilanish)
+- Hodimni bosing → tepada shu oy kartasi: dona, ish haqi, avans, qoldiq; bosilsa oylik tafsiloti.
+- Planshet yoki web'da Modellar katak (grid) ko'rinishida.
+- Xomashyo, Xarajatlar, Sotuvlar: "Sana" chipi → oraliq tanlash, qayta bosilsa tozalanadi.
+- Faoliyat lentasi: "Foydalanuvchi" chipi bilan filtr.
+
+## Avtomatik tekshiruv
+- `flutter analyze` — xatosiz.
+- `flutter test` — 24 test (rol menyusi, kirish huquqi, ko'rish rejimi, forma, formatlar, server xatosi).

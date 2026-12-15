@@ -65,9 +65,11 @@ class QueryList<T> extends ConsumerWidget {
     required this.empty,
     this.header,
     this.separated = true,
+    this.gridItemBuilder,
   });
 
   final PagedQuery query;
+  final Widget Function(BuildContext context, T item)? gridItemBuilder;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final Widget empty;
   final Widget? header;
@@ -85,6 +87,9 @@ class QueryList<T> extends ConsumerWidget {
       onRefresh: notifier.refresh,
       onLoadMore: notifier.loadMore,
       itemBuilder: (context, item) => itemBuilder(context, item as T),
+      gridItemBuilder: gridItemBuilder == null
+          ? null
+          : (context, item) => gridItemBuilder!(context, item as T),
     );
   }
 }

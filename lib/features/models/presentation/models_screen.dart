@@ -101,6 +101,27 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
     }
   }
 
+  void _actions(GarmentModel m) {
+    final l = AppL10n.of(context);
+    showActionsSheet(
+      context,
+      title: m.name,
+      actions: [
+        LongPressAction(
+          label: l.commonEdit,
+          icon: Icons.edit_outlined,
+          onTap: () => _open(m),
+        ),
+        LongPressAction(
+          label: l.commonDelete,
+          icon: Icons.delete_outline,
+          destructive: true,
+          onTap: () => _delete(m),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
@@ -134,6 +155,11 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                 actionLabel: readOnly ? null : l.commonAdd,
                 onAction: readOnly ? null : () => _open(),
               ),
+              gridItemBuilder: (context, m) => _ModelCard(
+                model: m,
+                onTap: readOnly ? null : () => _open(m),
+                onLongPress: readOnly ? null : () => _actions(m),
+              ),
               itemBuilder: (context, m) => ListTile(
                 minTileHeight: 72,
                 leading: ModelThumb(url: m.thumbUrl ?? m.photoUrl),
@@ -145,29 +171,68 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                   ].join(' · '),
                 ),
                 onTap: readOnly ? null : () => _open(m),
-                onLongPress: readOnly
-                    ? null
-                    : () => showActionsSheet(
-                        context,
-                        title: m.name,
-                        actions: [
-                          LongPressAction(
-                            label: l.commonEdit,
-                            icon: Icons.edit_outlined,
-                            onTap: () => _open(m),
-                          ),
-                          LongPressAction(
-                            label: l.commonDelete,
-                            icon: Icons.delete_outline,
-                            destructive: true,
-                            onTap: () => _delete(m),
-                          ),
-                        ],
-                      ),
+                onLongPress: readOnly ? null : () => _actions(m),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Planshet/web uchun model katagi.
+class _ModelCard extends StatelessWidget {
+  const _ModelCard({required this.model, this.onTap, this.onLongPress});
+
+  final GarmentModel model;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final theme = Theme.of(context);
+    final m = model;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, c) => ModelThumb(
+                  url: m.thumbUrl ?? m.photoUrl,
+                  size: c.maxWidth,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.color == null ? m.name : '${m.name}, ${m.color}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    l.modelUnitWage(formatSum(m.unitWage)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

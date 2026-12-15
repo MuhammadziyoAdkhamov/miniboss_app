@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/date_range.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -13,8 +14,15 @@ import 'sale_widgets.dart';
 
 /// Sotuvlar tarixi (TZ 6.9). Sotuvchi: "Sotish" (3 qadam), bosib turib
 /// "Bekor qilish". Boshliq: o'qish, tannarx va foyda ustunlari bilan.
-class SalesScreen extends ConsumerWidget {
+class SalesScreen extends ConsumerStatefulWidget {
   const SalesScreen({super.key});
+
+  @override
+  ConsumerState<SalesScreen> createState() => _SalesScreenState();
+}
+
+class _SalesScreenState extends ConsumerState<SalesScreen> {
+  DateTimeRange? _range;
 
   Future<void> _newSale(BuildContext context, WidgetRef ref) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -27,7 +35,7 @@ class SalesScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final readOnly = ref.watch(readOnlyProvider(AppSection.sales));
     final filial = ref.watch(selectedFilialProvider);
@@ -40,7 +48,29 @@ class SalesScreen extends ConsumerWidget {
         label: const Text(SalesStrings.sell),
       ),
       body: SalesList(
-        params: {'filial_id': filial},
+        params: {'filial_id': filial, ...rangeParams(_range)},
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Wrap(
+            children: [
+              Builder(
+                builder: (context) {
+                  final o = dateRangeOption(
+                    context,
+                    _range,
+                    (r) => setState(() => _range = r),
+                  );
+                  return FilterChip(
+                    label: Text(o.label),
+                    selected: o.selected,
+                    showCheckmark: false,
+                    onSelected: (_) => o.onTap(),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
         canCancel: !readOnly,
         empty: EmptyState(
           text: SalesStrings.salesEmpty,

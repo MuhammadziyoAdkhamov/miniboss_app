@@ -17,6 +17,9 @@ import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../theme/stage_style.dart';
+import '../../../core/format/money.dart';
+import '../../payroll/data/payroll_providers.dart';
+import '../../payroll/presentation/payroll_detail_screen.dart';
 import '../domain/worker.dart';
 
 /// Hodimlar (TZ 6.5): 8 lavozim chiplari, Faol/Bo'shagan.
@@ -246,6 +249,7 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
       saving: saving,
       onSave: _save,
       children: [
+        if (widget.worker != null) _WorkerMonthCard(worker: widget.worker!),
         if (widget.worker == null)
           FilialFormField(
             value: _filialPick,
@@ -280,6 +284,91 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
           onChanged: (d) => setState(() => _hired = d),
         ),
       ],
+    );
+  }
+}
+
+/// Hodim kartasi: shu oy uchun dona, ish haqi, avans, qoldiq (TZ 6.5).
+class _WorkerMonthCard extends ConsumerWidget {
+  const _WorkerMonthCard({required this.worker});
+
+  final Worker worker;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month);
+    final async = ref.watch(workerPayrollProvider((worker.id, apiMonth(month))));
+    final s = async.value?.summary;
+    if (s == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    Widget cell(String label, String value, {Color? color}) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PayrollDetailScreen(
+              workerId: worker.id,
+              name: worker.fullName,
+              month: month,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      monthYear(month),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 20),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  cell('Dona', groupDigits(s.qty)),
+                  cell('Ish haqi', formatSum(s.earnedUzs)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  cell('Avans', formatSum(s.advancesUzs)),
+                  cell(
+                    'Qoldiq',
+                    formatSum(s.closingUzs),
+                    color: s.closingUzs < 0 ? theme.colorScheme.error : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

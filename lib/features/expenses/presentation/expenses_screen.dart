@@ -11,6 +11,7 @@ import '../../../core/widgets/filial_field.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/paged_query.dart';
+import '../../../core/widgets/date_range.dart';
 import '../../../core/widgets/search_row.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
@@ -76,6 +77,7 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   String _q = '';
+  DateTimeRange? _range;
 
   Future<void> _open([Expense? e]) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -104,6 +106,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final query = PagedQuery('/expenses', {
       'q': _q,
       'filial_id': filial,
+      ...rangeParams(_range),
     }, Expense.fromJson);
     final value = ref.watch(pagedProvider(query));
     final notifier = ref.read(pagedProvider(query).notifier);
@@ -131,7 +134,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             ),
       body: Column(
         children: [
-          SearchBarRow(onChanged: (v) => setState(() => _q = v)),
+          SearchBarRow(
+            onChanged: (v) => setState(() => _q = v),
+            chips: [
+              dateRangeOption(context, _range, (r) => setState(() => _range = r)),
+            ],
+          ),
           Expanded(
             child: PagedListView<Object>(
               value: grouped,

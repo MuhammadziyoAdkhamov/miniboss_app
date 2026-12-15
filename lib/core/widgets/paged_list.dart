@@ -97,6 +97,7 @@ class PagedListView<T> extends StatelessWidget {
     this.padding = const EdgeInsets.only(bottom: 96),
     this.header,
     this.isSectionHeader,
+    this.gridItemBuilder,
   });
 
   /// iOS "inset grouped" ro'yxatda guruhni ajratuvchi sarlavha qatori
@@ -104,6 +105,8 @@ class PagedListView<T> extends StatelessWidget {
   final bool Function(T item)? isSectionHeader;
 
   final AsyncValue<PagedState<T>> value;
+  /// Berilsa, kenglik >= 600 da ro'yxat o'rniga katak (grid) ko'rinadi.
+  final Widget Function(BuildContext context, T item)? gridItemBuilder;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
@@ -130,6 +133,48 @@ class PagedListView<T> extends StatelessWidget {
       data: (s) {
         final extra = (header != null ? 1 : 0);
         final showEmpty = s.items.isEmpty;
+        final grid = gridItemBuilder;
+        if (grid != null &&
+            !showEmpty &&
+            MediaQuery.sizeOf(context).width >= 600) {
+          return RefreshIndicator(
+            onRefresh: onRefresh,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.extentAfter < 400) onLoadMore();
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (header != null) SliverToBoxAdapter(child: header),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    sliver: SliverGrid.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 220,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.78,
+                          ),
+                      itemCount: s.items.length,
+                      itemBuilder: (context, i) => grid(context, s.items[i]),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: s.hasMore
+                        ? const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : SizedBox(height: padding.bottom),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         return RefreshIndicator(
           onRefresh: onRefresh,
           child: NotificationListener<ScrollNotification>(
