@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -116,36 +117,44 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         ),
         body: Column(
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.lg,
                 AppSpace.sm,
                 AppSpace.lg,
                 AppSpace.xs,
               ),
-              child: Row(
-                children: [
-                  for (final p in _Period.values) ...[
-                    ChoiceChip(
-                      label: Text(switch (p) {
-                        _Period.today => StatsStrings.today,
-                        _Period.week => StatsStrings.week,
-                        _Period.month => StatsStrings.month,
-                        _Period.range => rangeLabel,
-                      }),
-                      selected: _period == p,
-                      onSelected: (_) {
-                        if (p == _Period.range) {
-                          _pickRange();
-                        } else {
-                          setState(() => _period = p);
-                        }
-                      },
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                  ],
-                ],
+              child: SizedBox(
+                width: double.infinity,
+                child: CupertinoSlidingSegmentedControl<_Period>(
+                  groupValue: _period,
+                  padding: const EdgeInsets.all(3),
+                  onValueChanged: (p) {
+                    if (p == null) return;
+                    if (p == _Period.range) {
+                      _pickRange();
+                    } else {
+                      setState(() => _period = p);
+                    }
+                  },
+                  children: {
+                    for (final p in _Period.values)
+                      p: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          switch (p) {
+                            _Period.today => StatsStrings.today,
+                            _Period.week => StatsStrings.week,
+                            _Period.month => StatsStrings.month,
+                            _Period.range => rangeLabel,
+                          },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ),
+                  },
+                ),
               ),
             ),
             Expanded(
