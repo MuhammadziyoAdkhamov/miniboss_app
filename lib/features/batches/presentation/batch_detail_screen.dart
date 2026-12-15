@@ -300,11 +300,11 @@ class _Header extends StatelessWidget {
 }
 
 Widget _kv(ThemeData theme, String k, String v) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 2),
+  padding: const EdgeInsets.symmetric(vertical: 4),
   child: Row(
     children: [
-      Expanded(child: Text(k, style: theme.textTheme.bodyMedium)),
-      Text(v, style: theme.textTheme.titleSmall),
+      Expanded(child: Text(k, style: theme.textTheme.bodyLarge)),
+      Text(v, style: theme.textTheme.titleMedium),
     ],
   ),
 );
@@ -337,9 +337,15 @@ class _StageCard extends ConsumerWidget {
     final canBrak = !readOnly && !skipped && !locked &&
         stage != Stage.bichuv && waiting > 0;
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: skipped || locked
+            ? BorderSide.none
+            : BorderSide(color: stage.color.withValues(alpha: 0.35), width: 1.5),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -350,7 +356,7 @@ class _StageCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     stage.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
                       color: skipped || locked ? kSkippedStageColor : null,
                     ),
                   ),
@@ -389,6 +395,11 @@ class _StageCard extends ConsumerWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: stage.color,
                           foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(56),
+                          textStyle: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         icon: const Icon(Icons.check),
                         label: Text(l.stageDoneButton),
@@ -408,6 +419,11 @@ class _StageCard extends ConsumerWidget {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.colorScheme.error,
+                          minimumSize: const Size.fromHeight(56),
+                          textStyle: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         icon: const Icon(Icons.report_gmailerrorred),
                         label: Text(l.stageBrakButton),
@@ -434,11 +450,11 @@ class _StageCard extends ConsumerWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.bodySmall),
+        Text(label, style: theme.textTheme.bodyMedium),
         Text(
           groupDigits(v),
           style: TextStyle(
-            fontSize: 22,
+            fontSize: 30,
             fontWeight: FontWeight.w700,
             color: color,
           ),
