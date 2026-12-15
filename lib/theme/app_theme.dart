@@ -22,6 +22,7 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
     surfaceContainerHighest: palette.surface2,
     outline: palette.outline,
     outlineVariant: palette.outline,
+    onSurfaceVariant: palette.muted,
     shadow: Colors.black,
     scrim: Colors.black,
     inverseSurface: palette.text,
@@ -296,10 +297,22 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       backgroundColor: palette.surface,
       side: BorderSide.none,
       shape: const StadiumBorder(),
+      selectedColor: palette.accent,
+      checkmarkColor: Colors.white,
+      // Tanlangan chipda yozuv oq, aks holda ko'k.
       labelStyle: TextStyle(
         fontSize: AppFont.label,
         fontWeight: FontWeight.w600,
-        color: palette.accent,
+        color: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? Colors.white
+              : palette.accent,
+        ),
+      ),
+      secondaryLabelStyle: const TextStyle(
+        fontSize: AppFont.label,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     ),

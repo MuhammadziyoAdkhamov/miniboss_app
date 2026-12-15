@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
+import '../core/auth/user.dart';
 import '../core/widgets/banners.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
@@ -29,6 +30,18 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     if (user == null) return child;
+    // Android "orqaga": bo'limdan avval bosh sahifaga, keyin ilovadan chiqish.
+    final home = homeFor(user.role).path;
+    return PopScope(
+      canPop: location == home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(home);
+      },
+      child: _content(context, user),
+    );
+  }
+
+  Widget _content(BuildContext context, User user) {
     final l = AppL10n.of(context);
     final menu = menuFor(user.role);
     final current = sectionForLocation(location);
@@ -90,33 +103,35 @@ class AppShell extends ConsumerWidget {
     }
     return Scaffold(
       body: child,
-      bottomNavigationBar: CupertinoTabBar(
-        currentIndex: index < 0 ? 0 : index,
-        height: 66,
-        iconSize: 30,
-        activeColor: AppColors.accent,
-        inactiveColor: AppColors.gray,
-        onTap: (i) {
-          if (i < primary.length) {
-            context.go(primary[i].path);
-          } else {
-            context.go('/more');
-          }
-        },
-        items: [
-          for (final s in primary)
-            BottomNavigationBarItem(
-              icon: Icon(sectionIcon(s)),
-              activeIcon: Icon(sectionActiveIcon(s)),
-              label: sectionLabel(l, s),
-            ),
-          if (hasMore)
-            BottomNavigationBarItem(
-              icon: const Icon(CupertinoIcons.ellipsis_circle),
-              activeIcon: const Icon(CupertinoIcons.ellipsis_circle_fill),
-              label: l.commonMore,
-            ),
-        ],
+      bottomNavigationBar: MediaQuery.withNoTextScaling(
+        child: CupertinoTabBar(
+          currentIndex: index < 0 ? 0 : index,
+          height: 66,
+          iconSize: 30,
+          activeColor: AppColors.accent,
+          inactiveColor: AppColors.gray,
+          onTap: (i) {
+            if (i < primary.length) {
+              context.go(primary[i].path);
+            } else {
+              context.go('/more');
+            }
+          },
+          items: [
+            for (final s in primary)
+              BottomNavigationBarItem(
+                icon: Icon(sectionIcon(s)),
+                activeIcon: Icon(sectionActiveIcon(s)),
+                label: tabLabel(l, s),
+              ),
+            if (hasMore)
+              BottomNavigationBarItem(
+                icon: const Icon(CupertinoIcons.ellipsis_circle),
+                activeIcon: const Icon(CupertinoIcons.ellipsis_circle_fill),
+                label: l.commonMore,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -151,7 +166,11 @@ class SectionScaffold extends ConsumerWidget {
     final pick = showFilialPicker && user != null && canPickFilial(user.role);
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(title),
+        ),
         bottom: bottom,
         actions: [
           ...actions,

@@ -6,8 +6,8 @@ const String kApiUrl = String.fromEnvironment(
 );
 
 /// So'rov kutish vaqtlari.
-const Duration kConnectTimeout = Duration(seconds: 15);
-const Duration kReceiveTimeout = Duration(seconds: 30);
+const Duration kConnectTimeout = Duration(seconds: 30);
+const Duration kReceiveTimeout = Duration(seconds: 45);
 
 /// Ro'yxatlar uchun standart sahifa hajmi.
 const int kPageLimit = 50;

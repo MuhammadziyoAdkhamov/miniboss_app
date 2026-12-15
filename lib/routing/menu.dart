@@ -24,6 +24,15 @@ String sectionLabel(AppL10n l, AppSection s) => switch (s) {
   AppSection.profile => l.sectionProfile,
 };
 
+/// Pastki menyu uchun qisqa nom (telefonda bir qatorga sig'adi).
+String tabLabel(AppL10n l, AppSection s) => switch (s) {
+  AppSection.home => 'Asosiy',
+  AppSection.production => 'Ishlar',
+  AppSection.stock => 'Tayyor',
+  AppSection.sellerStock => 'Zaxira',
+  _ => sectionLabel(l, s),
+};
+
 IconData sectionIcon(AppSection s) => switch (s) {
   AppSection.home => CupertinoIcons.house,
   AppSection.stats => CupertinoIcons.chart_bar,

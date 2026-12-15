@@ -57,7 +57,7 @@ class ProfileScreen extends ConsumerWidget {
                             roleLabel(l, user.role),
                             style: TextStyle(
                               fontSize: 16,
-                              color: theme.colorScheme.outline,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],

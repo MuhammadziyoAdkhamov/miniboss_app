@@ -291,7 +291,7 @@ class _EmptyLine extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     child: Text(
       text,
-      style: TextStyle(color: Theme.of(context).colorScheme.outline),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
 }

@@ -77,10 +77,7 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge,
             ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: AppSpace.lg),
-              FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
-            ],
+            // Qo'shish tugmasi pastdagi "+" (FAB) da — bu yerda takrorlanmaydi.
           ],
         ),
       ),

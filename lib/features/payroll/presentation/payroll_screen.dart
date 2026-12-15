@@ -291,7 +291,7 @@ class _PayrollRowTile extends StatelessWidget {
                   Text(
                     '${row.stage.position} · ${l.qtyPcs('${row.qty}')}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 6),
