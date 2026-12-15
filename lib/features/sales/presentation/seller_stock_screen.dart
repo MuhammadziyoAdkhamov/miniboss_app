@@ -132,7 +132,7 @@ class NoPriceBadge extends StatelessWidget {
       ),
       child: Text(
         SalesStrings.noPrice,
-        style: TextStyle(color: scheme.onErrorContainer, fontSize: 12),
+        style: TextStyle(color: scheme.onErrorContainer, fontSize: 15),
       ),
     );
   }

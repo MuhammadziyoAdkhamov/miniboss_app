@@ -79,6 +79,11 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
             fontWeight: FontWeight.w600,
           ),
           labelMedium: TextStyle(fontSize: AppFont.label),
+          labelSmall: TextStyle(fontSize: AppFont.caption),
+          headlineSmall: TextStyle(
+            fontSize: AppFont.headline,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       )
       .apply(bodyColor: palette.text, displayColor: palette.text);
@@ -125,13 +130,24 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       backButtonIconBuilder: (_) =>
           const Icon(CupertinoIcons.chevron_back, size: 28),
     ),
+    // Ro'yxat qatori eski ilovadagi GroupRow kabi: sarlavha 20, izoh 16.
     listTileTheme: ListTileThemeData(
-      minVerticalPadding: 12,
+      minVerticalPadding: 14,
+      minTileHeight: 60,
       iconColor: palette.accent,
-      titleTextStyle: TextStyle(fontSize: AppFont.body, color: palette.text),
+      titleTextStyle: TextStyle(
+        fontSize: AppFont.title,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
       subtitleTextStyle: TextStyle(
-        fontSize: AppFont.caption,
+        fontSize: AppFont.label,
         color: palette.muted,
+      ),
+      leadingAndTrailingTextStyle: TextStyle(
+        fontSize: AppFont.bodyLarge,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
       ),
     ),
     cardTheme: CardThemeData(
