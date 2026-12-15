@@ -116,7 +116,7 @@ class StageTile extends StatelessWidget {
       onTap: onTap,
       highlightColor: Colors.black.withValues(alpha: 0.12),
       child: SizedBox(
-        height: kMinTap * 3,
+        height: kMinTap * 3.5,
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
           child: LayoutBuilder(
@@ -145,9 +145,9 @@ class StageTile extends StatelessWidget {
                     const SizedBox(height: AppSpace.xs),
                     _white(value, AppFont.headlineLarge, FontWeight.w800),
                     if (caption != null)
-                      _white(caption!, AppFont.caption, FontWeight.w500),
+                      _white(caption!, AppFont.body, FontWeight.w500),
                     if (today != null)
-                      _white(today!, AppFont.caption, FontWeight.w700),
+                      _white(today!, AppFont.body, FontWeight.w700),
                   ],
                 ),
               ),

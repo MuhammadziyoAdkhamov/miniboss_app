@@ -103,7 +103,8 @@ class AppShell extends ConsumerWidget {
     }
     return Scaffold(
       body: child,
-      bottomNavigationBar: MediaQuery.withNoTextScaling(
+      bottomNavigationBar: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
         child: CupertinoTabBar(
           currentIndex: index < 0 ? 0 : index,
           height: 66,

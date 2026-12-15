@@ -119,7 +119,8 @@ class HomeScreen extends ConsumerWidget {
     if (isManager) {
       return SectionScaffold(
         section: AppSection.home,
-        title: dayHeading(today()),
+        // Tepada filial tugmasi bor — sarlavha qisqa, lekin katta qoladi.
+        title: '${today().day}-${monthName(today().month)}',
         body: const ManagerHome(),
       );
     }
