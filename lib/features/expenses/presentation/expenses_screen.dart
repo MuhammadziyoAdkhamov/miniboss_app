@@ -226,6 +226,40 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 }
 
+/// Oxirgi xarajat nomlari (tez tanlash uchun, eski ilovadagidek).
+final _recentExpenseNamesProvider = FutureProvider.autoDispose<List<String>>((
+  ref,
+) async {
+  final page = await ref.watch(expensesRepositoryProvider).list({'limit': 50});
+  return {for (final e in page.items) e.name.trim()}
+      .where((n) => n.isNotEmpty)
+      .take(8)
+      .toList();
+});
+
+class _RecentNames extends ConsumerWidget {
+  const _RecentNames({required this.onPick});
+
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(_recentExpenseNamesProvider).value ?? const [];
+    if (names.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final n in names)
+            ActionChip(label: Text(n), onPressed: () => onPick(n)),
+        ],
+      ),
+    );
+  }
+}
+
 class ExpenseFormScreen extends ConsumerStatefulWidget {
   const ExpenseFormScreen({super.key, this.expense});
 
@@ -306,6 +340,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
           required: true,
           serverError: err('name'),
         ),
+        if (widget.expense == null)
+          _RecentNames(
+            onPick: (n) => setState(() => _name.text = n),
+          ),
         AppTextField(
           controller: _amount,
           label: ExpensesStrings.amount,

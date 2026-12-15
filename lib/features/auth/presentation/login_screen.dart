@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,7 +93,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           AppTextField(
                             controller: _phone,
                             label: l.loginPhone,
-                            helper: l.loginPhoneHint,
+                            hint: l.loginPhoneHint,
+                            prefixIcon: CupertinoIcons.phone,
                             required: true,
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
@@ -101,6 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           AppTextField(
                             controller: _password,
                             label: l.loginPassword,
+                            prefixIcon: CupertinoIcons.lock,
                             required: true,
                             obscure: _obscure,
                             textInputAction: TextInputAction.done,
