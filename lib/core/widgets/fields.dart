@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -220,33 +221,118 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final msg = AppL10n.of(context).commonRequired;
+    final l = AppL10n.of(context);
+    final current = items.contains(value) ? value : null;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: DropdownButtonFormField<T>(
-        key: ValueKey('$label-$value-${items.length}'),
-        initialValue: items.contains(value) ? value : null,
-        isExpanded: true,
-        style: TextStyle(
-          fontSize: 18,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        decoration: InputDecoration(
-          labelText: required ? req(label) : label,
-          errorText: serverError,
-        ),
-        items: [
-          for (final i in items)
-            DropdownMenuItem<T>(
-              value: i,
-              child: Text(itemLabel(i), overflow: TextOverflow.ellipsis),
+      child: FormField<T>(
+        key: ValueKey('$label-$current-${items.length}'),
+        initialValue: current,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        validator: required ? (v) => v == null ? l.commonRequired : null : null,
+        builder: (field) => InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: !enabled || items.isEmpty
+              ? null
+              : () async {
+                  final picked = await _pick(context, current);
+                  if (picked == null) return;
+                  field.didChange(picked);
+                  onChanged(picked);
+                },
+          child: InputDecorator(
+            isEmpty: current == null,
+            decoration: InputDecoration(
+              labelText: required ? req(label) : label,
+              errorText: field.errorText ?? serverError,
+              enabled: enabled,
+              suffixIcon: Icon(
+                CupertinoIcons.chevron_down,
+                size: 20,
+                color: scheme.outline,
+              ),
             ),
-        ],
-        validator: required ? (v) => v == null ? msg : null : null,
-        onChanged: enabled ? onChanged : null,
+            child: Text(
+              current == null ? '' : itemLabel(current as T),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 18, color: scheme.onSurface),
+            ),
+          ),
+        ),
       ),
     );
   }
+
+  /// iOS uslubidagi tanlash oynasi: pastdan chiqadi, tanlangani ✓ bilan.
+  Future<T?> _pick(BuildContext context, T? current) => showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (ctx) {
+      final scheme = Theme.of(ctx).colorScheme;
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Flexible(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 0.5, indent: 16),
+                  itemBuilder: (_, i) {
+                    final it = items[i];
+                    final sel = it == current;
+                    return ListTile(
+                      minTileHeight: 54,
+                      title: Text(
+                        itemLabel(it),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: sel ? FontWeight.w600 : null,
+                        ),
+                      ),
+                      trailing: sel
+                          ? Icon(
+                              CupertinoIcons.checkmark_alt,
+                              color: scheme.primary,
+                            )
+                          : null,
+                      onTap: () => Navigator.pop(ctx, it),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 /// Katta son maydoni (eski ilovadagidek): o'rtada, katta qalin raqam.

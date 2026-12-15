@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../l10n/app_localizations.dart';
 
@@ -23,22 +23,21 @@ Future<bool> confirmAction(
   bool destructive = false,
 }) async {
   final l = AppL10n.of(context);
-  final scheme = Theme.of(context).colorScheme;
-  final ok = await showDialog<bool>(
+  final ok = await showCupertinoDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    barrierDismissible: true,
+    builder: (ctx) => CupertinoAlertDialog(
       title: Text(title),
       content: body == null ? null : Text(body),
       actions: [
-        TextButton(
+        CupertinoDialogAction(
           onPressed: () => Navigator.pop(ctx, false),
           child: Text(l.commonCancel),
         ),
-        TextButton(
+        CupertinoDialogAction(
+          isDefaultAction: !destructive,
+          isDestructiveAction: destructive,
           onPressed: () => Navigator.pop(ctx, true),
-          style: destructive
-              ? TextButton.styleFrom(foregroundColor: scheme.error)
-              : null,
           child: Text(confirmLabel),
         ),
       ],
@@ -69,35 +68,28 @@ Future<void> showActionsSheet(
   required List<LongPressAction> actions,
 }) async {
   if (actions.isEmpty) return;
-  final scheme = Theme.of(context).colorScheme;
-  final picked = await showModalBottomSheet<LongPressAction>(
+  final picked = await showCupertinoModalPopup<LongPressAction>(
     context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                title,
-                style: Theme.of(ctx).textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
+    builder: (ctx) => CupertinoActionSheet(
+      title: title == null ? null : Text(title),
+      actions: [
+        for (final x in actions)
+          CupertinoActionSheetAction(
+            isDestructiveAction: x.destructive,
+            onPressed: () => Navigator.pop(ctx, x),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(x.icon, size: 22),
+                const SizedBox(width: 10),
+                Flexible(child: Text(x.label)),
+              ],
             ),
-          for (final a in actions)
-            ListTile(
-              minTileHeight: 56,
-              leading: Icon(a.icon, color: a.destructive ? scheme.error : null),
-              title: Text(
-                a.label,
-                style: a.destructive ? TextStyle(color: scheme.error) : null,
-              ),
-              onTap: () => Navigator.pop(ctx, a),
-            ),
-          const SizedBox(height: 8),
-        ],
+          ),
+      ],
+      cancelButton: CupertinoActionSheetAction(
+        onPressed: () => Navigator.pop(ctx),
+        child: Text(AppL10n.of(ctx).commonCancel),
       ),
     ),
   );
