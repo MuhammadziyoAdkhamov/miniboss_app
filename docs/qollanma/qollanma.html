@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><title>MiniBoss — 1 daqiqalik qo'llanma</title>
+<style>
+@page{size:A4;margin:14mm}
+body{font-family:"Segoe UI",Arial,sans-serif;color:#1c1c1e;font-size:12.5pt;line-height:1.4}
+h1{font-size:24pt;margin:0 0 2mm}
+.sub{color:#6b6b70;margin-bottom:6mm}
+h2{font-size:15pt;margin:6mm 0 2mm;padding:2mm 4mm;border-radius:3mm;color:#fff}
+.flow{display:flex;flex-wrap:wrap;gap:2mm;align-items:center;margin:2mm 0 4mm}
+.flow span{background:#f2f2f7;border-radius:2mm;padding:1.5mm 3mm;font-weight:600}
+.flow b{color:#8e8e93}
+ul{margin:1mm 0 0;padding-left:6mm}li{margin:1mm 0}
+.tabs{color:#6b6b70;font-size:11pt}
+.tip{background:#fff8e1;border-radius:3mm;padding:3mm 4mm;margin-top:5mm}
+.k{font-weight:700}
+</style></head><body>
+<h1>MiniBoss — 1 daqiqada</h1>
+<div class="sub">Pastdagi menyu — bo'limlar. Qatorni <span class="k">bossangiz</span> ochiladi, <span class="k">uzoq bossangiz</span> tahrirlash/o'chirish. Yangi qo'shish — o'ng pastdagi ko'k tugma.</div>
+
+<div class="k">Ish qanday yuradi:</div>
+<div class="flow"><span>Xomashyo keldi</span><b>→</b><span>Yangi ish (bichuv)</span><b>→</b><span>Bosqichlar: Overlok, Tikuv, Raspa, Chistka, Piston, Dazmol</span><b>→</b><span>Upakovka</span><b>→</b><span>Tayyor mahsulot</span><b>→</b><span>Sotuv</span></div>
+<div>Har bosqichda ishni ochib <span class="k">"Bajarildi"</span> (necha dona, kim qildi) yoki <span class="k">"Brak"</span> bosiladi. Hodimning oyligi shu donalardan o'zi hisoblanadi.</div>
+
+<h2 style="background:#5856d6">Boshliq</h2>
+<div class="tabs">Menyu: Statistika · Ishlar · Ombor · Sotuv · Yana (Hodimlar, Modellar, Oylik, Foydalanuvchilar, Faoliyat)</div>
+<ul>
+<li><span class="k">Statistika</span> — Bugun | Hafta | Oy: ishlab chiqarish, sotuv, foyda.</li>
+<li><span class="k">Foydalanuvchilar</span> — managerlar va sotuvchilarga login ochish, bloklash.</li>
+<li><span class="k">Faoliyat</span> — kim, qachon, nima qilganini ko'rish.</li>
+</ul>
+
+<h2 style="background:#007aff">Bosh manager</h2>
+<div class="tabs">Menyu: Asosiy · Ishlar · Hodimlar · Oylik · Yana (Modellar, Ombor, Faoliyat)</div>
+<ul>
+<li><span class="k">Asosiy</span> — har bosqichda nechta ish kutmoqda. Tepadagi tugmadan filial tanlanadi (boshqa filial — faqat ko'rish).</li>
+<li><span class="k">Ishlar</span> — ishni ochib bosqichlarda "Bajarildi" / "Brak".</li>
+<li><span class="k">Hodimlar</span> — hodim qo'shish (F.I.Sh., lavozim). <span class="k">Oylik</span> — oy bo'yicha ish haqi, avans, qoldiq.</li>
+<li><span class="k">Modellar</span> — model va har bosqich narxi.</li>
+</ul>
+
+<h2 style="background:#ff9500">Yordamchi manager</h2>
+<div class="tabs">Menyu: Asosiy · Ishlar · Xomashyo · Oylik · Yana (Hodimlar, Modellar, Xarajatlar, Tayyor)</div>
+<ul>
+<li><span class="k">Xomashyo</span> — kelgan mato (kg, narx) kiritiladi.</li>
+<li><span class="k">Ishlar → Yangi</span> — xomashyodan bichuv ochiladi, keyin bosqichlar "Bajarildi".</li>
+<li><span class="k">Xarajatlar</span> — kunlik xarajat (oxirgi nomlar tayyor turadi).</li>
+</ul>
+
+<h2 style="background:#34c759">Omborchi</h2>
+<div class="tabs">Menyu: Asosiy · Xomashyo · Xarajatlar · Tayyor · Modellar (faqat ko'rish)</div>
+<ul>
+<li>Xomashyo kirimi, xarajatlar, tayyor mahsulot qoldig'i.</li>
+</ul>
+
+<h2 style="background:#30b0c7">Sotuvchi</h2>
+<div class="tabs">Menyu: Asosiy · Sotuv · Zaxira · Mijozlar</div>
+<ul>
+<li><span class="k">Mijozlar</span> — yangi mijoz qo'shish. <span class="k">Sotuv → Yangi</span> — mijoz, model, dona, narx.</li>
+<li><span class="k">Zaxira</span> — qo'lingizdagi tovar qoldig'i.</li>
+</ul>
+
+<div class="tip">💡 Internet sekin bo'lsa — pastga tortib yangilang. Xato ko'rsangiz — ekran rasmini yuboring.</div>
+</body></html>
