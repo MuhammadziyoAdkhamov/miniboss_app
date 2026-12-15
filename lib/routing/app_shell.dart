@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/auth/permissions.dart';
+import '../core/auth/session.dart';
+import '../core/widgets/banners.dart';
+import '../l10n/app_localizations.dart';
+import 'menu.dart';
+
+/// Kenglik chegarasi: undan tor — telefon (pastki menyu).
+const double kWideBreakpoint = 600;
+
+bool isWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= kWideBreakpoint;
+
+/// Rolga qarab menyu: telefonda pastki menyu (+ "Yana"), keng ekranda
+/// chapda NavigationRail.
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    if (user == null) return child;
+    final l = AppL10n.of(context);
+    final menu = menuFor(user.role);
+    final current = sectionForLocation(location);
+    final isMore = location.startsWith('/more');
+
+    if (isWide(context)) {
+      final items = [...menu.all, AppSection.profile];
+      var index = current == null ? -1 : items.indexOf(current);
+      if (index < 0 && current != null &&
+          AppSection.warehouseChildren.contains(current)) {
+        index = items.indexOf(AppSection.warehouse);
+      }
+      return Scaffold(
+        body: Row(
+          children: [
+            LayoutBuilder(
+              builder: (context, c) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: c.maxHeight),
+                  child: IntrinsicHeight(
+                    child: NavigationRail(
+                      extended: MediaQuery.sizeOf(context).width >= 1100,
+                      labelType: MediaQuery.sizeOf(context).width >= 1100
+                          ? NavigationRailLabelType.none
+                          : NavigationRailLabelType.all,
+                      selectedIndex: index < 0 ? null : index,
+                      onDestinationSelected: (i) => context.go(items[i].path),
+                      destinations: [
+                        for (final s in items)
+                          NavigationRailDestination(
+                            icon: Icon(sectionIcon(s)),
+                            label: Text(sectionLabel(l, s)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: child),
+          ],
+        ),
+      );
+    }
+
+    final hasMore = menu.more.isNotEmpty;
+    final primary = menu.primary;
+    var index = current == null ? -1 : primary.indexOf(current);
+    if (index < 0 && current != null &&
+        AppSection.warehouseChildren.contains(current)) {
+      index = primary.indexOf(AppSection.warehouse);
+    }
+    if (index < 0 && hasMore && (isMore || current != null)) {
+      index = primary.length;
+    }
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index < 0 ? 0 : index,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (i) {
+          if (i < primary.length) {
+            context.go(primary[i].path);
+          } else {
+            context.go('/more');
+          }
+        },
+        destinations: [
+          for (final s in primary)
+            NavigationDestination(
+              icon: Icon(sectionIcon(s)),
+              label: sectionLabel(l, s),
+            ),
+          if (hasMore)
+            NavigationDestination(
+              icon: const Icon(Icons.more_horiz),
+              label: l.commonMore,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bo'lim ekrani: sarlavha, filial tanlagich, profil tugmasi,
+/// "Faqat ko'rish" belgisi. Ko'rish rejimida FAB yashiriladi.
+class SectionScaffold extends ConsumerWidget {
+  const SectionScaffold({
+    super.key,
+    required this.section,
+    required this.title,
+    required this.body,
+    this.fab,
+    this.actions = const [],
+    this.bottom,
+    this.showFilialPicker = true,
+  });
+
+  final AppSection section;
+  final String title;
+  final Widget body;
+  final Widget? fab;
+  final List<Widget> actions;
+  final PreferredSizeWidget? bottom;
+  final bool showFilialPicker;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final readOnly = ref.watch(readOnlyProvider(section));
+    final user = ref.watch(currentUserProvider);
+    final pick = showFilialPicker && user != null && canPickFilial(user.role);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        bottom: bottom,
+        actions: [
+          ...actions,
+          if (pick) const FilialPicker(),
+          if (section != AppSection.profile)
+            IconButton(
+              tooltip: AppL10n.of(context).sectionProfile,
+              icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () => context.go(AppSection.profile.path),
+            ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      floatingActionButton: readOnly ? null : fab,
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          if (readOnly) const ReadOnlyBanner(),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tepadagi filial tanlovi (Boshliq: Hammasi/1/2/3; Bosh manager: 1/2/3).
+class FilialPicker extends ConsumerWidget {
+  const FilialPicker({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppL10n.of(context);
+    final user = ref.watch(currentUserProvider);
+    final filials = ref.watch(filialsProvider).value ?? const [];
+    final selected = ref.watch(selectedFilialProvider);
+    if (user == null) return const SizedBox.shrink();
+    final allowAll = user.role.name == 'boss';
+    String nameOf(int? id) {
+      if (id == null) return l.filialAll;
+      for (final f in filials) {
+        if (f.id == id) return f.name;
+      }
+      return '$id';
+    }
+
+    return PopupMenuButton<int>(
+      tooltip: l.filialLabel,
+      initialValue: selected ?? 0,
+      onSelected: (v) =>
+          ref.read(selectedFilialProvider.notifier).select(v == 0 ? null : v),
+      itemBuilder: (_) => [
+        if (allowAll) PopupMenuItem(value: 0, child: Text(l.filialAll)),
+        for (final f in filials) PopupMenuItem(value: f.id, child: Text(f.name)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Chip(
+          avatar: const Icon(Icons.store_outlined, size: 18),
+          label: Text(nameOf(selected)),
+        ),
+      ),
+    );
+  }
+}

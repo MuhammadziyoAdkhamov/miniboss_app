@@ -1,22 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
-import 'core/storage/settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  FlutterError.onError = (d) {
-    if (kDebugMode) FlutterError.presentError(d);
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
   };
-  PlatformDispatcher.instance.onError = (error, stack) => !kDebugMode;
-  final prefs = await SharedPreferences.getInstance();
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Ushlanmagan xato: $error\n$stack');
+    return true;
+  };
+  await initializeDateFormatting('uz');
   runApp(
     ProviderScope(
-      overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
-      child: const MiniBossApp(),
+      // Avtomatik qayta urinish o'chiq: xato ekranda "Qayta urinish" bilan.
+      retry: (_, _) => null,
+      child: const TikuvApp(),
     ),
   );
 }
