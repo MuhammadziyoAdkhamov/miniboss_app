@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -202,7 +201,6 @@ class _ActivityTile extends ConsumerWidget {
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-      trailing: hasDiff ? const Icon(CupertinoIcons.chevron_forward) : null,
       onTap: hasDiff ? () => _showChanges(context, entry) : null,
     );
   }

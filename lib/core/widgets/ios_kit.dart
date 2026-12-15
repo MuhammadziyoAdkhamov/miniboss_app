@@ -1143,17 +1143,7 @@ class GroupRow extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (onTap != null)
-                  Padding(
-                    padding: EdgeInsets.only(left: AppSpace.sm),
-                    child: Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 18,
-                      color: context.appPalette.chevron,
-                    ),
-                  )
-                else
-                  const SizedBox(width: AppSpace.xs),
+                const SizedBox(width: AppSpace.xs),
               ],
             ),
           ),

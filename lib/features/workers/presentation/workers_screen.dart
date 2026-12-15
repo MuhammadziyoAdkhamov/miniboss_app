@@ -343,7 +343,6 @@ class _WorkerMonthCard extends ConsumerWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
-                  const Icon(Icons.chevron_right, size: 20),
                 ],
               ),
               const SizedBox(height: 10),
