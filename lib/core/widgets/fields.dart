@@ -242,3 +242,76 @@ class AppDropdown<T> extends StatelessWidget {
     );
   }
 }
+
+/// Katta son maydoni (eski ilovadagidek): o'rtada, katta qalin raqam.
+/// Qoldiqdan oshsa ([over]) raqam va chegara qizil bo'ladi.
+class BigQtyField extends StatelessWidget {
+  const BigQtyField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.over = false,
+    this.errorText,
+    this.serverError,
+    this.onChanged,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final bool over;
+  final String? errorText;
+  final String? serverError;
+  final ValueChanged<String>? onChanged;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l = AppL10n.of(context);
+    final danger = over
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: scheme.error, width: 2),
+          )
+        : null;
+    const big = TextStyle(
+      fontSize: 36,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextFormField(
+        controller: controller,
+        autofocus: autofocus,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        textAlign: TextAlign.center,
+        style: big.copyWith(color: over ? scheme.error : null),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onChanged: onChanged,
+        validator: (v) =>
+            (parseIntInput(v ?? '') ?? 0) <= 0 ? l.commonRequired : null,
+        decoration: InputDecoration(
+          labelText: req(label),
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          hintText: '0',
+          hintStyle: big.copyWith(color: scheme.outline),
+          errorText: errorText ?? serverError,
+          errorMaxLines: 3,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          enabledBorder: danger,
+          focusedBorder: danger,
+        ),
+      ),
+    );
+  }
+}

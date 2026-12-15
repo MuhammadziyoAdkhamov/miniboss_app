@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
 import '../core/widgets/banners.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/app_colors.dart';
 import '../theme/stage_style.dart';
 import 'menu.dart';
 
@@ -35,7 +37,8 @@ class AppShell extends ConsumerWidget {
     if (isWide(context)) {
       final items = [...menu.all, AppSection.profile];
       var index = current == null ? -1 : items.indexOf(current);
-      if (index < 0 && current != null &&
+      if (index < 0 &&
+          current != null &&
           AppSection.warehouseChildren.contains(current)) {
         index = items.indexOf(AppSection.warehouse);
       }
@@ -58,6 +61,7 @@ class AppShell extends ConsumerWidget {
                         for (final s in items)
                           NavigationRailDestination(
                             icon: Icon(sectionIcon(s)),
+                            selectedIcon: Icon(sectionActiveIcon(s)),
                             label: Text(sectionLabel(l, s)),
                           ),
                       ],
@@ -76,7 +80,8 @@ class AppShell extends ConsumerWidget {
     final hasMore = menu.more.isNotEmpty;
     final primary = menu.primary;
     var index = current == null ? -1 : primary.indexOf(current);
-    if (index < 0 && current != null &&
+    if (index < 0 &&
+        current != null &&
         AppSection.warehouseChildren.contains(current)) {
       index = primary.indexOf(AppSection.warehouse);
     }
@@ -85,25 +90,30 @@ class AppShell extends ConsumerWidget {
     }
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index < 0 ? 0 : index,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (i) {
+      bottomNavigationBar: CupertinoTabBar(
+        currentIndex: index < 0 ? 0 : index,
+        height: 66,
+        iconSize: 30,
+        activeColor: AppColors.accent,
+        inactiveColor: AppColors.gray,
+        onTap: (i) {
           if (i < primary.length) {
             context.go(primary[i].path);
           } else {
             context.go('/more');
           }
         },
-        destinations: [
+        items: [
           for (final s in primary)
-            NavigationDestination(
+            BottomNavigationBarItem(
               icon: Icon(sectionIcon(s)),
+              activeIcon: Icon(sectionActiveIcon(s)),
               label: sectionLabel(l, s),
             ),
           if (hasMore)
-            NavigationDestination(
-              icon: const Icon(Icons.more_horiz),
+            BottomNavigationBarItem(
+              icon: const Icon(CupertinoIcons.ellipsis_circle),
+              activeIcon: const Icon(CupertinoIcons.ellipsis_circle_fill),
               label: l.commonMore,
             ),
         ],
@@ -167,7 +177,15 @@ class SectionScaffold extends ConsumerWidget {
         children: [
           const OfflineBanner(),
           if (readOnly) const ReadOnlyBanner(),
-          Expanded(child: body),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: body,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -201,7 +219,8 @@ class FilialPicker extends ConsumerWidget {
           ref.read(selectedFilialProvider.notifier).select(v == 0 ? null : v),
       itemBuilder: (_) => [
         if (allowAll) PopupMenuItem(value: 0, child: Text(l.filialAll)),
-        for (final f in filials) PopupMenuItem(value: f.id, child: Text(f.name)),
+        for (final f in filials)
+          PopupMenuItem(value: f.id, child: Text(f.name)),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),

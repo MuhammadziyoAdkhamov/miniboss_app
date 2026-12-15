@@ -12,6 +12,8 @@ import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/ios_kit.dart'
+    show GroupRow, GroupSection, PageList;
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
@@ -111,7 +113,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
     final user = ref.watch(currentUserProvider);
-    final isManager = user != null &&
+    final isManager =
+        user != null &&
         (user.role == Role.headManager || user.role == Role.assistantManager);
     if (isManager) {
       return SectionScaffold(
@@ -241,24 +244,18 @@ class SectionLinks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return PageList(
       children: [
-        Card(
-          child: Column(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 56),
-                ListTile(
-                  minTileHeight: 60,
-                  leading: Icon(sectionIcon(items[i])),
-                  title: Text(sectionLabel(l, items[i])),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.go(items[i].path),
-                ),
-              ],
-            ],
-          ),
+        GroupSection(
+          children: [
+            for (final s in items)
+              GroupRow(
+                icon: sectionIcon(s),
+                iconColor: sectionColor(s),
+                title: sectionLabel(l, s),
+                onTap: () => context.go(s.path),
+              ),
+          ],
         ),
       ],
     );

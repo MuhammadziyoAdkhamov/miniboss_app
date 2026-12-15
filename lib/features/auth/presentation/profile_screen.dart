@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,11 +8,14 @@ import '../../../core/auth/session.dart';
 import '../../../core/format/phone.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
+import '../../../core/widgets/ios_kit.dart'
+    show Avatar, GroupRow, GroupSection, PageList;
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
+import '../../../theme/app_colors.dart';
 
 /// Profil: ism, rol, filial; parolni o'zgartirish; chiqish (TZ 6.15).
 class ProfileScreen extends ConsumerWidget {
@@ -27,65 +31,91 @@ class ProfileScreen extends ConsumerWidget {
       section: AppSection.profile,
       title: l.sectionProfile,
       showFilialPicker: false,
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: PageList(
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(user.fullName, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text(roleLabel(l, user.role), style: theme.textTheme.bodyLarge),
-                  if (user.filialName != null) ...[
-                    const SizedBox(height: 4),
-                    Text(user.filialName!, style: theme.textTheme.bodyLarge),
-                  ],
-                  if (user.phone != null) ...[
-                    const SizedBox(height: 4),
-                    Text(formatPhone(user.phone), style: theme.textTheme.bodyMedium),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  minTileHeight: 56,
-                  leading: const Icon(Icons.lock_outline),
-                  title: Text(l.profileChangePassword),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ChangePasswordScreen(),
+          GroupSection(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Avatar(name: user.fullName, radius: 30),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.fullName,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            roleLabel(l, user.role),
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: theme.colorScheme.outline,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const Divider(height: 1, indent: 56),
-                ListTile(
-                  minTileHeight: 56,
-                  leading: Icon(Icons.logout, color: theme.colorScheme.error),
-                  title: Text(
-                    l.profileLogout,
-                    style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+          ),
+          if (user.filialName != null || user.phone != null)
+            GroupSection(
+              children: [
+                if (user.filialName != null)
+                  GroupRow(
+                    icon: CupertinoIcons.building_2_fill,
+                    iconColor: AppColors.blue,
+                    title: user.filialName!,
                   ),
-                  onTap: () async {
-                    final ok = await confirmAction(
-                      context,
-                      title: l.profileLogoutConfirm,
-                      confirmLabel: l.profileLogout,
-                      destructive: true,
-                    );
-                    if (ok) await ref.read(sessionProvider.notifier).logout();
-                  },
-                ),
+                if (user.phone != null)
+                  GroupRow(
+                    icon: CupertinoIcons.phone_fill,
+                    iconColor: AppColors.green,
+                    title: formatPhone(user.phone),
+                  ),
               ],
             ),
+          GroupSection(
+            children: [
+              GroupRow(
+                icon: CupertinoIcons.lock_fill,
+                iconColor: AppColors.orange,
+                title: l.profileChangePassword,
+                onTap: () => Navigator.of(context).push(
+                  CupertinoPageRoute<void>(
+                    builder: (_) => const ChangePasswordScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          GroupSection(
+            children: [
+              GroupRow(
+                icon: CupertinoIcons.square_arrow_right,
+                iconColor: theme.colorScheme.error,
+                title: l.profileLogout,
+                onTap: () async {
+                  final ok = await confirmAction(
+                    context,
+                    title: l.profileLogoutConfirm,
+                    confirmLabel: l.profileLogout,
+                    destructive: true,
+                  );
+                  if (ok) await ref.read(sessionProvider.notifier).logout();
+                },
+              ),
+            ],
           ),
         ],
       ),

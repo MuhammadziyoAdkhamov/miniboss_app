@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../theme/app_colors.dart';
 import '../api/api_config.dart';
 import '../api/page.dart';
 import 'async_body.dart';
@@ -22,13 +24,17 @@ class PagedState<T> {
 
   bool get hasMore => items.length < total;
 
-  PagedState<T> copyWith({List<T>? items, int? total, int? page, bool? loadingMore}) =>
-      PagedState(
-        items: items ?? this.items,
-        total: total ?? this.total,
-        page: page ?? this.page,
-        loadingMore: loadingMore ?? this.loadingMore,
-      );
+  PagedState<T> copyWith({
+    List<T>? items,
+    int? total,
+    int? page,
+    bool? loadingMore,
+  }) => PagedState(
+    items: items ?? this.items,
+    total: total ?? this.total,
+    page: page ?? this.page,
+    loadingMore: loadingMore ?? this.loadingMore,
+  );
 }
 
 /// `page` / `limit` bilan yuklanadigan ro'yxat. [A] — filtrlar (family
@@ -90,7 +96,12 @@ class PagedListView<T> extends StatelessWidget {
     this.separated = true,
     this.padding = const EdgeInsets.only(bottom: 96),
     this.header,
+    this.isSectionHeader,
   });
+
+  /// iOS "inset grouped" ro'yxatda guruhni ajratuvchi sarlavha qatori
+  /// (masalan, oy nomi). Sarlavha oq kartadan tashqarida chiziladi.
+  final bool Function(T item)? isSectionHeader;
 
   final AsyncValue<PagedState<T>> value;
   final Widget Function(BuildContext context, T item) itemBuilder;
@@ -126,14 +137,13 @@ class PagedListView<T> extends StatelessWidget {
               if (n.metrics.extentAfter < 400) onLoadMore();
               return false;
             },
-            child: ListView.separated(
+            child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: padding,
+              padding: padding.add(const EdgeInsets.only(top: 12)),
               itemCount:
-                  extra + (showEmpty ? 1 : s.items.length) + (s.hasMore ? 1 : 0),
-              separatorBuilder: (_, i) => separated && i >= extra
-                  ? const Divider(height: 1, indent: 16)
-                  : const SizedBox.shrink(),
+                  extra +
+                  (showEmpty ? 1 : s.items.length) +
+                  (s.hasMore ? 1 : 0),
               itemBuilder: (context, i) {
                 if (header != null && i == 0) return header!;
                 final idx = i - extra;
@@ -143,10 +153,18 @@ class PagedListView<T> extends StatelessWidget {
                 if (idx >= s.items.length) {
                   return const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: CupertinoActivityIndicator()),
                   );
                 }
-                return itemBuilder(context, s.items[idx]);
+                final item = s.items[idx];
+                final child = itemBuilder(context, item);
+                if (!separated) return child;
+                bool isHead(int j) =>
+                    isSectionHeader != null && isSectionHeader!(s.items[j]);
+                if (isHead(idx)) return child;
+                final first = idx == 0 || isHead(idx - 1);
+                final last = idx == s.items.length - 1 || isHead(idx + 1);
+                return _GroupedCell(first: first, last: last, child: child);
               },
             ),
           ),
@@ -169,5 +187,50 @@ Future<bool> runAction(
   } catch (e) {
     if (context.mounted) showFailure(context, e);
     return false;
+  }
+}
+
+/// iOS "inset grouped" katak: oq fon, chetlardan 16, guruh boshi va oxiri
+/// yumaloq, qatorlar orasida ingichka chiziq.
+class _GroupedCell extends StatelessWidget {
+  const _GroupedCell({
+    required this.first,
+    required this.last,
+    required this.child,
+  });
+
+  final bool first;
+  final bool last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.appPalette;
+    const r = Radius.circular(12);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, last ? 16 : 0),
+      child: ClipRRect(
+        borderRadius: BorderRadius.vertical(
+          top: first ? r : Radius.zero,
+          bottom: last ? r : Radius.zero,
+        ),
+        child: Material(
+          color: palette.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!first)
+                Divider(
+                  height: 0.5,
+                  thickness: 0.5,
+                  indent: 16,
+                  color: palette.outline,
+                ),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

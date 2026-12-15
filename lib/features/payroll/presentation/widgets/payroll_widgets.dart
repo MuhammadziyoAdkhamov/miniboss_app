@@ -1,26 +1,47 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/format/date.dart';
 import '../../../../core/format/money.dart';
+import '../../../../core/widgets/ios_kit.dart' show PrevNextBar;
 
-/// Oy tanlash: ‹ Dekabr 2026 ›.
+/// Oy tanlash: ‹ Dekabr 2026 › (eski ilovadagidek iOS karta).
+/// [card] false bo'lsa — kartasiz, forma maydoni ichida.
 class MonthSwitcher extends StatelessWidget {
-  const MonthSwitcher({super.key, required this.month, required this.onChanged});
+  const MonthSwitcher({
+    super.key,
+    required this.month,
+    required this.onChanged,
+    this.card = true,
+  });
 
   /// Oyning 1-kuni.
   final DateTime month;
   final ValueChanged<DateTime> onChanged;
+  final bool card;
 
   @override
   Widget build(BuildContext context) {
     final now = today();
     final isCurrent = month.year == now.year && month.month == now.month;
+    void prev() => onChanged(DateTime(month.year, month.month - 1));
+    void next() => onChanged(DateTime(month.year, month.month + 1));
+    if (card) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: PrevNextBar(
+          label: monthYear(month),
+          onPrev: prev,
+          onNext: isCurrent ? null : next,
+        ),
+      );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          icon: const Icon(Icons.chevron_left),
-          onPressed: () => onChanged(DateTime(month.year, month.month - 1)),
+          icon: const Icon(CupertinoIcons.chevron_left),
+          onPressed: prev,
         ),
         SizedBox(
           width: 160,
@@ -31,10 +52,8 @@ class MonthSwitcher extends StatelessWidget {
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.chevron_right),
-          onPressed: isCurrent
-              ? null
-              : () => onChanged(DateTime(month.year, month.month + 1)),
+          icon: const Icon(CupertinoIcons.chevron_right),
+          onPressed: isCurrent ? null : next,
         ),
       ],
     );
@@ -89,9 +108,8 @@ class SectionHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
     child: Text(
       text,
-      style: Theme.of(
-        context,
-      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(fontWeight: FontWeight.w700),
     ),
   );
 }

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../core/auth/permissions.dart';
 import '../core/auth/role.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/app_colors.dart';
 
 String sectionLabel(AppL10n l, AppSection s) => switch (s) {
   AppSection.home => l.sectionHome,
@@ -24,22 +25,62 @@ String sectionLabel(AppL10n l, AppSection s) => switch (s) {
 };
 
 IconData sectionIcon(AppSection s) => switch (s) {
-  AppSection.home => Icons.home_outlined,
-  AppSection.stats => Icons.bar_chart_rounded,
-  AppSection.production => Icons.precision_manufacturing_outlined,
-  AppSection.warehouse => Icons.warehouse_outlined,
-  AppSection.rawMaterials => Icons.layers_outlined,
-  AppSection.expenses => Icons.receipt_long_outlined,
-  AppSection.stock => Icons.inventory_2_outlined,
-  AppSection.workers => Icons.groups_outlined,
-  AppSection.models => Icons.checkroom_outlined,
-  AppSection.payroll => Icons.payments_outlined,
-  AppSection.sales => Icons.point_of_sale_outlined,
-  AppSection.sellerStock => Icons.inventory_outlined,
-  AppSection.clients => Icons.person_search_outlined,
-  AppSection.users => Icons.manage_accounts_outlined,
-  AppSection.activity => Icons.history_outlined,
-  AppSection.profile => Icons.account_circle_outlined,
+  AppSection.home => CupertinoIcons.house,
+  AppSection.stats => CupertinoIcons.chart_bar,
+  AppSection.production => CupertinoIcons.scissors,
+  AppSection.warehouse => CupertinoIcons.cube_box,
+  AppSection.rawMaterials => CupertinoIcons.layers,
+  AppSection.expenses => CupertinoIcons.cart,
+  AppSection.stock => CupertinoIcons.archivebox,
+  AppSection.workers => CupertinoIcons.person_2,
+  AppSection.models => CupertinoIcons.tag,
+  AppSection.payroll => CupertinoIcons.creditcard,
+  AppSection.sales => CupertinoIcons.bag,
+  AppSection.sellerStock => CupertinoIcons.cube,
+  AppSection.clients => CupertinoIcons.person_crop_circle,
+  AppSection.users => CupertinoIcons.person_badge_plus,
+  AppSection.activity => CupertinoIcons.clock,
+  AppSection.profile => CupertinoIcons.person_circle,
+};
+
+/// Tanlangan (to'ldirilgan) ikonka — iOS tab bar uchun.
+IconData sectionActiveIcon(AppSection s) => switch (s) {
+  AppSection.home => CupertinoIcons.house_fill,
+  AppSection.stats => CupertinoIcons.chart_bar_fill,
+  AppSection.production => CupertinoIcons.scissors_alt,
+  AppSection.warehouse => CupertinoIcons.cube_box_fill,
+  AppSection.rawMaterials => CupertinoIcons.layers_fill,
+  AppSection.expenses => CupertinoIcons.cart_fill,
+  AppSection.stock => CupertinoIcons.archivebox_fill,
+  AppSection.workers => CupertinoIcons.person_2_fill,
+  AppSection.models => CupertinoIcons.tag_fill,
+  AppSection.payroll => CupertinoIcons.creditcard_fill,
+  AppSection.sales => CupertinoIcons.bag_fill,
+  AppSection.sellerStock => CupertinoIcons.cube_fill,
+  AppSection.clients => CupertinoIcons.person_crop_circle_fill,
+  AppSection.users => CupertinoIcons.person_badge_plus_fill,
+  AppSection.activity => CupertinoIcons.clock_fill,
+  AppSection.profile => CupertinoIcons.person_circle_fill,
+};
+
+/// "Sozlamalar" uslubidagi ro'yxatda bo'lim ikonkasining rangli kvadrati.
+Color sectionColor(AppSection s) => switch (s) {
+  AppSection.home => AppColors.blue,
+  AppSection.stats => AppColors.indigo,
+  AppSection.production => AppColors.orange,
+  AppSection.warehouse => AppColors.brown,
+  AppSection.rawMaterials => AppColors.teal,
+  AppSection.expenses => AppColors.pink,
+  AppSection.stock => AppColors.green,
+  AppSection.workers => AppColors.blue,
+  AppSection.models => AppColors.purple,
+  AppSection.payroll => AppColors.green,
+  AppSection.sales => AppColors.orange,
+  AppSection.sellerStock => AppColors.teal,
+  AppSection.clients => AppColors.indigo,
+  AppSection.users => AppColors.gray,
+  AppSection.activity => AppColors.slate,
+  AppSection.profile => AppColors.gray,
 };
 
 String roleLabel(AppL10n l, Role r) => switch (r) {

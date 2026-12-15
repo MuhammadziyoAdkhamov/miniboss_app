@@ -73,8 +73,7 @@ class _AdvanceFormScreenState extends ConsumerState<AdvanceFormScreen>
     text: widget.advance == null ? '' : '${widget.advance!.amountUzs}',
   );
   late final _note = TextEditingController(text: widget.advance?.note);
-  late DateTime _date =
-      parseApiDate(widget.advance?.date) ?? today();
+  late DateTime _date = parseApiDate(widget.advance?.date) ?? today();
 
   bool get _fixed => widget.advance != null || widget.workerId != null;
 
@@ -247,6 +246,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
             ),
             child: MonthSwitcher(
               month: _month,
+              card: false,
               onChanged: (m) {
                 setState(() => _month = m);
                 _loadDefault();

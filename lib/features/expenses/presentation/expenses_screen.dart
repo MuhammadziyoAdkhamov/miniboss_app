@@ -137,6 +137,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               value: grouped,
               onRefresh: notifier.refresh,
               onLoadMore: notifier.loadMore,
+              isSectionHeader: (o) => o is _MonthHeader,
               empty: EmptyState(
                 text: ExpensesStrings.empty,
                 actionLabel: readOnly ? null : l.commonAdd,
@@ -144,10 +145,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
               itemBuilder: (context, item) {
                 if (item is _MonthHeader) {
-                  return Container(
-                    color: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
                     child: Row(
                       children: [
                         Expanded(

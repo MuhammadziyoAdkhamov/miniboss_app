@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,9 +24,7 @@ Future<bool> _sheet(BuildContext context, Widget child) async {
     showDragHandle: true,
     useSafeArea: true,
     builder: (_) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: child,
     ),
   );
@@ -47,8 +46,10 @@ Future<bool> showDefectSheet(
 }) => _sheet(context, _DefectSheet(batch: batch, stage: stage));
 
 /// Yozuvni tahrirlash: dona va sana.
-Future<bool> showEditWorkSheet(BuildContext context, {required StageWork work}) =>
-    _sheet(context, _EditWorkSheet(work: work));
+Future<bool> showEditWorkSheet(
+  BuildContext context, {
+  required StageWork work,
+}) => _sheet(context, _EditWorkSheet(work: work));
 
 class _Header extends StatelessWidget {
   const _Header({required this.stage, required this.title, this.subtitle});
@@ -68,7 +69,15 @@ class _Header extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               if (subtitle != null)
                 Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
             ],
@@ -158,6 +167,19 @@ class _DoneSheetState extends ConsumerState<_DoneSheet> with SaveFormMixin {
     Navigator.of(context).pop(true);
   }
 
+  Widget _workerField(int i, List<Worker> list, Set<int?> chosen) =>
+      AppDropdown<int>(
+        label: AppL10n.of(context).workerLabel,
+        required: true,
+        value: _entries[i].workerId,
+        items: [
+          for (final w in list)
+            if (w.id == _entries[i].workerId || !chosen.contains(w.id)) w.id,
+        ],
+        itemLabel: (id) => list.firstWhere((w) => w.id == id).fullName,
+        onChanged: (v) => setState(() => _entries[i].workerId = v),
+      );
+
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
@@ -211,62 +233,63 @@ class _DoneSheetState extends ConsumerState<_DoneSheet> with SaveFormMixin {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       l.stageNoWorkers(widget.stage.position),
-                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
-                for (var i = 0; i < _entries.length; i++)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: AppDropdown<int>(
-                          label: l.workerLabel,
-                          required: true,
-                          value: _entries[i].workerId,
-                          items: [
-                            for (final w in list)
-                              if (w.id == _entries[i].workerId ||
-                                  !chosen.contains(w.id))
-                                w.id,
-                          ],
-                          itemLabel: (id) =>
-                              list.firstWhere((w) => w.id == id).fullName,
-                          onChanged: (v) =>
-                              setState(() => _entries[i].workerId = v),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: AppTextField(
-                          controller: _entries[i].qty,
-                          label: l.qtyLabel,
-                          required: true,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [digitsOnly],
-                          onChanged: (_) => setState(() {}),
-                          errorText: over && i == _entries.length - 1
-                              ? l.stageMax(groupDigits(waiting))
-                              : null,
-                          serverError: i == 0 ? err('qty') : null,
-                          validator: (v) => (parseIntInput(v ?? '') ?? 0) <= 0
-                              ? l.commonRequired
-                              : null,
-                        ),
-                      ),
-                      if (_entries.length > 1)
-                        IconButton(
-                          tooltip: l.commonDelete,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() => _entries.removeAt(i)),
-                        ),
-                    ],
+                if (_entries.length == 1) ...[
+                  _workerField(0, list, chosen),
+                  BigQtyField(
+                    controller: _entries.first.qty,
+                    label: l.qtyLabel,
+                    over: over,
+                    onChanged: (_) => setState(() {}),
+                    errorText: over ? l.stageMax(groupDigits(waiting)) : null,
+                    serverError: err('qty'),
                   ),
+                ] else
+                  for (var i = 0; i < _entries.length; i++)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: _workerField(i, list, chosen)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: AppTextField(
+                            controller: _entries[i].qty,
+                            label: l.qtyLabel,
+                            required: true,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [digitsOnly],
+                            onChanged: (_) => setState(() {}),
+                            errorText: over && i == _entries.length - 1
+                                ? l.stageMax(groupDigits(waiting))
+                                : null,
+                            serverError: i == 0 ? err('qty') : null,
+                            validator: (v) => (parseIntInput(v ?? '') ?? 0) <= 0
+                                ? l.commonRequired
+                                : null,
+                          ),
+                        ),
+                        if (_entries.length > 1)
+                          IconButton(
+                            tooltip: l.commonDelete,
+                            icon: Icon(
+                              CupertinoIcons.minus_circle_fill,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            onPressed: () => setState(
+                              () => _entries.removeAt(i).qty.dispose(),
+                            ),
+                          ),
+                      ],
+                    ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    icon: const Icon(Icons.person_add_alt),
+                    icon: const Icon(CupertinoIcons.person_badge_plus),
                     label: Text(l.stageAddWorker),
                     onPressed: () => setState(() => _entries.add(_Entry())),
                   ),
@@ -300,8 +323,7 @@ class _DefectSheet extends ConsumerStatefulWidget {
   ConsumerState<_DefectSheet> createState() => _DefectSheetState();
 }
 
-class _DefectSheetState extends ConsumerState<_DefectSheet>
-    with SaveFormMixin {
+class _DefectSheetState extends ConsumerState<_DefectSheet> with SaveFormMixin {
   final _qty = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = today();
@@ -348,20 +370,17 @@ class _DefectSheetState extends ConsumerState<_DefectSheet>
                 _Header(
                   stage: widget.stage,
                   title: '${widget.stage.title} — ${l.stageBrakButton}',
-                  subtitle: '${l.stageWaiting}: ${l.qtyPcs(groupDigits(waiting))}',
+                  subtitle:
+                      '${l.stageWaiting}: ${l.qtyPcs(groupDigits(waiting))}',
                 ),
-                AppTextField(
+                BigQtyField(
                   controller: _qty,
                   label: l.qtyLabel,
-                  required: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [digitsOnly],
+                  over: over,
+                  autofocus: true,
                   onChanged: (_) => setState(() {}),
                   errorText: over ? l.stageMax(groupDigits(waiting)) : null,
                   serverError: err('qty'),
-                  validator: (v) => (parseIntInput(v ?? '') ?? 0) <= 0
-                      ? l.commonRequired
-                      : null,
                 ),
                 AppTextField(
                   controller: _note,
@@ -442,16 +461,10 @@ class _EditWorkSheetState extends ConsumerState<_EditWorkSheet>
                   title: w.workerName ?? w.kind.title,
                   subtitle: w.kind.title,
                 ),
-                AppTextField(
+                BigQtyField(
                   controller: _qty,
                   label: l.qtyLabel,
-                  required: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [digitsOnly],
                   serverError: err('qty'),
-                  validator: (v) => (parseIntInput(v ?? '') ?? 0) <= 0
-                      ? l.commonRequired
-                      : null,
                 ),
                 DateField(
                   label: l.commonDate,
