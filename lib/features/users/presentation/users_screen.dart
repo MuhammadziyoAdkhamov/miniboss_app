@@ -1,3 +1,6 @@
+import '../../../theme/stage_style.dart';
+import '../../../core/widgets/ios_kit.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -107,19 +110,19 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 actionLabel: l.commonAdd,
                 onAction: () => _openForm(),
               ),
-              itemBuilder: (context, u) => ListTile(
-                minTileHeight: 64,
-                title: Text(u.fullName),
-                subtitle: Text(
-                  [
-                    roleLabel(l, u.role),
-                    if (u.filialName != null) u.filialName!,
-                    formatPhone(u.phone),
-                  ].where((e) => e.isNotEmpty).join(' · '),
-                ),
-                trailing: u.isActive
-                    ? null
-                    : Chip(label: Text(l.usersBlocked)),
+              itemBuilder: (context, u) => GroupRow(
+                icon: CupertinoIcons.person_fill,
+                iconColor: u.isActive
+                    ? sectionColor(AppSection.users)
+                    : kSkippedStageColor,
+                title: u.fullName,
+                subtitle: [
+                  roleLabel(l, u.role),
+                  if (u.filialName != null) u.filialName!,
+                  formatPhone(u.phone),
+                ].where((e) => e.isNotEmpty).join(' · '),
+                value: u.isActive ? null : l.usersBlocked,
+                valueColor: u.isActive ? null : Theme.of(context).colorScheme.error,
                 onTap: () => _openForm(u),
                 onLongPress: () => showActionsSheet(
                   context,

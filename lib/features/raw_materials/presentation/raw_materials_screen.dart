@@ -1,3 +1,5 @@
+import '../../../routing/menu.dart';
+import '../../../core/widgets/ios_kit.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,28 +97,15 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
                 onAction: readOnly ? null : () => _open(),
               ),
               itemBuilder: (context, r) {
-                final theme = Theme.of(context);
-                return ListTile(
-                  minTileHeight: 68,
-                  title: Text(r.color == null ? r.name : '${r.name}, ${r.color}'),
-                  subtitle: Text(
-                    '${formatMoney(r.pricePerKg, r.currency)} / kg · '
-                    '${formatDate(DateTime.parse(r.date))}',
-                  ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatKg(r.remainingKg),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      Text(
-                        '/ ${formatKg(r.weightKg)}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+                return GroupRow(
+                  icon: sectionIcon(AppSection.rawMaterials),
+                  iconColor: sectionColor(AppSection.rawMaterials),
+                  title: r.color == null ? r.name : '${r.name}, ${r.color}',
+                  subtitle:
+                      '${formatMoney(r.pricePerKg, r.currency)} / kg · '
+                      '${formatDate(DateTime.parse(r.date))} · '
+                      'jami ${formatKg(r.weightKg)}',
+                  value: formatKg(r.remainingKg),
                   onTap: readOnly ? null : () => _open(r),
                   onLongPress: readOnly
                       ? null

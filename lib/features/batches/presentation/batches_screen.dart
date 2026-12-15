@@ -83,6 +83,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
                   '${_stage!.title} ✕',
                   true,
                   () => setState(() => _stage = null),
+                  toggle: true,
                 ),
             ],
           ),

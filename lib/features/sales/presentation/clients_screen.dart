@@ -1,3 +1,6 @@
+import '../../../routing/menu.dart';
+import '../../../core/widgets/ios_kit.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -109,15 +112,15 @@ class ClientTile extends StatelessWidget {
       if ((c.phone ?? '').isNotEmpty) formatPhone(c.phone),
       if ((c.note ?? '').isNotEmpty) c.note!,
     ].join(' · ');
-    return ListTile(
-      minTileHeight: 60,
-      selected: selected,
-      leading: CircleAvatar(
-        child: Text(c.fullName.isEmpty ? '?' : c.fullName[0].toUpperCase()),
-      ),
-      title: Text(c.fullName),
-      subtitle: sub.isEmpty ? null : Text(sub),
-      trailing: selected ? const Icon(Icons.check_circle) : null,
+    return GroupRow(
+      icon: selected
+          ? CupertinoIcons.check_mark
+          : CupertinoIcons.person_fill,
+      iconColor: selected
+          ? Theme.of(context).colorScheme.primary
+          : sectionColor(AppSection.clients),
+      title: c.fullName,
+      subtitle: sub.isEmpty ? null : sub,
       onTap: onTap,
       onLongPress: onLongPress,
     );

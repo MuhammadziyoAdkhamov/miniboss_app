@@ -1,3 +1,7 @@
+import '../../../theme/stage_style.dart';
+import '../../../routing/menu.dart';
+import '../../../core/widgets/ios_kit.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -108,39 +112,24 @@ class SaleTile extends StatelessWidget {
       if (s.totalQty > 0) SalesStrings.pcs(s.totalQty),
       if (s.isCancelled) SalesStrings.saleCancelled,
     ].join(' · ');
-    return ListTile(
-      minTileHeight: 64,
+    final money = [
+      if (s.costUzs != null) '${SalesStrings.cost}: ${formatSum(s.costUzs!)}',
+      if (s.profitUzs != null)
+        '${SalesStrings.profit}: ${formatSum(s.profitUzs!)}',
+    ].join(' · ');
+    return GroupRow(
+      icon: CupertinoIcons.bag_fill,
+      iconColor: s.isCancelled
+          ? kSkippedStageColor
+          : sectionColor(AppSection.sales),
+      title: s.clientName ?? '#${s.clientId}',
+      subtitle: money.isEmpty ? sub : '$sub\n$money',
+      value: formatSum(s.totalUzs),
+      valueColor: s.isCancelled
+          ? muted
+          : ((s.profitUzs ?? 0) < 0 ? theme.colorScheme.error : null),
       onTap: onTap,
       onLongPress: onLongPress,
-      title: Text(
-        s.clientName ?? '#${s.clientId}',
-        style: TextStyle(color: muted),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(sub),
-          if (s.profitUzs != null || s.costUzs != null)
-            Text(
-              [
-                if (s.costUzs != null)
-                  '${SalesStrings.cost}: ${formatSum(s.costUzs!)}',
-                if (s.profitUzs != null)
-                  '${SalesStrings.profit}: ${formatSum(s.profitUzs!)}',
-              ].join(' · '),
-              style: TextStyle(
-                color: (s.profitUzs ?? 0) < 0 ? theme.colorScheme.error : null,
-              ),
-            ),
-        ],
-      ),
-      trailing: Text(
-        formatSum(s.totalUzs),
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: muted,
-          decoration: s.isCancelled ? TextDecoration.lineThrough : null,
-        ),
-      ),
     );
   }
 }

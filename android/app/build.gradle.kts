@@ -54,6 +54,13 @@ android {
             else
                 signingConfigs.getByName("debug")
         }
+        debug {
+            // Debug ham shu kalit bilan: telefondagi release ustidan
+            // o'chirmasdan o'rnatiladi (hot reload uchun).
+            if (keyProps.getProperty("storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 }
 

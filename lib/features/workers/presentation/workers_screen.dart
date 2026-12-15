@@ -1,3 +1,4 @@
+import '../../../core/widgets/ios_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -146,18 +147,16 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                 actionLabel: readOnly ? null : l.commonAdd,
                 onAction: readOnly ? null : () => _open(),
               ),
-              itemBuilder: (context, w) => ListTile(
-                minTileHeight: 64,
-                leading: StageBadge(w.stage, size: 40, enabled: w.isActive),
-                title: Text(w.fullName),
-                subtitle: Text(
-                  [
-                    w.stage.position,
-                    if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
-                    if (!w.isActive && w.firedAt != null)
-                      l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
-                  ].join(' · '),
-                ),
+              itemBuilder: (context, w) => GroupRow(
+                icon: w.stage.icon,
+                iconColor: w.isActive ? w.stage.color : kSkippedStageColor,
+                title: w.fullName,
+                subtitle: [
+                  w.stage.position,
+                  if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
+                  if (!w.isActive && w.firedAt != null)
+                    l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
+                ].join(' · '),
                 onTap: readOnly ? null : () => _open(w),
                 onLongPress: readOnly
                     ? null
