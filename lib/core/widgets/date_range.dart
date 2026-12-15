@@ -13,9 +13,9 @@ FilterOption dateRangeOption(
     final label = range.start == range.end
         ? formatDate(range.start)
         : '${formatDate(range.start)} – ${formatDate(range.end)}';
-    return FilterOption('$label  ✕', true, () => onChanged(null));
+    return FilterOption('$label  ✕', true, () => onChanged(null), toggle: true);
   }
-  return FilterOption('Sana', false, () async {
+  return FilterOption('Sana', false, toggle: true, () async {
     final t = today();
     final picked = await showDateRangePicker(
       context: context,
