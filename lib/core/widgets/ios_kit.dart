@@ -915,11 +915,6 @@ class BigAction extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              CupertinoIcons.chevron_forward,
-              size: 20,
-              color: context.appPalette.onAccent.withValues(alpha: 0.8),
-            ),
           ],
         ),
       ),
