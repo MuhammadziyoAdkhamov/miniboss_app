@@ -474,7 +474,7 @@ abstract class AppL10n {
   /// No description provided for @homeOpenBatches.
   ///
   /// In uz, this message translates to:
-  /// **'Ochiq partiyalar'**
+  /// **'Ochiq ishlar'**
   String get homeOpenBatches;
 
   /// No description provided for @homeTodayDone.
@@ -488,6 +488,24 @@ abstract class AppL10n {
   /// In uz, this message translates to:
   /// **'{stage}da kutayotgan'**
   String homeWaitingAt(String stage);
+
+  /// No description provided for @homeWaiting.
+  ///
+  /// In uz, this message translates to:
+  /// **'kutmoqda'**
+  String get homeWaiting;
+
+  /// No description provided for @homeBatchesWaiting.
+  ///
+  /// In uz, this message translates to:
+  /// **'ta ish bichilmagan'**
+  String get homeBatchesWaiting;
+
+  /// No description provided for @homeToday.
+  ///
+  /// In uz, this message translates to:
+  /// **'bugun: {n}'**
+  String homeToday(String n);
 
   /// No description provided for @homeRawLeft.
   ///
@@ -674,6 +692,552 @@ abstract class AppL10n {
   /// In uz, this message translates to:
   /// **'Bloklangan'**
   String get usersFilterBlocked;
+
+  /// No description provided for @batchAddLot.
+  ///
+  /// In uz, this message translates to:
+  /// **'+ Yana mato'**
+  String get batchAddLot;
+
+  /// No description provided for @batchChangeModel.
+  ///
+  /// In uz, this message translates to:
+  /// **'Modelni o\'zgartirish'**
+  String get batchChangeModel;
+
+  /// No description provided for @batchCut.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bichilgan'**
+  String get batchCut;
+
+  /// No description provided for @batchDone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yakunlangan'**
+  String get batchDone;
+
+  /// No description provided for @batchEditNote.
+  ///
+  /// In uz, this message translates to:
+  /// **'Izohni o\'zgartirish'**
+  String get batchEditNote;
+
+  /// No description provided for @batchEmptyDone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yakunlangan ish yo\'q'**
+  String get batchEmptyDone;
+
+  /// No description provided for @batchEmptyOpen.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hozir ochiq bichuv yo\'q'**
+  String get batchEmptyOpen;
+
+  /// No description provided for @batchHistory.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yozuvlar tarixi'**
+  String get batchHistory;
+
+  /// No description provided for @batchHistoryEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hali yozuv yo\'q'**
+  String get batchHistoryEmpty;
+
+  /// No description provided for @batchKg.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hajmi (kg)'**
+  String get batchKg;
+
+  /// No description provided for @batchKgLeft.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qoldiq: {kg}'**
+  String batchKgLeft(String kg);
+
+  /// No description provided for @batchLeft.
+  ///
+  /// In uz, this message translates to:
+  /// **'qoldiq {kg}'**
+  String batchLeft(String kg);
+
+  /// No description provided for @batchLot.
+  ///
+  /// In uz, this message translates to:
+  /// **'Mato'**
+  String get batchLot;
+
+  /// No description provided for @batchLotN.
+  ///
+  /// In uz, this message translates to:
+  /// **'Mato {n}'**
+  String batchLotN(int n);
+
+  /// No description provided for @batchNew.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi bichuv'**
+  String get batchNew;
+
+  /// No description provided for @batchNoModel.
+  ///
+  /// In uz, this message translates to:
+  /// **'Model tanlanmagan'**
+  String get batchNoModel;
+
+  /// No description provided for @batchNoRaw.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qoldig\'i bor mato yo\'q. Avval xomashyo qo\'shing.'**
+  String get batchNoRaw;
+
+  /// No description provided for @batchOpen.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ochiq'**
+  String get batchOpen;
+
+  /// No description provided for @batchSearch.
+  ///
+  /// In uz, this message translates to:
+  /// **'Model bo\'yicha qidiruv'**
+  String get batchSearch;
+
+  /// No description provided for @batchStatusCutting.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bichuvda'**
+  String get batchStatusCutting;
+
+  /// No description provided for @batchStatusDone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yakunlangan'**
+  String get batchStatusDone;
+
+  /// No description provided for @batchStatusProgress.
+  ///
+  /// In uz, this message translates to:
+  /// **'Jarayonda'**
+  String get batchStatusProgress;
+
+  /// No description provided for @batchWhat.
+  ///
+  /// In uz, this message translates to:
+  /// **'{name} ishi'**
+  String batchWhat(String name);
+
+  /// No description provided for @batchNewCut.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi bichuv'**
+  String get batchNewCut;
+
+  /// No description provided for @commonColor.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rangi'**
+  String get commonColor;
+
+  /// No description provided for @commonDate.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sana'**
+  String get commonDate;
+
+  /// No description provided for @commonName.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nomi'**
+  String get commonName;
+
+  /// No description provided for @commonNote.
+  ///
+  /// In uz, this message translates to:
+  /// **'Izoh'**
+  String get commonNote;
+
+  /// No description provided for @costAvailable.
+  ///
+  /// In uz, this message translates to:
+  /// **'Omborda'**
+  String get costAvailable;
+
+  /// No description provided for @costMaterialUnit.
+  ///
+  /// In uz, this message translates to:
+  /// **'1 dona mato'**
+  String get costMaterialUnit;
+
+  /// No description provided for @costOverhead.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qo\'shimcha xarajat'**
+  String get costOverhead;
+
+  /// No description provided for @costOverheadHint.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qo\'shimcha xarajat, 1 dona uchun (so\'m)'**
+  String get costOverheadHint;
+
+  /// No description provided for @costOverheadUnit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qo\'shimcha xarajat (1 dona)'**
+  String get costOverheadUnit;
+
+  /// No description provided for @costProduced.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ishlab chiqarilgan'**
+  String get costProduced;
+
+  /// No description provided for @costSold.
+  ///
+  /// In uz, this message translates to:
+  /// **'Sotilgan'**
+  String get costSold;
+
+  /// No description provided for @costTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tannarx'**
+  String get costTitle;
+
+  /// No description provided for @costUnit.
+  ///
+  /// In uz, this message translates to:
+  /// **'1 dona tannarxi'**
+  String get costUnit;
+
+  /// No description provided for @costWagesUnit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bo\'limlar haqi (1 dona)'**
+  String get costWagesUnit;
+
+  /// No description provided for @defectWhat.
+  ///
+  /// In uz, this message translates to:
+  /// **'Brak: {n} dona'**
+  String defectWhat(int n);
+
+  /// No description provided for @modelActive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Faol'**
+  String get modelActive;
+
+  /// No description provided for @modelAddPart.
+  ///
+  /// In uz, this message translates to:
+  /// **'+ Qism (nomini yozib Enter)'**
+  String get modelAddPart;
+
+  /// No description provided for @modelCamera.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kamera'**
+  String get modelCamera;
+
+  /// No description provided for @modelDeactivated.
+  ///
+  /// In uz, this message translates to:
+  /// **'Model ishlatilgan, nofaol qilindi'**
+  String get modelDeactivated;
+
+  /// No description provided for @modelDtf.
+  ///
+  /// In uz, this message translates to:
+  /// **'DTF narxi (ixtiyoriy)'**
+  String get modelDtf;
+
+  /// No description provided for @modelEdit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Model'**
+  String get modelEdit;
+
+  /// No description provided for @modelEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hali model yo\'q'**
+  String get modelEmpty;
+
+  /// No description provided for @modelExtra.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qo\'shimcha xizmat'**
+  String get modelExtra;
+
+  /// No description provided for @modelExtraAll.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hammasiga bir xil'**
+  String get modelExtraAll;
+
+  /// No description provided for @modelGallery.
+  ///
+  /// In uz, this message translates to:
+  /// **'Galereya'**
+  String get modelGallery;
+
+  /// No description provided for @modelInactive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Nofaol'**
+  String get modelInactive;
+
+  /// No description provided for @modelLabel.
+  ///
+  /// In uz, this message translates to:
+  /// **'Model'**
+  String get modelLabel;
+
+  /// No description provided for @modelNew.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi model'**
+  String get modelNew;
+
+  /// No description provided for @modelParts.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qismlar'**
+  String get modelParts;
+
+  /// No description provided for @modelPrice.
+  ///
+  /// In uz, this message translates to:
+  /// **'Narx (so\'m)'**
+  String get modelPrice;
+
+  /// No description provided for @modelStages.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bosqichlar narxi'**
+  String get modelStages;
+
+  /// No description provided for @modelUnitTotal.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bir dona uchun jami ish haqi'**
+  String get modelUnitTotal;
+
+  /// No description provided for @modelUnitWage.
+  ///
+  /// In uz, this message translates to:
+  /// **'1 dona: {sum}'**
+  String modelUnitWage(String sum);
+
+  /// No description provided for @modelWhat.
+  ///
+  /// In uz, this message translates to:
+  /// **'{name} modeli'**
+  String modelWhat(String name);
+
+  /// No description provided for @qtyLabel.
+  ///
+  /// In uz, this message translates to:
+  /// **'Dona'**
+  String get qtyLabel;
+
+  /// No description provided for @rawEdit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xomashyo'**
+  String get rawEdit;
+
+  /// No description provided for @rawEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hali xomashyo yo\'q'**
+  String get rawEmpty;
+
+  /// No description provided for @rawInStock.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qoldig\'i bor'**
+  String get rawInStock;
+
+  /// No description provided for @rawKg.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hajmi (kg)'**
+  String get rawKg;
+
+  /// No description provided for @rawNew.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi xomashyo'**
+  String get rawNew;
+
+  /// No description provided for @rawPrice.
+  ///
+  /// In uz, this message translates to:
+  /// **'1 kg narxi'**
+  String get rawPrice;
+
+  /// No description provided for @rawRate.
+  ///
+  /// In uz, this message translates to:
+  /// **'kurs {rate}'**
+  String rawRate(String rate);
+
+  /// No description provided for @rawRateError.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kursni olib bo\'lmadi'**
+  String get rawRateError;
+
+  /// No description provided for @rawWhat.
+  ///
+  /// In uz, this message translates to:
+  /// **'{name}, {kg}'**
+  String rawWhat(String name, String kg);
+
+  /// No description provided for @stageAddWorker.
+  ///
+  /// In uz, this message translates to:
+  /// **'+ Yana hodim'**
+  String get stageAddWorker;
+
+  /// No description provided for @stageBrak.
+  ///
+  /// In uz, this message translates to:
+  /// **'Brak'**
+  String get stageBrak;
+
+  /// No description provided for @stageBrakButton.
+  ///
+  /// In uz, this message translates to:
+  /// **'Brak'**
+  String get stageBrakButton;
+
+  /// No description provided for @stageDone.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bajarildi'**
+  String get stageDone;
+
+  /// No description provided for @stageDoneButton.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bajarildi'**
+  String get stageDoneButton;
+
+  /// No description provided for @stageMax.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ko\'pi bilan {n}'**
+  String stageMax(String n);
+
+  /// No description provided for @stageNoWorkers.
+  ///
+  /// In uz, this message translates to:
+  /// **'Faol {position} yo\'q. Avval Hodimlarga qo\'shing.'**
+  String stageNoWorkers(String position);
+
+  /// No description provided for @stageSkipped.
+  ///
+  /// In uz, this message translates to:
+  /// **'o\'tkazib yuboriladi'**
+  String get stageSkipped;
+
+  /// No description provided for @stageToStock.
+  ///
+  /// In uz, this message translates to:
+  /// **'Omborga tushdi: {n} dona'**
+  String stageToStock(String n);
+
+  /// No description provided for @stageWaiting.
+  ///
+  /// In uz, this message translates to:
+  /// **'Kutmoqda'**
+  String get stageWaiting;
+
+  /// No description provided for @workWhat.
+  ///
+  /// In uz, this message translates to:
+  /// **'{name}: {n} dona'**
+  String workWhat(String name, int n);
+
+  /// No description provided for @workerActive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Faol'**
+  String get workerActive;
+
+  /// No description provided for @workerEdit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hodim'**
+  String get workerEdit;
+
+  /// No description provided for @workerEmpty.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hali hodim yo\'q'**
+  String get workerEmpty;
+
+  /// No description provided for @workerFire.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ishdan bo\'shatish'**
+  String get workerFire;
+
+  /// No description provided for @workerFireConfirm.
+  ///
+  /// In uz, this message translates to:
+  /// **'{name} ishdan bo\'shatilsinmi? Eski hisoblari saqlanadi.'**
+  String workerFireConfirm(String name);
+
+  /// No description provided for @workerFired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bo\'shagan'**
+  String get workerFired;
+
+  /// No description provided for @workerFiredAt.
+  ///
+  /// In uz, this message translates to:
+  /// **'bo\'shagan: {date}'**
+  String workerFiredAt(String date);
+
+  /// No description provided for @workerHired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ishga kirgan sana'**
+  String get workerHired;
+
+  /// No description provided for @workerLabel.
+  ///
+  /// In uz, this message translates to:
+  /// **'Hodim'**
+  String get workerLabel;
+
+  /// No description provided for @workerNew.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yangi hodim'**
+  String get workerNew;
+
+  /// No description provided for @workerPosition.
+  ///
+  /// In uz, this message translates to:
+  /// **'Lavozim'**
+  String get workerPosition;
+
+  /// No description provided for @workerRestore.
+  ///
+  /// In uz, this message translates to:
+  /// **'Ishga qaytarish'**
+  String get workerRestore;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

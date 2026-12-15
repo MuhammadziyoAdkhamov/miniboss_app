@@ -15,6 +15,9 @@ import '../../../core/widgets/async_body.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
+import '../../../theme/stage_style.dart';
+import '../../batches/data/batch_providers.dart';
+import '../../batches/domain/batch.dart';
 
 /// Bosh ekrandagi bitta ko'rsatkich.
 class HomeMetric {
@@ -32,57 +35,12 @@ final homeMetricsProvider = FutureProvider.autoDispose
       final user = ref.watch(currentUserProvider);
       if (user == null) return const [];
       final api = ref.watch(apiClientProvider);
-      final filial = ref.watch(selectedFilialProvider);
       final day = apiDate(today());
       switch (user.role) {
         case Role.headManager:
         case Role.assistantManager:
         case Role.boss:
-          final batches = await api.get<Map<String, dynamic>>(
-            '/batches',
-            query: {'status': 'open', 'filial_id': filial, 'limit': 500},
-          );
-          final works = await api.get<Map<String, dynamic>>(
-            '/stage-works',
-            query: {'from': day, 'to': day, 'filial_id': filial, 'limit': 500},
-          );
-          final waiting = <Stage, int>{};
-          for (final b in (batches['items'] as List<dynamic>)) {
-            final stages = (b as Map<String, dynamic>)['stages'];
-            if (stages is! List) continue;
-            for (final s in stages) {
-              final m = s as Map<String, dynamic>;
-              final w = (m['waiting'] as num?)?.toInt() ?? 0;
-              final st = Stage.tryParse(m['stage'] as String?);
-              if (st != null && w > 0) waiting[st] = (waiting[st] ?? 0) + w;
-            }
-          }
-          var doneQty = 0;
-          var doneSum = 0;
-          for (final w in (works['items'] as List<dynamic>)) {
-            final m = w as Map<String, dynamic>;
-            doneQty += (m['qty'] as num).toInt();
-            doneSum += (m['amount_uzs'] as num).toInt();
-          }
-          return [
-            HomeMetric(
-              l.homeOpenBatches,
-              '${batches['total']}',
-              section: AppSection.production,
-            ),
-            HomeMetric(
-              l.homeTodayDone,
-              l.qtyPcs(groupDigits(doneQty)),
-              hint: formatSum(doneSum),
-            ),
-            for (final s in Stage.values)
-              if ((waiting[s] ?? 0) > 0)
-                HomeMetric(
-                  l.homeWaitingAt(s.title),
-                  l.qtyPcs(groupDigits(waiting[s]!)),
-                  section: AppSection.production,
-                ),
-          ];
+          return const [];
         case Role.storekeeper:
           final raw = await api.get<Map<String, dynamic>>(
             '/raw-materials',
@@ -153,10 +111,19 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
     final user = ref.watch(currentUserProvider);
+    final isManager = user != null &&
+        (user.role == Role.headManager || user.role == Role.assistantManager);
+    if (isManager) {
+      return SectionScaffold(
+        section: AppSection.home,
+        title: dayHeading(today()),
+        body: const ManagerHome(),
+      );
+    }
     final metrics = ref.watch(homeMetricsProvider(l));
     return SectionScaffold(
       section: AppSection.home,
-      title: l.sectionHome,
+      title: dayHeading(today()),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(homeMetricsProvider(l).future),
         child: AsyncBody<List<HomeMetric>>(
@@ -294,6 +261,73 @@ class SectionLinks extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Manager bosh ekrani: 8 ta rangli bosqich plitkasi (2 ustun).
+/// Katta raqam — shu bosqichda kutayotgan dona, pastida bugun bajarilgani.
+class ManagerHome extends ConsumerWidget {
+  const ManagerHome({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppL10n.of(context);
+    final batches = ref.watch(openBatchesProvider);
+    final done = ref.watch(todayDoneProvider).value ?? const {};
+    Future<void> refresh() async {
+      ref.invalidate(openBatchesProvider);
+      ref.invalidate(todayDoneProvider);
+      await ref.read(openBatchesProvider.future);
+    }
+
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: AsyncBody<List<BatchDetail>>(
+        value: batches,
+        onRetry: refresh,
+        data: (list) => LayoutBuilder(
+          builder: (context, c) {
+            final cols = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
+            const gap = 12.0;
+            final w = (c.maxWidth - 32 - (cols - 1) * gap) / cols;
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final s in Stage.values)
+                      SizedBox(
+                        width: w,
+                        child: StageTile(
+                          stage: s,
+                          value: groupDigits(waitingAt(list, s)),
+                          caption: s == Stage.bichuv
+                              ? l.homeBatchesWaiting
+                              : l.homeWaiting,
+                          today: l.homeToday(groupDigits(done[s] ?? 0)),
+                          onTap: () => context.go(
+                            '${AppSection.production.path}?stage=${s.api}',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                MetricCard(
+                  metric: HomeMetric(
+                    l.homeOpenBatches,
+                    '${list.length}',
+                    section: AppSection.production,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

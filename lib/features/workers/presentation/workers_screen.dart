@@ -2,20 +2,284 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
+import '../../../core/domain/stage.dart';
+import '../../../core/format/date.dart';
+import '../../../core/format/phone.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/fields.dart';
+import '../../../core/widgets/filial_field.dart';
+import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/paged_list.dart';
+import '../../../core/widgets/paged_query.dart';
+import '../../../core/widgets/search_row.dart';
+import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/stage_style.dart';
+import '../domain/worker.dart';
 
-class WorkersScreen extends ConsumerWidget {
+/// Hodimlar (TZ 6.5): 8 lavozim chiplari, Faol/Bo'shagan.
+class WorkersScreen extends ConsumerStatefulWidget {
   const WorkersScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WorkersScreen> createState() => _WorkersScreenState();
+}
+
+class _WorkersScreenState extends ConsumerState<WorkersScreen> {
+  String _q = '';
+  Stage? _position;
+  bool _active = true;
+
+  Future<void> _open([Worker? w]) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => WorkerFormScreen(worker: w)),
+    );
+    if (saved == true) invalidateLists(ref);
+  }
+
+  Future<void> _fire(Worker w) async {
     final l = AppL10n.of(context);
+    final ok = await confirmAction(
+      context,
+      title: l.workerFire,
+      body: l.workerFireConfirm(w.fullName),
+      confirmLabel: l.workerFire,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    final done = await runAction(
+      context,
+      () => ref.read(workersRepositoryProvider).update(w.id, {
+        'is_active': false,
+      }),
+      success: l.commonSaved,
+    );
+    if (done) invalidateLists(ref);
+  }
+
+  Future<void> _restore(Worker w) async {
+    final l = AppL10n.of(context);
+    final done = await runAction(
+      context,
+      () => ref.read(workersRepositoryProvider).update(w.id, {
+        'is_active': true,
+      }),
+      success: l.commonSaved,
+    );
+    if (done) invalidateLists(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    final filial = ref.watch(selectedFilialProvider);
+    final readOnly = ref.watch(readOnlyProvider(AppSection.workers));
     return SectionScaffold(
       section: AppSection.workers,
       title: l.sectionWorkers,
-      body: EmptyState(text: l.placeholderSoon),
+      fab: FloatingActionButton.extended(
+        onPressed: () => _open(),
+        icon: const Icon(Icons.person_add_alt),
+        label: Text(l.commonAdd),
+      ),
+      body: Column(
+        children: [
+          SearchBarRow(
+            onChanged: (v) => setState(() => _q = v),
+            chips: [
+              FilterOption(l.workerActive, _active, () => setState(() => _active = true)),
+              FilterOption(l.workerFired, !_active, () => setState(() => _active = false)),
+            ],
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(l.commonAll),
+                    selected: _position == null,
+                    onSelected: (_) => setState(() => _position = null),
+                  ),
+                ),
+                for (final s in Stage.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      avatar: Icon(
+                        s.icon,
+                        size: 18,
+                        color: _position == s ? Colors.white : s.color,
+                      ),
+                      label: Text(s.position),
+                      selected: _position == s,
+                      selectedColor: s.color,
+                      labelStyle: TextStyle(
+                        color: _position == s ? Colors.white : s.color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _position = s),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: QueryList<Worker>(
+              query: PagedQuery('/workers', {
+                'q': _q,
+                'is_active': _active,
+                'position': _position?.api,
+                'filial_id': filial,
+              }, Worker.fromJson),
+              empty: EmptyState(
+                text: l.workerEmpty,
+                actionLabel: readOnly ? null : l.commonAdd,
+                onAction: readOnly ? null : () => _open(),
+              ),
+              itemBuilder: (context, w) => ListTile(
+                minTileHeight: 64,
+                leading: StageBadge(w.stage, size: 40, enabled: w.isActive),
+                title: Text(w.fullName),
+                subtitle: Text(
+                  [
+                    w.stage.position,
+                    if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
+                    if (!w.isActive && w.firedAt != null)
+                      l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
+                  ].join(' · '),
+                ),
+                onTap: readOnly ? null : () => _open(w),
+                onLongPress: readOnly
+                    ? null
+                    : () => showActionsSheet(
+                        context,
+                        title: w.fullName,
+                        actions: [
+                          LongPressAction(
+                            label: l.commonEdit,
+                            icon: Icons.edit_outlined,
+                            onTap: () => _open(w),
+                          ),
+                          if (w.isActive)
+                            LongPressAction(
+                              label: l.workerFire,
+                              icon: Icons.person_off_outlined,
+                              destructive: true,
+                              onTap: () => _fire(w),
+                            )
+                          else
+                            LongPressAction(
+                              label: l.workerRestore,
+                              icon: Icons.person_outline,
+                              onTap: () => _restore(w),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class WorkerFormScreen extends ConsumerStatefulWidget {
+  const WorkerFormScreen({super.key, this.worker});
+
+  final Worker? worker;
+
+  @override
+  ConsumerState<WorkerFormScreen> createState() => _WorkerFormScreenState();
+}
+
+class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
+    with SaveFormMixin {
+  late final _name = TextEditingController(text: widget.worker?.fullName);
+  late final _phone = TextEditingController(text: widget.worker?.phone);
+  late Stage? _position = widget.worker?.stage;
+  late DateTime? _hired = widget.worker?.hiredAt == null
+      ? today()
+      : DateTime.parse(widget.worker!.hiredAt!);
+  int? _filialPick;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final repo = ref.read(workersRepositoryProvider);
+    final filial = ref.read(createFilialProvider) ?? _filialPick;
+    final phone = _phone.text.trim();
+    final body = {
+      'full_name': _name.text.trim(),
+      'phone': phone.isEmpty ? null : phone,
+      'position': _position!.api,
+      'hired_at': _hired == null ? null : apiDate(_hired!),
+    };
+    final ok = await runSave((key) async {
+      if (widget.worker == null) {
+        await repo.create({...body, 'filial_id': filial}, key);
+      } else {
+        await repo.update(widget.worker!.id, body);
+      }
+    });
+    if (ok && mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppL10n.of(context);
+    return FormPage(
+      title: widget.worker == null ? l.workerNew : l.workerEdit,
+      formKey: formKey,
+      saving: saving,
+      onSave: _save,
+      children: [
+        if (widget.worker == null)
+          FilialFormField(
+            value: _filialPick,
+            onChanged: (v) => setState(() => _filialPick = v),
+            serverError: err('filial_id'),
+          ),
+        AppTextField(
+          controller: _name,
+          label: l.usersFullName,
+          required: true,
+          serverError: err('full_name'),
+        ),
+        AppTextField(
+          controller: _phone,
+          label: l.usersPhone,
+          keyboardType: TextInputType.phone,
+          serverError: err('phone'),
+        ),
+        AppDropdown<Stage>(
+          label: l.workerPosition,
+          required: true,
+          value: _position,
+          items: Stage.values,
+          itemLabel: (s) => s.position,
+          serverError: err('position'),
+          onChanged: (v) => setState(() => _position = v),
+        ),
+        DateField(
+          label: l.workerHired,
+          required: false,
+          value: _hired ?? today(),
+          onChanged: (d) => setState(() => _hired = d),
+        ),
+      ],
     );
   }
 }

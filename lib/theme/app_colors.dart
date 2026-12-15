@@ -170,7 +170,10 @@ abstract final class AppColors {
   static const red = Color(0xFFFF3B30);
   static const gray = Color(0xFF8E8E93);
 
-  /// Averlok bosqichi.
+  /// Piston bosqichi.
+  static const brown = Color(0xFFA2845E);
+
+  /// Overlok bosqichi.
   static const slate = Color(0xFF5E7A9A);
 
   /// "Sotuvga tayyor" panel foni.

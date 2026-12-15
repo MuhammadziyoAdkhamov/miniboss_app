@@ -1,8 +1,6 @@
 {
   "@@locale": "uz",
-
   "appTitle": "Tikuv sexi",
-
   "commonSave": "Saqlash",
   "commonCancel": "Bekor qilish",
   "commonDelete": "O'chirish",
@@ -19,11 +17,15 @@
   "commonEmpty": "Hali hech narsa yo'q",
   "commonAll": "Hammasi",
   "commonMore": "Yana",
-
   "confirmDeleteTitle": "O'chirilsinmi?",
   "confirmDeleteBody": "{what} o'chiriladi. Bu amalni qaytarib bo'lmaydi.",
-  "@confirmDeleteBody": {"placeholders": {"what": {"type": "String"}}},
-
+  "@confirmDeleteBody": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
   "errorForbidden": "Bu amalga ruxsatingiz yo'q",
   "errorServer": "Serverda xato, keyinroq urinib ko'ring",
   "errorNetwork": "Internet yo'q",
@@ -31,12 +33,22 @@
   "errorNotFound": "Topilmadi",
   "offlineBanner": "Internet yo'q",
   "readOnlyBanner": "Faqat ko'rish",
-
   "moneySum": "{amount} so'm",
-  "@moneySum": {"placeholders": {"amount": {"type": "String"}}},
+  "@moneySum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "kgValue": "{value} kg",
-  "@kgValue": {"placeholders": {"value": {"type": "String"}}},
-
+  "@kgValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "loginTitle": "Kirish",
   "loginPhone": "Telefon raqami",
   "loginPhoneHint": "90 000 00 00",
@@ -47,17 +59,14 @@
   "loginWrong": "Login yoki parol noto'g'ri",
   "loginBlocked": "15 daqiqadan keyin urinib ko'ring",
   "splashError": "Serverga ulanib bo'lmadi",
-
   "roleBoss": "Boshliq",
   "roleHeadManager": "Bosh manager",
   "roleAssistantManager": "Yordamchi manager",
   "roleStorekeeper": "Omborchi",
   "roleSeller": "Sotuvchi",
-
   "filialAll": "Hammasi",
   "filialNone": "Filialsiz",
   "filialLabel": "Filial",
-
   "sectionHome": "Bosh ekran",
   "sectionStats": "Statistika",
   "sectionProduction": "Ishlab chiqarish",
@@ -74,21 +83,47 @@
   "sectionUsers": "Foydalanuvchilar",
   "sectionActivity": "Faoliyat lentasi",
   "sectionProfile": "Profil",
-
   "placeholderSoon": "Bu bo'lim keyingi bosqichda qo'shiladi",
-  "homeOpenBatches": "Ochiq partiyalar",
+  "homeOpenBatches": "Ochiq ishlar",
   "homeTodayDone": "Bugun bajarilgan ish",
   "homeWaitingAt": "{stage}da kutayotgan",
-  "@homeWaitingAt": {"placeholders": {"stage": {"type": "String"}}},
+  "@homeWaitingAt": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWaiting": "kutmoqda",
+  "homeBatchesWaiting": "ta ish bichilmagan",
+  "homeToday": "bugun: {n}",
+  "@homeToday": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "homeRawLeft": "Xomashyo qoldig'i",
   "homeStockLeft": "Tayyor mahsulot qoldig'i",
   "homeSellerStock": "Zaxira",
   "homeTodaySales": "Bugungi sotuv",
   "qtyPcs": "{n} dona",
-  "@qtyPcs": {"placeholders": {"n": {"type": "String"}}},
+  "@qtyPcs": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
   "homeGreeting": "Salom, {name}",
-  "@homeGreeting": {"placeholders": {"name": {"type": "String"}}},
-
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "profileChangePassword": "Parolni o'zgartirish",
   "profileLogout": "Chiqish",
   "profileLogoutConfirm": "Ilovadan chiqilsinmi?",
@@ -96,7 +131,6 @@
   "profileNewPassword": "Yangi parol",
   "profilePasswordChanged": "Parol o'zgartirildi",
   "passwordMin": "Kamida 4 belgi",
-
   "usersEmpty": "Hali foydalanuvchi yo'q",
   "usersNew": "Yangi foydalanuvchi",
   "usersEditTitle": "Foydalanuvchi",
@@ -106,15 +140,229 @@
   "usersPassword": "Parol",
   "usersRole": "Rol",
   "usersFilialAuto": "Avtomatik: {name}",
-  "@usersFilialAuto": {"placeholders": {"name": {"type": "String"}}},
+  "@usersFilialAuto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "usersActive": "Faol",
   "usersBlocked": "Bloklangan",
   "usersBlock": "Bloklash",
   "usersUnblock": "Blokdan chiqarish",
   "usersBlockConfirm": "{name} bloklansinmi? U ilovaga kira olmaydi.",
-  "@usersBlockConfirm": {"placeholders": {"name": {"type": "String"}}},
+  "@usersBlockConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "usersResetPassword": "Parolni tiklash",
   "usersResetPasswordDone": "Yangi parol o'rnatildi",
   "usersFilterActive": "Faol",
-  "usersFilterBlocked": "Bloklangan"
+  "usersFilterBlocked": "Bloklangan",
+  "batchAddLot": "+ Yana mato",
+  "batchChangeModel": "Modelni o'zgartirish",
+  "batchCut": "Bichilgan",
+  "batchDone": "Yakunlangan",
+  "batchEditNote": "Izohni o'zgartirish",
+  "batchEmptyDone": "Yakunlangan ish yo'q",
+  "batchEmptyOpen": "Hozir ochiq bichuv yo'q",
+  "batchHistory": "Yozuvlar tarixi",
+  "batchHistoryEmpty": "Hali yozuv yo'q",
+  "batchKg": "Hajmi (kg)",
+  "batchKgLeft": "Qoldiq: {kg}",
+  "@batchKgLeft": {
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "batchLeft": "qoldiq {kg}",
+  "@batchLeft": {
+    "placeholders": {
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "batchLot": "Mato",
+  "batchLotN": "Mato {n}",
+  "@batchLotN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "batchNew": "Yangi bichuv",
+  "batchNoModel": "Model tanlanmagan",
+  "batchNoRaw": "Qoldig'i bor mato yo'q. Avval xomashyo qo'shing.",
+  "batchOpen": "Ochiq",
+  "batchSearch": "Model bo'yicha qidiruv",
+  "batchStatusCutting": "Bichuvda",
+  "batchStatusDone": "Yakunlangan",
+  "batchStatusProgress": "Jarayonda",
+  "batchWhat": "{name} ishi",
+  "@batchWhat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "batchNewCut": "Yangi bichuv",
+  "commonColor": "Rangi",
+  "commonDate": "Sana",
+  "commonName": "Nomi",
+  "commonNote": "Izoh",
+  "costAvailable": "Omborda",
+  "costMaterialUnit": "1 dona mato",
+  "costOverhead": "Qo'shimcha xarajat",
+  "costOverheadHint": "Qo'shimcha xarajat, 1 dona uchun (so'm)",
+  "costOverheadUnit": "Qo'shimcha xarajat (1 dona)",
+  "costProduced": "Ishlab chiqarilgan",
+  "costSold": "Sotilgan",
+  "costTitle": "Tannarx",
+  "costUnit": "1 dona tannarxi",
+  "costWagesUnit": "Bo'limlar haqi (1 dona)",
+  "defectWhat": "Brak: {n} dona",
+  "@defectWhat": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modelActive": "Faol",
+  "modelAddPart": "+ Qism (nomini yozib Enter)",
+  "modelCamera": "Kamera",
+  "modelDeactivated": "Model ishlatilgan, nofaol qilindi",
+  "modelDtf": "DTF narxi (ixtiyoriy)",
+  "modelEdit": "Model",
+  "modelEmpty": "Hali model yo'q",
+  "modelExtra": "Qo'shimcha xizmat",
+  "modelExtraAll": "Hammasiga bir xil",
+  "modelGallery": "Galereya",
+  "modelInactive": "Nofaol",
+  "modelLabel": "Model",
+  "modelNew": "Yangi model",
+  "modelParts": "Qismlar",
+  "modelPrice": "Narx (so'm)",
+  "modelStages": "Bosqichlar narxi",
+  "modelUnitTotal": "Bir dona uchun jami ish haqi",
+  "modelUnitWage": "1 dona: {sum}",
+  "@modelUnitWage": {
+    "placeholders": {
+      "sum": {
+        "type": "String"
+      }
+    }
+  },
+  "modelWhat": "{name} modeli",
+  "@modelWhat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "qtyLabel": "Dona",
+  "rawEdit": "Xomashyo",
+  "rawEmpty": "Hali xomashyo yo'q",
+  "rawInStock": "Qoldig'i bor",
+  "rawKg": "Hajmi (kg)",
+  "rawNew": "Yangi xomashyo",
+  "rawPrice": "1 kg narxi",
+  "rawRate": "kurs {rate}",
+  "@rawRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "rawRateError": "Kursni olib bo'lmadi",
+  "rawWhat": "{name}, {kg}",
+  "@rawWhat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "kg": {
+        "type": "String"
+      }
+    }
+  },
+  "stageAddWorker": "+ Yana hodim",
+  "stageBrak": "Brak",
+  "stageBrakButton": "Brak",
+  "stageDone": "Bajarildi",
+  "stageDoneButton": "Bajarildi",
+  "stageMax": "Ko'pi bilan {n}",
+  "@stageMax": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "stageNoWorkers": "Faol {position} yo'q. Avval Hodimlarga qo'shing.",
+  "@stageNoWorkers": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "stageSkipped": "o'tkazib yuboriladi",
+  "stageToStock": "Omborga tushdi: {n} dona",
+  "@stageToStock": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "stageWaiting": "Kutmoqda",
+  "workWhat": "{name}: {n} dona",
+  "@workWhat": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "workerActive": "Faol",
+  "workerEdit": "Hodim",
+  "workerEmpty": "Hali hodim yo'q",
+  "workerFire": "Ishdan bo'shatish",
+  "workerFireConfirm": "{name} ishdan bo'shatilsinmi? Eski hisoblari saqlanadi.",
+  "@workerFireConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workerFired": "Bo'shagan",
+  "workerFiredAt": "bo'shagan: {date}",
+  "@workerFiredAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "workerHired": "Ishga kirgan sana",
+  "workerLabel": "Hodim",
+  "workerNew": "Yangi hodim",
+  "workerPosition": "Lavozim",
+  "workerRestore": "Ishga qaytarish"
 }

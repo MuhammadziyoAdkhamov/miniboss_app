@@ -25,3 +25,25 @@ DateTime today() {
   final n = DateTime.now();
   return DateTime(n.year, n.month, n.day);
 }
+
+const _months = [
+  'yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun',
+  'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr',
+];
+const _weekdays = [
+  'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba',
+  'Yakshanba',
+];
+
+/// Oy nomi: "dekabr".
+String monthName(int month) => _months[month - 1];
+
+/// Oy va yil: "Dekabr 2026".
+String monthYear(DateTime d) {
+  final m = monthName(d.month);
+  return '${m[0].toUpperCase()}${m.substring(1)} ${d.year}';
+}
+
+/// Sarlavha: "Dushanba, 15-dekabr".
+String dayHeading(DateTime d) =>
+    '${_weekdays[d.weekday - 1]}, ${d.day}-${monthName(d.month)}';

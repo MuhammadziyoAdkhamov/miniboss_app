@@ -6,6 +6,7 @@ import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
 import '../core/widgets/banners.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/stage_style.dart';
 import 'menu.dart';
 
 /// Kenglik chegarasi: undan tor — telefon (pastki menyu).
@@ -146,10 +147,17 @@ class SectionScaffold extends ConsumerWidget {
           ...actions,
           if (pick) const FilialPicker(),
           if (section != AppSection.profile)
-            IconButton(
-              tooltip: AppL10n.of(context).sectionProfile,
-              icon: const Icon(Icons.account_circle_outlined),
-              onPressed: () => context.go(AppSection.profile.path),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Semantics(
+                button: true,
+                label: AppL10n.of(context).sectionProfile,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => context.go(AppSection.profile.path),
+                  child: Avatar(name: user?.fullName ?? ''),
+                ),
+              ),
             ),
           const SizedBox(width: 4),
         ],

@@ -202,3 +202,10 @@ final readOnlyProvider = Provider.family<bool, AppSection>((ref, section) {
     ownFilialId: user.filialId,
   );
 });
+
+/// Yangi yozuv qaysi filialga yoziladi: tanlangan filial yoki o'z filiali.
+/// `null` — Boshliq "Hammasi"ni tanlagan, formada filial so'raladi.
+final createFilialProvider = Provider<int?>((ref) {
+  final user = ref.watch(currentUserProvider);
+  return ref.watch(selectedFilialProvider) ?? user?.filialId;
+});

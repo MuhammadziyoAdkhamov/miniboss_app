@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
 import '../core/auth/user.dart';
+import '../core/domain/stage.dart';
 import '../features/activity/presentation/activity_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/profile_screen.dart';
@@ -84,7 +85,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/batches',
-            pageBuilder: (_, s) => fade(const BatchesScreen(), s),
+            pageBuilder: (_, s) => fade(
+              BatchesScreen(
+                stage: Stage.tryParse(s.uri.queryParameters['stage']),
+              ),
+              s,
+            ),
             routes: [
               GoRoute(
                 path: ':id',
