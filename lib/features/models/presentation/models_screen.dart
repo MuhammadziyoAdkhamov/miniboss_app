@@ -479,14 +479,13 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          [
+                          '${[
                             groupDigits(r.priceValue),
                             if (r.extraValue > 0) groupDigits(r.extraValue),
                             if (r.stage == Stage.bichuv &&
                                 (parseIntInput(_dtf.text) ?? 0) > 0)
                               groupDigits(parseIntInput(_dtf.text)!),
-                          ].join(' + ') +
-                              ' = ${groupDigits(_rate(r))}',
+                          ].join(' + ')} = ${groupDigits(_rate(r))}',
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
