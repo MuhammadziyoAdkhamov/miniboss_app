@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoTabBar;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,7 +117,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Foydalanuvchilar'), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CupertinoTabBar), findsOneWidget);
   });
 
   testWidgets('Planshetda yon menyu, Boshliqda Foydalanuvchilar', (

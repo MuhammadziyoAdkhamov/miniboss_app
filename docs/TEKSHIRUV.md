@@ -37,4 +37,4 @@ Har qadamdan keyin kutilgan natija yozilgan. Xato chiqsa — ekran rasmini yubor
 
 ## Avtomatik tekshiruv
 - `flutter analyze` — xatosiz.
-- `flutter test` — 24 test (rol menyusi, kirish huquqi, ko'rish rejimi, forma, formatlar, server xatosi).
+- `flutter test` — 42 test (rol menyusi, kirish huquqi, ko'rish rejimi, forma, formatlar, server xatosi).
