@@ -205,7 +205,7 @@ class BossDashboard extends ConsumerWidget {
                   onTap: () => context.go(AppSection.production.path),
                 ),
               DashHeader(
-                'Bugun bo\'limlarda',
+                'Bo\'limlarda jarayonda',
                 action: 'Hammasi',
                 onAction: () => context.go(AppSection.production.path),
               ),
@@ -373,15 +373,14 @@ class _StageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final done = loaded ? groupDigits(s?.doneToday ?? 0) : '…';
-    final sub = !loaded
-        ? ''
-        : stage == Stage.bichuv
-        ? 'ochiq ${groupDigits(s?.given ?? 0)}'
-        : 'kutmoqda ${groupDigits(s?.waiting ?? 0)}';
+    // Ishlar ekrani bilan bir xil: jarayonda = berilgan + boshlangan.
+    final busy = loaded
+        ? groupDigits((s?.given ?? 0) + (s?.inProcess ?? 0))
+        : '…';
+    final sub = loaded ? 'bajarildi ${groupDigits(s?.doneToday ?? 0)}' : '';
     return Semantics(
       button: true,
-      label: '${stage.title}: bugun tayyor $done, $sub',
+      label: '${stage.title}: jarayonda $busy, bugun $sub',
       child: Material(
         color: stage.color,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -408,7 +407,7 @@ class _StageTile extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    done,
+                    busy,
                     maxLines: 1,
                     style: const TextStyle(
                       fontSize: 26,
