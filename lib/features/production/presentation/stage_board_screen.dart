@@ -154,12 +154,12 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                       const SizedBox(height: 8),
                       if (shown.isEmpty)
                         _Empty(
-                          text: rows.isEmpty
+                          stage: stage,
+                          hint: rows.isEmpty
                               ? '${stage.position} lavozimida faol hodim yo\'q. '
                                     'Hodimlar bo\'limida qo\'shing.'
-                              : 'Hozir hech kimda ish yo\'q. '
-                                    '"${isCut ? 'Yangi bichuv' : 'Ish berish'}" '
-                                    'tugmasini bosing.',
+                              : 'Pastdagi "${isCut ? 'Yangi bichuv' : 'Ish berish'}" '
+                                    'tugmasini bosing',
                         ),
                       for (final w in shown)
                         _WorkerCard(
@@ -239,7 +239,8 @@ class _Summary extends StatelessWidget {
                   FittedBox(
                     child: Text(
                       items[i].$1,
-                      style: Theme.of(context).textTheme.bodyLarge,
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(fontSize: 16),
                     ),
                   ),
                 ],
@@ -497,7 +498,11 @@ class _WorkerCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontSize: 15),
+            ),
             Text(
               groupDigits(v),
               style: TextStyle(
@@ -621,17 +626,33 @@ class _CutLine extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.text});
+  const _Empty({required this.stage, required this.hint});
 
-  final String text;
+  final Stage stage;
+  final String hint;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyLarge,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
+      child: Column(
+        children: [
+          Icon(stage.icon, color: stage.color, size: 56),
+          const SizedBox(height: 12),
+          const Text(
+            "Bu bo'limda hali ish yo'q",
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
 }

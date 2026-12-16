@@ -328,6 +328,8 @@ class _DefectSheetState extends ConsumerState<_DefectSheet> with SaveFormMixin {
   final _qty = TextEditingController();
   final _note = TextEditingController();
   DateTime _date = today();
+  // TZ v2 §4 (demo): false = Yaroqsiz, true = Tuzatishga.
+  bool _toRepair = false;
 
   @override
   void dispose() {
@@ -342,7 +344,11 @@ class _DefectSheetState extends ConsumerState<_DefectSheet> with SaveFormMixin {
       (key) => ref.read(batchesRepositoryProvider).addDefect(widget.batch.id, {
         'stage': widget.stage.api,
         'qty': parseIntInput(_qty.text),
-        'note': _note.text.trim(),
+        // TODO(backend): TZ v2 §4 — alohida maydon (yaroqsiz/tuzatishga)
+        // qo'shilguncha tanlov izohga prefiks sifatida yuboriladi.
+        'note': _toRepair
+            ? '[Tuzatishga] ${_note.text.trim()}'
+            : _note.text.trim(),
         'date': apiDate(_date),
       }, key),
       codeToField: const {'STAGE_QTY_EXCEEDED': 'qty'},
@@ -382,6 +388,45 @@ class _DefectSheetState extends ConsumerState<_DefectSheet> with SaveFormMixin {
                   onChanged: (_) => setState(() {}),
                   errorText: over ? l.stageMax(groupDigits(waiting)) : null,
                   serverError: err('qty'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CupertinoSlidingSegmentedControl<bool>(
+                          groupValue: _toRepair,
+                          onValueChanged: (v) =>
+                              setState(() => _toRepair = v ?? false),
+                          children: const {
+                            false: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                'Yaroqsiz',
+                                style: TextStyle(fontSize: 15),
+                              ),
+                            ),
+                            true: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                'Tuzatishga',
+                                style: TextStyle(fontSize: 15),
+                              ),
+                            ),
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Demo',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.orange,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 AppTextField(
                   controller: _note,

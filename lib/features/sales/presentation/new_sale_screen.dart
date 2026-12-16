@@ -148,7 +148,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
 
   Future<void> _save() async {
     final body = {
-      'client_id': _client!.id,
+      'client_id': ?_client?.id,
       'date': apiDate(_date),
       'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
       'items': [
@@ -181,13 +181,13 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
   @override
   Widget build(BuildContext context) {
     final title = switch (_step) {
-      0 => SalesStrings.step1,
+      0 => '1/3 · Mijoz (ixtiyoriy)',
       1 => SalesStrings.step2,
       _ => SalesStrings.step3,
     };
     final rate = _hasUsd ? ref.watch(usdRateProvider(apiDate(_date))) : null;
     final VoidCallback? onNext = switch (_step) {
-      0 => _client == null ? null : () => setState(() => _step = 1),
+      0 => () => setState(() => _step = 1),
       1 => _itemsValid ? () => setState(() => _step = 2) : null,
       _ => (rate != null && !rate.hasValue) ? null : _save,
     };
@@ -245,8 +245,12 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
               client: c,
               selected: _client?.id == c.id,
               onTap: () => setState(() {
-                _client = c;
-                _step = 1;
+                if (_client?.id == c.id) {
+                  _client = null;
+                } else {
+                  _client = c;
+                  _step = 1;
+                }
               }),
             ),
           ),
