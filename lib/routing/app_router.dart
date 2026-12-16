@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/production/presentation/cash_screen.dart';
 import '../features/production/presentation/stage_board_screen.dart';
 import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
@@ -150,6 +151,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/users',
             pageBuilder: (_, s) => fade(const UsersScreen(), s),
+          ),
+          GoRoute(
+            path: '/cash',
+            pageBuilder: (_, s) => fade(const CashScreen(), s),
           ),
           GoRoute(
             path: '/activity',

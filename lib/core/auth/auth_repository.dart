@@ -9,7 +9,10 @@ class AuthRepository {
 
   final ApiClient _api;
 
-  Future<Tokens> login({required String phone, required String password}) async {
+  Future<Tokens> login({
+    required String phone,
+    required String password,
+  }) async {
     final json = await _api.post<Map<String, dynamic>>(
       '/auth/login',
       data: {'phone': phone.trim(), 'password': password},

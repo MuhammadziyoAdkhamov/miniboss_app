@@ -21,6 +21,7 @@ String sectionLabel(AppL10n l, AppSection s) => switch (s) {
   AppSection.clients => l.sectionClients,
   AppSection.users => l.sectionUsers,
   AppSection.activity => l.sectionActivity,
+  AppSection.cash => 'Kassa',
   AppSection.profile => l.sectionProfile,
 };
 
@@ -49,6 +50,7 @@ IconData sectionIcon(AppSection s) => switch (s) {
   AppSection.clients => CupertinoIcons.person_crop_circle,
   AppSection.users => CupertinoIcons.person_badge_plus,
   AppSection.activity => CupertinoIcons.clock,
+  AppSection.cash => CupertinoIcons.money_dollar_circle,
   AppSection.profile => CupertinoIcons.person_circle,
 };
 
@@ -69,6 +71,7 @@ IconData sectionActiveIcon(AppSection s) => switch (s) {
   AppSection.clients => CupertinoIcons.person_crop_circle_fill,
   AppSection.users => CupertinoIcons.person_badge_plus_fill,
   AppSection.activity => CupertinoIcons.clock_fill,
+  AppSection.cash => CupertinoIcons.money_dollar_circle_fill,
   AppSection.profile => CupertinoIcons.person_circle_fill,
 };
 
@@ -89,6 +92,7 @@ Color sectionColor(AppSection s) => switch (s) {
   AppSection.clients => AppColors.indigo,
   AppSection.users => AppColors.gray,
   AppSection.activity => AppColors.slate,
+  AppSection.cash => AppColors.green,
   AppSection.profile => AppColors.gray,
 };
 

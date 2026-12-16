@@ -22,6 +22,7 @@ enum AppSection {
   clients('/clients'),
   users('/users'),
   activity('/activity'),
+  cash('/cash'),
   profile('/profile');
 
   const AppSection(this.path);
@@ -57,6 +58,7 @@ RoleMenu menuFor(Role role) => switch (role) {
       AppSection.workers,
       AppSection.models,
       AppSection.payroll,
+      AppSection.cash,
       AppSection.users,
       AppSection.activity,
     ],
@@ -188,8 +190,7 @@ final selectedFilialProvider = NotifierProvider<SelectedFilial, int?>(
 );
 
 /// Rol filial tanlay oladimi (tepada tanlagich chiqadimi).
-bool canPickFilial(Role role) =>
-    role == Role.boss || role == Role.headManager;
+bool canPickFilial(Role role) => role == Role.boss || role == Role.headManager;
 
 /// Shu bo'lim joriy foydalanuvchi uchun faqat ko'rish rejimidami.
 final readOnlyProvider = Provider.family<bool, AppSection>((ref, section) {
