@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../core/widgets/color_picker.dart';
+
 /// Bitta rang qatori: nomi va soni (DEMO).
 class StockColorLine {
   const StockColorLine(this.name, this.qty);
@@ -299,42 +301,37 @@ class _ColorsSheetState extends State<_ColorsSheet> {
             for (var i = 0; i < _rows.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextField(
-                        controller: _rows[i].name,
-                        style: const TextStyle(fontSize: 17),
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          labelText: 'Rang',
-                          hintText: 'Qora',
+                    ColorPickerField(controller: _rows[i].name),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _rows[i].qty,
+                            style: const TextStyle(fontSize: 20),
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Soni',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
                         ),
-                      ),
+                        IconButton(
+                          tooltip: 'Olib tashlash',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onPressed: () => setState(() {
+                            _rows.removeAt(i).dispose();
+                          }),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: _rows[i].qty,
-                        style: const TextStyle(fontSize: 20),
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Soni'),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Olib tashlash',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      onPressed: () => setState(() {
-                        _rows.removeAt(i).dispose();
-                      }),
-                      icon: const Icon(Icons.close),
-                    ),
+                    if (i < _rows.length - 1) const Divider(height: 24),
                   ],
                 ),
               ),

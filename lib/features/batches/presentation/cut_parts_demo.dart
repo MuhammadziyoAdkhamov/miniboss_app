@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/format/money.dart';
+import '../../../core/widgets/color_picker.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
 import '../../models/domain/garment_model.dart';
@@ -38,29 +39,6 @@ class CutPiece {
 
   Map<String, Object?> toJson() => {'part': part, 'color': color, 'qty': qty};
 }
-
-/// Rang nomi → rang (eng ko'p ishlatiladiganlari).
-const kColorSwatches = <String, Color>{
-  "Ko'k": Color(0xFF2F6FDB),
-  "To'q ko'k": Color(0xFF1C3A7A),
-  'Qizil': Color(0xFFE5393B),
-  'Qora': Color(0xFF1C1C1E),
-  'Oq': Color(0xFFF2F2F2),
-  'Kulrang': Color(0xFF8E8E93),
-  'Yashil': Color(0xFF2EA44F),
-  'Sariq': Color(0xFFF2C230),
-  'Pushti': Color(0xFFF06292),
-  'Binafsha': Color(0xFF8E44AD),
-  'Jigarrang': Color(0xFF8D6E63),
-  'Bej': Color(0xFFD7C4A3),
-};
-
-Color colorFor(String name) =>
-    kColorSwatches[name] ??
-    Color(0xFF000000 | (name.hashCode & 0x7F7F7F) | 0x404040);
-
-Color _onColor(Color c) =>
-    c.computeLuminance() > 0.6 ? Colors.black87 : Colors.white;
 
 class _CutStore {
   static const _storage = FlutterSecureStorage();
@@ -335,7 +313,7 @@ class _PieceTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _onColor(c),
+                      color: onColorFor(c),
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                     ),
@@ -386,7 +364,6 @@ class _PieceSheet extends StatefulWidget {
 
 class _PieceSheetState extends State<_PieceSheet> {
   late String? _part = widget.parts.isEmpty ? null : widget.parts.first;
-  String? _color;
   final _partText = TextEditingController();
   final _colorText = TextEditingController();
   final _qty = TextEditingController();
@@ -403,9 +380,7 @@ class _PieceSheetState extends State<_PieceSheet> {
       ? _partText.text.trim()
       : (_part ?? ''));
 
-  String get _colorValue => (_colorText.text.trim().isNotEmpty
-      ? _colorText.text.trim()
-      : (_color ?? ''));
+  String get _colorValue => _colorText.text.trim();
 
   @override
   Widget build(BuildContext context) {
@@ -445,28 +420,8 @@ class _PieceSheetState extends State<_PieceSheet> {
           label: 'Boshqa qism',
           onChanged: (_) => setState(() {}),
         ),
-        Text('Rang', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final e in kColorSwatches.entries)
-              ChoiceChip(
-                avatar: CircleAvatar(backgroundColor: e.value, radius: 9),
-                label: Text(e.key, style: const TextStyle(fontSize: 17)),
-                selected: _color == e.key && _colorText.text.trim().isEmpty,
-                onSelected: (_) => setState(() {
-                  _color = e.key;
-                  _colorText.clear();
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        AppTextField(
+        ColorPickerField(
           controller: _colorText,
-          label: 'Boshqa rang',
           onChanged: (_) => setState(() {}),
         ),
         BigQtyField(

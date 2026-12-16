@@ -10,6 +10,7 @@ import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/color_picker.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
@@ -429,7 +430,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
           required: true,
           serverError: err('name'),
         ),
-        AppTextField(
+        ColorPickerField(
           controller: _color,
           label: l.commonColor,
           serverError: err('color'),
