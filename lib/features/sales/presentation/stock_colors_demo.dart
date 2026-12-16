@@ -65,10 +65,14 @@ class StockColorsSection extends StatefulWidget {
     required this.modelName,
     required this.qty,
     required this.readOnly,
+    this.color,
   });
 
   final int modelId;
   final String modelName;
+
+  /// Modelning o'z rangi (bo'lsa): ajratilmagan qoldiq shu nomda ko'rinadi.
+  final String? color;
   final int qty;
   final bool readOnly;
 
@@ -120,7 +124,13 @@ class _StockColorsSectionState extends State<StockColorsSection> {
     final rest = widget.qty - used;
     final shown = [
       ...lines,
-      if (rest > 0 || lines.isEmpty) StockColorLine('Rangsiz', rest),
+      if (rest > 0 || lines.isEmpty)
+        StockColorLine(
+          (widget.color ?? '').trim().isEmpty
+              ? 'Rangsiz'
+              : widget.color!.trim(),
+          rest,
+        ),
     ];
     return Container(
       width: double.infinity,

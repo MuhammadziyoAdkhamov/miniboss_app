@@ -8,6 +8,8 @@ import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../batches/data/batch_providers.dart';
+import '../../models/domain/garment_model.dart';
 import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
@@ -66,6 +68,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     final readOnly = ref.watch(readOnlyProvider(AppSection.stock));
     final value = ref.watch(finishedStockProvider);
     final filials = ref.watch(filialNamesProvider);
+    final modelColors = {
+      for (final GarmentModel g
+          in ref.watch(activeModelsProvider).value ?? const <GarmentModel>[])
+        g.id: g.color,
+    };
     final theme = Theme.of(context);
     Future<void> refresh() => ref.refresh(finishedStockProvider.future);
     return SectionScaffold(
@@ -197,6 +204,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                   modelName: m.modelName,
                                   qty: m.qty,
                                   readOnly: readOnly,
+                                  color: modelColors[m.modelId],
                                 ),
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(

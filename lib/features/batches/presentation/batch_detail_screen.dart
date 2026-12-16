@@ -20,6 +20,8 @@ import '../../models/domain/garment_model.dart';
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
 import 'batches_screen.dart';
+import '../../production/data/production_repository.dart';
+import '../../../core/widgets/paged_query.dart';
 import 'cut_parts_demo.dart';
 import 'stage_sheets.dart';
 
@@ -39,6 +41,9 @@ class BatchDetailScreen extends ConsumerWidget {
       ref.invalidate(batchDetailProvider(id));
       ref.invalidate(openBatchesProvider);
       ref.invalidate(todayDoneProvider);
+      // Bosh sahifa va bo'lim ekranlari ham yangilansin.
+      refreshProduction(ref);
+      invalidateLists(ref);
     }
 
     final b = value.value;

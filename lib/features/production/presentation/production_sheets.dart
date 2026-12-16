@@ -343,12 +343,23 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                 ),
                 if (rate > 0 && qty > 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 8),
-                    child: Text(
-                      '${groupDigits(qty)} × ${groupDigits(rate)} = '
-                      '${formatSum(qty * rate)}'
-                      '${widget.mode == _Mode.done ? '' : ' — bajarilganda hisoblanadi'}',
-                      style: theme.textTheme.titleMedium,
+                    padding: const EdgeInsets.only(top: 4, bottom: 16),
+                    child: Text.rich(
+                      TextSpan(
+                        text:
+                            '${groupDigits(qty)} × ${groupDigits(rate)} = '
+                            '${formatSum(qty * rate)}',
+                        style: theme.textTheme.titleMedium,
+                        children: [
+                          if (widget.mode != _Mode.done)
+                            TextSpan(
+                              text: '  bajarilganda hisoblanadi',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
               ],
