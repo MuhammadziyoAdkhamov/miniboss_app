@@ -19,6 +19,41 @@ abstract final class StatsStrings {
   static const filial = 'Filial';
   static const simpleProfitCaption = 'taxminiy, kassa usulida';
 
+  // "Umumiy" tab (TZ 2-versiya, 6-band).
+  static const kpiProduced = 'Ishlab chiqarildi';
+  static const kpiSold = 'Sotildi';
+  static const kpiInProcess = 'Jarayonda';
+  static const kpiInStock = 'Omborda';
+  static const kpiRaw = 'Xomashyo xaridi';
+  static const kpiExpenses = 'Xarajatlar';
+  static const kpiWages = 'Ish haqi';
+  static const kpiProfit = 'Sodda foyda';
+  static const now = 'Hozir';
+  static const pcs = 'dona';
+  static const sum = "so'm";
+  static const updatedAt = 'Yangilangan';
+  static const loading = 'Yuklanmoqda';
+  static const loadFailed = "Yuklab bo'lmadi";
+  static const retry = 'Qayta urinish';
+  static const vsPrevious = 'oldingi davrga nisbatan';
+  static const stageMap = 'Jarayon xaritasi';
+  static const stageMapHint =
+      "Kutmoqda + jarayonda (dona). Bosqichni bosing — ishlar ro'yxati ochiladi";
+  static const noStages = "Bosqichlarda ish yo'q";
+  static const costStructure = 'Xarajatlar tarkibi';
+  static const topModels = 'Top modellar';
+  static const model = 'Model';
+  static const producedShort = 'Ishlab chiqarilgan';
+  static const soldShort = 'Sotilgan';
+  static const details = 'Tafsilot';
+  static const total = 'Jami';
+  static const totalCosts = 'Jami xarajatlar';
+  static const shareOfCosts = 'Xarajatlardagi ulushi';
+  static const currentPeriod = 'Tanlangan davr';
+  static const previousPeriod = 'Oldingi davr';
+  static const revenue = 'Tushum';
+  static const waiting = 'Kutmoqda';
+
   // Faoliyat lentasi.
   static const activityEmpty = "Hozircha faoliyat yo'q";
   static const anyDate = 'Istalgan sana';
