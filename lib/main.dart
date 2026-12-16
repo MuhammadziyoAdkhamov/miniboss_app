@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
+import 'core/settings/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,8 +18,11 @@ Future<void> main() async {
     return true;
   };
   await initializeDateFormatting('uz');
+  // Ko'rinish va yozuv o'lchami birinchi kadrdan oldin o'qiladi.
+  final settings = await SettingsStorage().load();
   runApp(
     ProviderScope(
+      overrides: [initialSettingsProvider.overrideWithValue(settings)],
       // Avtomatik qayta urinish o'chiq: xato ekranda "Qayta urinish" bilan.
       retry: (_, _) => null,
       child: const TikuvApp(),

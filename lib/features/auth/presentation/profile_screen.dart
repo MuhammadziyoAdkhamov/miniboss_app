@@ -8,8 +8,9 @@ import '../../../core/auth/session.dart';
 import '../../../core/format/phone.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../../core/widgets/ios_kit.dart'
-    show Avatar, GroupRow, GroupSection, PageList;
+    show Avatar, Choice, ChoiceGroup, GroupRow, GroupSection, PageList;
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../../l10n/app_localizations.dart';
@@ -85,6 +86,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
               ],
             ),
+          const AppearanceSection(),
           GroupSection(
             children: [
               GroupRow(
@@ -119,6 +121,56 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Ko'rinish (Oq, Qora, Qora va tillarang) va yozuv o'lchami. Tanlov
+/// qurilmada saqlanadi va darhol qo'llanadi.
+class AppearanceSection extends ConsumerWidget {
+  const AppearanceSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    return GroupSection(
+      title: "Ko'rinish",
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ChoiceGroup<AppThemeMode>(
+                choices: [
+                  for (final m in AppThemeMode.values)
+                    Choice(m, themeLabel(m)),
+                ],
+                value: settings.theme,
+                onChanged: notifier.setTheme,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                "Yozuv o'lchami",
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ChoiceGroup<TextSize>(
+                choices: [
+                  for (final t in TextSize.values) Choice(t, t.label),
+                ],
+                value: settings.textSize,
+                onChanged: notifier.setTextSize,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -139,17 +139,21 @@ class AppCard extends StatelessWidget {
 /// shrift 15%, planshetda 30% kattaroq (tizim sozlamasi ham hisobga olinadi,
 /// lekin haddan oshmaydi).
 class AppTextScale extends StatelessWidget {
-  const AppTextScale({super.key, required this.child});
+  const AppTextScale({super.key, required this.child, this.factor = 1});
   final Widget? child;
+
+  /// Foydalanuvchi tanlagan yozuv o'lchami (Kichik 0.9 … Juda katta 1.25).
+  final double factor;
 
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final tablet = mq.size.shortestSide >= 600;
-    final scale = (mq.textScaler.scale(1) * (tablet ? 1.3 : 1.15)).clamp(
-      1.0,
-      1.6,
-    );
+    final scale =
+        (mq.textScaler.scale(1) * (tablet ? 1.3 : 1.15) * factor).clamp(
+          0.95,
+          1.8,
+        );
     return MediaQuery(
       data: mq.copyWith(textScaler: TextScaler.linear(scale)),
       child: child ?? const SizedBox.shrink(),

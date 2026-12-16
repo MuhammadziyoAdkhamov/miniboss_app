@@ -8,6 +8,7 @@ import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
 import '../../../core/auth/user.dart';
 import '../../../core/format/phone.dart';
+import '../../../core/format/phone_input.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
@@ -204,7 +205,9 @@ class UserFormScreen extends ConsumerStatefulWidget {
 class _UserFormScreenState extends ConsumerState<UserFormScreen>
     with SaveFormMixin {
   late final _name = TextEditingController(text: widget.user?.fullName);
-  late final _phone = TextEditingController(text: widget.user?.phone);
+  late final _phone = TextEditingController(
+    text: phoneFieldText(widget.user?.phone),
+  );
   final _password = TextEditingController();
   late Role? _role = widget.user?.role;
   late int? _filialId = widget.user?.filialId;
@@ -239,7 +242,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen>
       if (_isNew) {
         await repo.create({
           'full_name': _name.text.trim(),
-          'phone': _phone.text.trim(),
+          'phone': phoneForApi(_phone.text),
           'password': _password.text,
           'role': role.apiValue,
           'filial_id': filial,
@@ -248,7 +251,8 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen>
         final u = widget.user!;
         await repo.update(u.id, {
           if (_name.text.trim() != u.fullName) 'full_name': _name.text.trim(),
-          if (_phone.text.trim() != (u.phone ?? '')) 'phone': _phone.text.trim(),
+          if (phoneForApi(_phone.text) != phoneForApi(u.phone ?? ''))
+            'phone': phoneForApi(_phone.text),
           if (role != u.role || filial != u.filialId) ...{
             'role': role.apiValue,
             'filial_id': filial,
@@ -307,7 +311,11 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen>
           required: true,
           helper: l.usersPhoneHelper,
           keyboardType: TextInputType.phone,
+          inputFormatters: const [UzPhoneFormatter()],
           serverError: err('phone'),
+          validator: (v) => isPhoneComplete(v ?? '')
+              ? null
+              : "Raqam to'liq emas: +998 90 123 45 67",
         ),
         if (_isNew)
           AppTextField(

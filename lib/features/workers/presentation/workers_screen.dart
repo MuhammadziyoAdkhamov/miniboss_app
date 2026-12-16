@@ -6,6 +6,7 @@ import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/phone.dart';
+import '../../../core/format/phone_input.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
@@ -205,7 +206,9 @@ class WorkerFormScreen extends ConsumerStatefulWidget {
 class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
     with SaveFormMixin {
   late final _name = TextEditingController(text: widget.worker?.fullName);
-  late final _phone = TextEditingController(text: widget.worker?.phone);
+  late final _phone = TextEditingController(
+    text: phoneFieldText(widget.worker?.phone),
+  );
   late Stage? _position = widget.worker?.stage;
   late DateTime? _hired = widget.worker?.hiredAt == null
       ? today()
@@ -222,7 +225,7 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
   Future<void> _save() async {
     final repo = ref.read(workersRepositoryProvider);
     final filial = ref.read(createFilialProvider) ?? _filialPick;
-    final phone = _phone.text.trim();
+    final phone = phoneForApi(_phone.text);
     final body = {
       'full_name': _name.text.trim(),
       'phone': phone.isEmpty ? null : phone,
@@ -265,7 +268,12 @@ class _WorkerFormScreenState extends ConsumerState<WorkerFormScreen>
           controller: _phone,
           label: l.usersPhone,
           keyboardType: TextInputType.phone,
+          inputFormatters: const [UzPhoneFormatter()],
           serverError: err('phone'),
+          validator: (v) =>
+              phoneLocalDigits(v ?? '').isEmpty || isPhoneComplete(v ?? '')
+              ? null
+              : "Raqam to'liq emas: +998 90 123 45 67",
         ),
         AppDropdown<Stage>(
           label: l.workerPosition,

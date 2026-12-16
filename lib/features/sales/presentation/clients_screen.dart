@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/phone.dart';
+import '../../../core/format/phone_input.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
@@ -161,7 +162,9 @@ class ClientFormScreen extends ConsumerStatefulWidget {
 class _ClientFormScreenState extends ConsumerState<ClientFormScreen>
     with SaveFormMixin {
   late final _name = TextEditingController(text: widget.client?.fullName);
-  late final _phone = TextEditingController(text: widget.client?.phone);
+  late final _phone = TextEditingController(
+    text: phoneFieldText(widget.client?.phone),
+  );
   late final _note = TextEditingController(text: widget.client?.note);
 
   @override
@@ -174,7 +177,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen>
 
   Future<void> _save() async {
     final repo = ref.read(clientsRepositoryProvider);
-    final phone = _phone.text.trim();
+    final phone = phoneForApi(_phone.text);
     final note = _note.text.trim();
     final body = {
       'full_name': _name.text.trim(),
@@ -211,7 +214,12 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen>
           controller: _phone,
           label: SalesStrings.phone,
           keyboardType: TextInputType.phone,
+          inputFormatters: const [UzPhoneFormatter()],
           serverError: err('phone'),
+          validator: (v) =>
+              phoneLocalDigits(v ?? '').isEmpty || isPhoneComplete(v ?? '')
+              ? null
+              : "Raqam to'liq emas: +998 90 123 45 67",
         ),
         AppTextField(
           controller: _note,

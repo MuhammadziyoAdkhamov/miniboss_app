@@ -109,8 +109,9 @@ class AppShell extends ConsumerWidget {
           currentIndex: index < 0 ? 0 : index,
           height: 66,
           iconSize: 30,
-          activeColor: AppColors.accent,
-          inactiveColor: AppColors.gray,
+          activeColor: context.appPalette.accent,
+          inactiveColor: context.appPalette.gray,
+          backgroundColor: context.appPalette.surface.withValues(alpha: 0.96),
           onTap: (i) {
             if (i < primary.length) {
               context.go(primary[i].path);
