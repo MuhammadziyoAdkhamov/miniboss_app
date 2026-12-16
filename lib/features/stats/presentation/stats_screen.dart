@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../theme/tokens.dart';
 import '../stats_strings.dart';
+import 'overview_tab.dart';
 import 'stats_view.dart';
 
 /// Bitta `/stats/*` so'rovi (record — qiymat bo'yicha teng, kesh kaliti).
@@ -161,12 +162,19 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               child: TabBarView(
                 children: [
                   for (final t in _tabs)
-                    _StatsTab(
-                      sections: t.sections,
-                      filialId: filialId,
-                      from: apiDate(dates.start),
-                      to: apiDate(dates.end),
-                    ),
+                    if (t.sections.first.name == 'overview')
+                      OverviewTab(
+                        filialId: filialId,
+                        from: apiDate(dates.start),
+                        to: apiDate(dates.end),
+                      )
+                    else
+                      _StatsTab(
+                        sections: t.sections,
+                        filialId: filialId,
+                        from: apiDate(dates.start),
+                        to: apiDate(dates.end),
+                      ),
                 ],
               ),
             ),
