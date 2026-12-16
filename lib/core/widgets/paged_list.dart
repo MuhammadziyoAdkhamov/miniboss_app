@@ -105,6 +105,7 @@ class PagedListView<T> extends StatelessWidget {
   final bool Function(T item)? isSectionHeader;
 
   final AsyncValue<PagedState<T>> value;
+
   /// Berilsa, kenglik >= 600 da ro'yxat o'rniga katak (grid) ko'rinadi.
   final Widget Function(BuildContext context, T item)? gridItemBuilder;
   final Widget Function(BuildContext context, T item) itemBuilder;

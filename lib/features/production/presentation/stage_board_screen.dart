@@ -125,7 +125,7 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                   final busy = rows.where((r) => r.hasWork).toList();
                   final shown = _all ? rows : busy;
                   return ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
                     children: [
                       _Summary(stage: stage, s: summary),
                       const SizedBox(height: 16),
@@ -291,20 +291,21 @@ class _WaitingCard extends ConsumerWidget {
                     minTileHeight: 60,
                     title: Text(
                       list[i].label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium,
+                    ),
+                    subtitle: Text(
+                      '${groupDigits(list[i].qty)} dona',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '${groupDigits(list[i].qty)} dona',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
                         if (!readOnly) ...[
-                          const SizedBox(width: 10),
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: stage.color,

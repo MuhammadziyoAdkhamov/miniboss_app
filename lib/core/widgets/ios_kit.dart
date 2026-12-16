@@ -149,11 +149,8 @@ class AppTextScale extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final tablet = mq.size.shortestSide >= 600;
-    final scale =
-        (mq.textScaler.scale(1) * (tablet ? 1.3 : 1.15) * factor).clamp(
-          0.95,
-          1.8,
-        );
+    final scale = (mq.textScaler.scale(1) * (tablet ? 1.3 : 1.15) * factor)
+        .clamp(0.95, 1.8);
     return MediaQuery(
       data: mq.copyWith(textScaler: TextScaler.linear(scale)),
       child: child ?? const SizedBox.shrink(),

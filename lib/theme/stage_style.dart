@@ -37,7 +37,12 @@ const Color kSkippedStageColor = AppColors.gray;
 
 /// Bosqich belgisi: rangli doira ichida ikonka.
 class StageBadge extends StatelessWidget {
-  const StageBadge(this.stage, {super.key, this.size = 36, this.enabled = true});
+  const StageBadge(
+    this.stage, {
+    super.key,
+    this.size = 36,
+    this.enabled = true,
+  });
 
   final Stage stage;
   final double size;
@@ -188,7 +193,11 @@ class Avatar extends StatelessWidget {
         .split(RegExp(r'\s+'))
         .where((e) => e.isNotEmpty)
         .toList();
-    final text = parts.take(2).map((e) => e.characters.first).join().toUpperCase();
+    final text = parts
+        .take(2)
+        .map((e) => e.characters.first)
+        .join()
+        .toUpperCase();
     return Container(
       width: radius * 2,
       height: radius * 2,

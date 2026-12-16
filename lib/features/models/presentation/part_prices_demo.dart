@@ -28,9 +28,9 @@ class PartPricesDemoScreen extends StatefulWidget {
 
 class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
   static const _storage = FlutterSecureStorage();
-  static const _cellWidth = 110.0;
-  static const _stageWidth = 120.0;
-  static const _totalWidth = 130.0;
+  static const _cellWidth = 80.0;
+  static const _stageWidth = 92.0;
+  static const _totalWidth = 100.0;
 
   late final List<Stage> _stages;
   late final List<String> _parts;

@@ -28,15 +28,21 @@ class UsersRepository extends CrudRepository<User> {
 }
 
 final expensesRepositoryProvider = Provider<CrudRepository<Expense>>(
-  (ref) => CrudRepository(ref.watch(apiClientProvider), '/expenses', Expense.fromJson),
+  (ref) => CrudRepository(
+    ref.watch(apiClientProvider),
+    '/expenses',
+    Expense.fromJson,
+  ),
 );
 
 final workersRepositoryProvider = Provider<CrudRepository<Worker>>(
-  (ref) => CrudRepository(ref.watch(apiClientProvider), '/workers', Worker.fromJson),
+  (ref) =>
+      CrudRepository(ref.watch(apiClientProvider), '/workers', Worker.fromJson),
 );
 
 final clientsRepositoryProvider = Provider<CrudRepository<Client>>(
-  (ref) => CrudRepository(ref.watch(apiClientProvider), '/clients', Client.fromJson),
+  (ref) =>
+      CrudRepository(ref.watch(apiClientProvider), '/clients', Client.fromJson),
 );
 
 final activityRepositoryProvider = Provider<CrudRepository<ActivityEntry>>(
@@ -129,15 +135,12 @@ class BatchesRepository {
     ];
   }
 
-  Future<void> addDefect(
-    int batchId,
-    Map<String, dynamic> body,
-    String key,
-  ) => api.post<dynamic>(
-    '/batches/$batchId/defects',
-    data: body,
-    idempotencyKey: key,
-  );
+  Future<void> addDefect(int batchId, Map<String, dynamic> body, String key) =>
+      api.post<dynamic>(
+        '/batches/$batchId/defects',
+        data: body,
+        idempotencyKey: key,
+      );
 
   Future<void> deleteDefect(int id) => api.delete<dynamic>('/defects/$id');
 }
@@ -183,9 +186,8 @@ class SalesRepository {
         data: {'price': price, 'currency': currency},
       );
 
-  Future<Sale> cancel(int id) async => Sale.fromJson(
-    await api.post<Map<String, dynamic>>('/sales/$id/cancel'),
-  );
+  Future<Sale> cancel(int id) async =>
+      Sale.fromJson(await api.post<Map<String, dynamic>>('/sales/$id/cancel'));
 }
 
 final payrollRepositoryProvider = Provider<PayrollRepository>(

@@ -168,18 +168,17 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                 icon: w.stage.icon,
                 iconColor: w.isActive ? w.stage.color : kSkippedStageColor,
                 title: w.fullName,
-                value: earned[w.id] == null || earned[w.id]!.earnedUzs == 0
-                    ? null
-                    : formatSum(earned[w.id]!.earnedUzs),
-                valueColor: const Color(0xFF34C759),
                 subtitle: [
-                  w.stage.position,
+                  [
+                    w.stage.position,
+                    if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
+                    if (!w.isActive && w.firedAt != null)
+                      l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
+                  ].join(' · '),
                   if (earned[w.id] != null && earned[w.id]!.qty > 0)
-                    'bu oy ${groupDigits(earned[w.id]!.qty)} ta',
-                  if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
-                  if (!w.isActive && w.firedAt != null)
-                    l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
-                ].join(' · '),
+                    'Bu oy: ${groupDigits(earned[w.id]!.qty)} ta · '
+                        '${formatSum(earned[w.id]!.earnedUzs)}',
+                ].join('\n'),
                 onTap: readOnly ? null : () => _open(w),
                 onLongPress: readOnly
                     ? null

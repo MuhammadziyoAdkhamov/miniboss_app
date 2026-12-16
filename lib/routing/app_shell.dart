@@ -35,7 +35,15 @@ class AppShell extends ConsumerWidget {
     return PopScope(
       canPop: location == home,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(home);
+        if (didPop) return;
+        // "Yana" ichidagi bo'limdan — avval "Yana" ro'yxatiga.
+        final cur = sectionForLocation(location);
+        final fromMore =
+            !isWide(context) &&
+            cur != null &&
+            menuFor(user.role).more.contains(cur) &&
+            location == cur.path;
+        context.go(fromMore ? '/more' : home);
       },
       child: _content(context, user),
     );
@@ -166,8 +174,26 @@ class SectionScaffold extends ConsumerWidget {
     final readOnly = ref.watch(readOnlyProvider(section));
     final user = ref.watch(currentUserProvider);
     final pick = showFilialPicker && user != null && canPickFilial(user.role);
+    // "Yana" ichidagi bo'limlar va Profilda chapda orqaga strelka: telefonda
+    // pastki menyuda bu bo'lim yo'q, qayerdan kelgani ko'rinib tursin.
+    final menu = user == null ? null : menuFor(user.role);
+    final back =
+        menu != null &&
+            !isWide(context) &&
+            !menu.primary.contains(section) &&
+            section != homeFor(user!.role)
+        ? (menu.more.contains(section) ? '/more' : homeFor(user.role).path)
+        : null;
     return Scaffold(
       appBar: AppBar(
+        leading: back == null
+            ? null
+            : IconButton(
+                tooltip: 'Orqaga',
+                icon: const Icon(CupertinoIcons.back, size: 28),
+                onPressed: () => context.go(back),
+              ),
+        automaticallyImplyLeading: back == null,
         title: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

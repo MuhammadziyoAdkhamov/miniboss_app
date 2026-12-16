@@ -320,9 +320,8 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
         fontSize: AppFont.label,
         fontWeight: FontWeight.w600,
         color: WidgetStateColor.resolveWith(
-          (s) => s.contains(WidgetState.selected)
-              ? Colors.white
-              : palette.accent,
+          (s) =>
+              s.contains(WidgetState.selected) ? Colors.white : palette.accent,
         ),
       ),
       secondaryLabelStyle: const TextStyle(

@@ -12,9 +12,7 @@ String newIdempotencyKey() => _uuid.v4();
 /// Forma kalitini so'rovga biriktiradigan [Options].
 Options idempotent(String key, [Options? base]) {
   final options = base ?? Options();
-  return options.copyWith(
-    extra: {...?options.extra, kIdempotencyExtra: key},
-  );
+  return options.copyWith(extra: {...?options.extra, kIdempotencyExtra: key});
 }
 
 /// Barcha POST so'rovlarga (`/auth/*` dan tashqari) `Idempotency-Key`

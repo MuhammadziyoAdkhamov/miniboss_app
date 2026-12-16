@@ -347,6 +347,7 @@ Future<CutPiece?> _askPiece(BuildContext context, List<String> parts) =>
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
+      useRootNavigator: true,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: _PieceSheet(parts: parts),
@@ -387,10 +388,24 @@ class _PieceSheetState extends State<_PieceSheet> {
     final theme = Theme.of(context);
     final qty = parseIntInput(_qty.text) ?? 0;
     final ready = _partValue.isNotEmpty && _colorValue.isNotEmpty && qty > 0;
-    final partChoices = {...widget.parts, 'Kofta', 'Ishton', 'Butun'}.toList();
+    // Modelda qism bo'lsa — faqat ular; bo'lmasa odatiy nomlar. Katta-kichik
+    // harf farqi bilan takrorlanmaydi.
+    final seen = <String>{};
+    final partChoices = [
+      for (final p
+          in widget.parts.isEmpty
+              ? const ['Kofta', 'Ishton', 'Butun']
+              : widget.parts)
+        if (seen.add(p.trim().toLowerCase())) p.trim(),
+    ];
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         const Text(
           'Bichildi',

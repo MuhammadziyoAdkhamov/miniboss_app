@@ -82,7 +82,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
                   ),
                   false: Padding(
                     padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text('Partiyalar', style: TextStyle(fontSize: 17)),
+                    child: Text('Bichuvlar', style: TextStyle(fontSize: 17)),
                   ),
                 },
                 onValueChanged: (v) => setState(() => _boards = v ?? true),
