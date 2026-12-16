@@ -18,7 +18,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
 import '../../../theme/app_colors.dart';
-import '../../reference/reference_screen.dart';
+import '../../reference/presentation/reference_screen.dart';
+import '../../reference/reference_strings.dart';
 
 /// Profil: ism, rol, filial; parolni o'zgartirish; chiqish (TZ 6.15).
 class ProfileScreen extends ConsumerWidget {
@@ -88,22 +89,22 @@ class ProfileScreen extends ConsumerWidget {
                   ),
               ],
             ),
-          const AppearanceSection(),
-          if (user.role == Role.boss)
+          if (user.role == Role.boss || user.role == Role.headManager)
             GroupSection(
               children: [
                 GroupRow(
                   icon: CupertinoIcons.slider_horizontal_3,
-                  iconColor: AppColors.purple,
-                  title: "Bo'limlar va ma'lumotnomalar",
+                  iconColor: AppColors.indigo,
+                  title: ReferenceStrings.title,
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    CupertinoPageRoute<void>(
                       builder: (_) => const ReferenceScreen(),
                     ),
                   ),
                 ),
               ],
             ),
+          const AppearanceSection(),
           GroupSection(
             children: [
               GroupRow(
