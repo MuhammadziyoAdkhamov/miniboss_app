@@ -3,9 +3,6 @@ abstract final class ReferenceStrings {
   static const title = "Bo'limlar va ma'lumotnomalar";
   static const tabDepartments = "Bo'limlar";
   static const tabCategories = 'Xarajat kategoriyalari';
-  static const demoBanner =
-      "Demo: o'zgarishlar shu qurilmada saqlanadi. "
-      "Server qo'shgach hamma uchun ishlaydi.";
 
   // Bo'limlar.
   static const departmentsTitle = 'Ishlab chiqarish tartibi';

@@ -281,7 +281,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             Text(
-              '${SalesStrings.client}: ${_client?.fullName ?? ''}',
+              '${SalesStrings.client}: ${_client?.fullName ?? SalesStrings.noClient}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -424,7 +424,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Text(
-          '${SalesStrings.client}: ${_client?.fullName ?? ''}',
+          '${SalesStrings.client}: ${_client?.fullName ?? SalesStrings.noClient}',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),

@@ -1,11 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/shared/shared_docs.dart';
 import '../../../core/widgets/color_picker.dart';
+import '../../../core/widgets/paged_list.dart';
 
-/// Bitta rang qatori: nomi va soni (DEMO).
+/// Bitta rang qatori: nomi va soni.
 class StockColorLine {
   const StockColorLine(this.name, this.qty);
 
@@ -23,47 +23,29 @@ class StockColorLine {
   }
 }
 
-/// Model ranglarini qurilmada saqlash (DEMO: serverda rang hali yo'q).
-class StockColorsDemoStore {
-  static const _storage = FlutterSecureStorage();
-
-  static String _key(int modelId) => 'demo_stock_colors_$modelId';
-
-  static Future<List<StockColorLine>> load(int modelId) async {
-    try {
-      final raw = await _storage.read(key: _key(modelId));
-      if (raw == null || raw.isEmpty) return const [];
-      final data = jsonDecode(raw);
+/// Modelning bitta filial omboridagi ranglari.
+final stockColorsProvider = FutureProvider.autoDispose
+    .family<List<StockColorLine>, DocRef>((ref, doc) async {
+      final data = await ref.read(sharedDocsProvider).load(doc);
       if (data is! List) return const [];
       return data
           .map(StockColorLine.fromJson)
           .whereType<StockColorLine>()
           .where((c) => c.qty > 0)
           .toList();
-    } catch (_) {
-      return const [];
-    }
-  }
+    });
 
-  static Future<void> save(int modelId, List<StockColorLine> lines) async {
-    if (lines.isEmpty) {
-      await _storage.delete(key: _key(modelId));
-      return;
-    }
-    await _storage.write(
-      key: _key(modelId),
-      value: jsonEncode(lines.map((c) => c.toJson()).toList()),
-    );
-  }
-}
-
-/// Model qatori ochilganda ko'rinadigan rang bo'limi (DEMO).
-class StockColorsSection extends StatefulWidget {
+/// Model qatori ochilganda ko'rinadigan rang bo'limi.
+///
+/// "Hammasi" tanlangan bo'lsa filiallar ranglari qo'shib ko'rsatiladi,
+/// kiritish uchun bitta filial tanlanadi.
+class StockColorsSection extends ConsumerWidget {
   const StockColorsSection({
     super.key,
     required this.modelId,
     required this.modelName,
     required this.qty,
+    required this.filialIds,
     required this.readOnly,
     this.color,
   });
@@ -74,45 +56,54 @@ class StockColorsSection extends StatefulWidget {
   /// Modelning o'z rangi (bo'lsa): ajratilmagan qoldiq shu nomda ko'rinadi.
   final String? color;
   final int qty;
+
+  /// Shu son qaysi filial(lar) omboridan.
+  final List<int> filialIds;
   final bool readOnly;
 
-  @override
-  State<StockColorsSection> createState() => _StockColorsSectionState();
-}
-
-class _StockColorsSectionState extends State<StockColorsSection> {
-  List<StockColorLine>? _lines;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final lines = await StockColorsDemoStore.load(widget.modelId);
-    if (mounted) setState(() => _lines = lines);
-  }
-
-  Future<void> _edit() async {
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    DocRef doc,
+    List<StockColorLine> lines,
+  ) async {
     final result = await showModalBottomSheet<List<StockColorLine>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _ColorsSheet(
-        modelName: widget.modelName,
-        maxQty: widget.qty,
-        initial: _lines ?? const [],
+        modelName: modelName,
+        maxQty: qty,
+        initial: lines,
       ),
     );
-    if (result == null) return;
-    await StockColorsDemoStore.save(widget.modelId, result);
-    if (mounted) setState(() => _lines = result);
+    if (result == null || !context.mounted) return;
+    await runAction(
+      context,
+      () => ref.read(sharedDocsProvider).save(doc, [
+        for (final c in result) c.toJson(),
+      ]),
+    );
+    ref.invalidate(stockColorsProvider(doc));
   }
 
   @override
-  Widget build(BuildContext context) {
-    final lines = _lines;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = [
+      for (final f in filialIds)
+        docRef('stock_colors', entityId: modelId, filialId: f),
+    ];
+    final values = [for (final d in docs) ref.watch(stockColorsProvider(d))];
+    final failed = values.any((v) => v.hasError);
+    final byName = <String, int>{};
+    for (final v in values) {
+      for (final c in v.value ?? const <StockColorLine>[]) {
+        byName[c.name] = (byName[c.name] ?? 0) + c.qty;
+      }
+    }
+    final lines = values.any((v) => v.isLoading)
+        ? null
+        : [for (final e in byName.entries) StockColorLine(e.key, e.value)];
     final theme = Theme.of(context);
     if (lines == null) {
       return const Padding(
@@ -121,14 +112,14 @@ class _StockColorsSectionState extends State<StockColorsSection> {
       );
     }
     final used = lines.fold<int>(0, (a, c) => a + c.qty);
-    final rest = widget.qty - used;
+    final rest = qty - used;
     final shown = [
       ...lines,
       if (rest > 0 || lines.isEmpty)
         StockColorLine(
-          (widget.color ?? '').trim().isEmpty
+          (color ?? '').trim().isEmpty
               ? 'Rangsiz'
-              : widget.color!.trim(),
+              : color!.trim(),
           rest,
         ),
     ];
@@ -139,15 +130,9 @@ class _StockColorsSectionState extends State<StockColorsSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                'Ranglar',
-                style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
-              ),
-              const SizedBox(width: 8),
-              const DemoBadge(),
-            ],
+          Text(
+            'Ranglar',
+            style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
           ),
           const SizedBox(height: 4),
           for (final c in shown)
@@ -168,7 +153,9 @@ class _StockColorsSectionState extends State<StockColorsSection> {
                 ],
               ),
             ),
-          if (!widget.readOnly)
+          if (failed)
+            const Text("Ranglar o'qilmadi", style: TextStyle(fontSize: 15)),
+          if (!readOnly && !failed && docs.length == 1)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -176,37 +163,12 @@ class _StockColorsSectionState extends State<StockColorsSection> {
                   minimumSize: const Size(48, 48),
                   textStyle: const TextStyle(fontSize: 15),
                 ),
-                onPressed: _edit,
+                onPressed: () => _edit(context, ref, docs.single, lines),
                 icon: const Icon(Icons.palette_outlined),
                 label: const Text('Ranglarni kiritish'),
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// Kichik to'q sariq "Demo" belgisi.
-class DemoBadge extends StatelessWidget {
-  const DemoBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange),
-      ),
-      child: const Text(
-        'Demo',
-        style: TextStyle(
-          fontSize: 13,
-          color: Colors.deepOrange,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
@@ -288,19 +250,9 @@ class _ColorsSheetState extends State<_ColorsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.modelName,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const DemoBadge(),
-              ],
+            Text(
+              widget.modelName,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(

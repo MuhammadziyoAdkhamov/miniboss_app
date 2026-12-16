@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/auth/session.dart';
 import 'core/settings/app_settings.dart';
+import 'core/shared/shared_docs.dart';
+import 'core/widgets/color_picker.dart';
 import 'core/widgets/ios_kit.dart';
 import 'l10n/app_localizations.dart';
 import 'routing/app_router.dart';
@@ -17,6 +22,11 @@ class TikuvApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final settings = ref.watch(settingsProvider);
+    // Kirilganda (yoki foydalanuvchi almashganda) umumiy ranglar olinadi.
+    ref.listen(currentUserProvider.select((u) => u?.id), (_, id) {
+      if (id == null) return;
+      unawaited(ColorPalette.instance.attach(ref.read(sharedDocsProvider)));
+    });
     final dark = settings.theme != AppThemeMode.light;
     return MaterialApp.router(
       onGenerateTitle: (c) => AppL10n.of(c).appTitle,

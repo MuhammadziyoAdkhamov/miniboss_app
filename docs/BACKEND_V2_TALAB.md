@@ -2,7 +2,14 @@
 
 Sana: 16.12.2026. Asos: `docs/TZ_v2_2026-12-16.txt` ("2-versiya qo'shimchalari") va jonli spec `docs/openapi.json` (66 yo'l).
 
-Ilovada quyidagi qismlar **DEMO** bo'lib ishlaydi: ma'lumot faqat telefonda saqlanadi va ekranda "Demo" belgisi turadi. API tayyor bo'lgach, Flutter tomonda faqat repository almashtiriladi.
+**Holat (16.12.2026, serverga qo'yildi, migratsiya `a1f4c8e2b905`):**
+
+- `GET/PUT /shared/{scope}?entity_id=&filial_id=`, body `{value, version}`, eski versiya 409 `VERSION_CONFLICT`. Scope: `expense_categories`, `departments`, `color_palette`, `part_prices`, `cut_pieces`, `stock_colors`. Ilova endi shu yerda saqlaydi, hamma telefonda bir xil.
+- `sales.client_id` ixtiyoriy (mijozsiz sotuv). Takror model nomi 409 `MODEL_EXISTS`.
+- Bosh manager: xomashyo, xarajat, ombor o'z filialida yozadi, hamma filialni ko'radi; statistika ochiq. Yordamchi: faqat o'z filiali statistikasi. Tannarx va foyda faqat Boshliqda.
+- Sotuv avval sotuvchining o'z qo'lidagi tovardan, keyin filial omboridan yechadi (10-band hal bo'lgan).
+
+**Hali yo'q:** qism narxlari ish haqiga ta'sir qilmaydi (1-, 2-band), "Tuzatishga" braki faqat izohda (4-band).
 
 Umumiy qoidalar hozirgidek qoladi: `/api/v1`, JWT, `Idempotency-Key`, xato `{code, message, params}`, filial ko'rish qoidalari, pul — butun so'm.
 

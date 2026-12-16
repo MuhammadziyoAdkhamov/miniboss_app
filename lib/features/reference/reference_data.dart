@@ -1,16 +1,13 @@
 /// "Bo'limlar va ma'lumotnomalar" (TZ 2-versiya, 14-ekran) ma'lumotlari.
 ///
-/// DEMO: serverda hali yo'q (kategoriyalar, bo'limlar sozlamasi). Qurilmada
-/// saqlanadi; backend qo'shgach shu provayderlar API ga ulanadi.
+/// Serverda saqlanadi (`/shared/...`), hamma telefonda bir xil.
 library;
-
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/domain/stage.dart';
+import '../../core/shared/shared_docs.dart';
 
 /// Xarajat turi (TZ 2-versiya, 8-band).
 enum ExpenseKind {
@@ -65,7 +62,7 @@ class ExpenseCategories {
   static const defaults = ExpenseCategories(_defaultCategories);
 }
 
-/// Bitta bo'lim sozlamasi (demo): ko'rinadigan nom va faolligi.
+/// Bitta bo'lim sozlamasi: ko'rinadigan nom va faolligi.
 @immutable
 class DepartmentSetting {
   const DepartmentSetting({
@@ -99,85 +96,58 @@ List<DepartmentSetting> _defaultDepartments() => [
   for (final s in Stage.values) DepartmentSetting(stage: s, name: s.title),
 ];
 
-/// Qurilmadagi saqlash joyi (flutter_secure_storage, JSON).
-class ReferenceStorage {
-  ReferenceStorage([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
-
-  static const _categoriesKey = 'ref_expense_categories';
-  static const _departmentsKey = 'ref_departments';
-
-  final FlutterSecureStorage _storage;
-
-  Future<ExpenseCategories> loadCategories() async {
-    try {
-      final raw = await _storage.read(key: _categoriesKey);
-      if (raw == null) return ExpenseCategories.defaults;
-      return ExpenseCategories.fromJson(
-        (jsonDecode(raw) as Map).cast<String, Object?>(),
+List<DepartmentSetting> _parseDepartments(Object? raw) {
+  if (raw is! List || raw.isEmpty) return _defaultDepartments();
+  final list = [for (final e in raw) (e as Map).cast<String, Object?>()];
+  final byStage = <Stage, DepartmentSetting>{};
+  for (final m in list) {
+    final s = Stage.tryParse(m['stage'] as String?);
+    if (s == null) continue;
+    byStage[s] = DepartmentSetting(
+      stage: s,
+      name: (m['name'] as String?) ?? s.title,
+      isActive: (m['active'] as bool?) ?? true,
+    );
+  }
+  // Tartib saqlanadi; yangi bosqich bo'lsa oxiriga (Upakovkadan oldin).
+  final ordered = [
+    for (final m in list) ?byStage[Stage.tryParse(m['stage'] as String?)],
+  ];
+  for (final s in Stage.values) {
+    if (!byStage.containsKey(s)) {
+      ordered.insert(
+        ordered.length - (ordered.isNotEmpty ? 1 : 0),
+        DepartmentSetting(stage: s, name: s.title),
       );
-    } on Object catch (e) {
-      debugPrint("Kategoriyalarni o'qib bo'lmadi: $e");
-      return ExpenseCategories.defaults;
     }
   }
-
-  Future<void> saveCategories(ExpenseCategories c) =>
-      _storage.write(key: _categoriesKey, value: jsonEncode(c.toJson()));
-
-  Future<List<DepartmentSetting>> loadDepartments() async {
-    try {
-      final raw = await _storage.read(key: _departmentsKey);
-      if (raw == null) return _defaultDepartments();
-      final list = (jsonDecode(raw) as List).cast<Map<String, Object?>>();
-      final byStage = <Stage, DepartmentSetting>{};
-      for (final m in list) {
-        final s = Stage.tryParse(m['stage'] as String?);
-        if (s == null) continue;
-        byStage[s] = DepartmentSetting(
-          stage: s,
-          name: (m['name'] as String?) ?? s.title,
-          isActive: (m['active'] as bool?) ?? true,
-        );
-      }
-      // Tartib saqlanadi; yangi bosqich bo'lsa oxiriga (Upakovkadan oldin).
-      final ordered = [
-        for (final m in list) ?byStage[Stage.tryParse(m['stage'] as String?)],
-      ];
-      for (final s in Stage.values) {
-        if (!byStage.containsKey(s)) {
-          ordered.insert(
-            ordered.length - (ordered.isNotEmpty ? 1 : 0),
-            DepartmentSetting(stage: s, name: s.title),
-          );
-        }
-      }
-      return ordered;
-    } on Object catch (e) {
-      debugPrint("Bo'limlarni o'qib bo'lmadi: $e");
-      return _defaultDepartments();
-    }
-  }
-
-  Future<void> saveDepartments(List<DepartmentSetting> list) => _storage.write(
-    key: _departmentsKey,
-    value: jsonEncode([for (final d in list) d.toJson()]),
-  );
+  return ordered;
 }
 
-final referenceStorageProvider = Provider<ReferenceStorage>(
-  (ref) => ReferenceStorage(),
-);
-
-/// Xarajat kategoriyalari (demo, qurilmada).
+/// Xarajat kategoriyalari.
 class ExpenseCategoriesNotifier extends AsyncNotifier<ExpenseCategories> {
   @override
-  Future<ExpenseCategories> build() =>
-      ref.read(referenceStorageProvider).loadCategories();
+  Future<ExpenseCategories> build() async {
+    final docs = ref.read(sharedDocsProvider);
+    final value = await docs.load(
+      _doc,
+      legacy: docs.legacyKey('ref_expense_categories'),
+    );
+    return value is Map
+        ? ExpenseCategories.fromJson(value.cast<String, Object?>())
+        : ExpenseCategories.defaults;
+  }
+
+  static final _doc = docRef('expense_categories');
 
   Future<void> _set(ExpenseCategories c) async {
-    state = AsyncData(c);
-    await ref.read(referenceStorageProvider).saveCategories(c);
+    try {
+      await ref.read(sharedDocsProvider).save(_doc, c.toJson());
+      state = AsyncData(c);
+    } on Object {
+      ref.invalidateSelf();
+      rethrow;
+    }
   }
 
   Future<void> add(ExpenseKind kind, String name) async {
@@ -212,15 +182,28 @@ final expenseCategoriesProvider =
       ExpenseCategoriesNotifier.new,
     );
 
-/// Bo'limlar sozlamasi (demo, qurilmada): nom, tartib, faollik.
+/// Bo'limlar sozlamasi: nom, tartib, faollik.
 class DepartmentsNotifier extends AsyncNotifier<List<DepartmentSetting>> {
   @override
-  Future<List<DepartmentSetting>> build() =>
-      ref.read(referenceStorageProvider).loadDepartments();
+  Future<List<DepartmentSetting>> build() async {
+    final docs = ref.read(sharedDocsProvider);
+    return _parseDepartments(
+      await docs.load(_doc, legacy: docs.legacyKey('ref_departments')),
+    );
+  }
+
+  static final _doc = docRef('departments');
 
   Future<void> _set(List<DepartmentSetting> list) async {
-    state = AsyncData(List.unmodifiable(list));
-    await ref.read(referenceStorageProvider).saveDepartments(list);
+    try {
+      await ref.read(sharedDocsProvider).save(_doc, [
+        for (final d in list) d.toJson(),
+      ]);
+      state = AsyncData(List.unmodifiable(list));
+    } on Object {
+      ref.invalidateSelf();
+      rethrow;
+    }
   }
 
   Future<void> rename(Stage stage, String name) async {

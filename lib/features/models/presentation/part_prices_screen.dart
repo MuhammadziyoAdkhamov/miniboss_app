@@ -1,33 +1,29 @@
 /// Model narx jadvali: bo'lim (bosqich) × qism (TZ 2-versiya, 3-band).
-///
-/// DEMO: serverda faqat bosqich narxi (`ModelStage.priceUzs`) va qismlar
-/// ro'yxati bor, qism bo'yicha narx yo'q. Jadval qurilmada
-/// (`demo_part_prices_<modelId>` kalitida JSON) saqlanadi.
 library;
-
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/stage.dart';
 import '../../../core/format/money.dart';
+import '../../../core/shared/shared_docs.dart';
+import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../domain/garment_model.dart';
 
-/// Bitta model uchun qism narxlari jadvali (demo).
-class PartPricesDemoScreen extends StatefulWidget {
-  const PartPricesDemoScreen({super.key, required this.model});
+/// Bitta model uchun qism narxlari jadvali.
+class PartPricesScreen extends ConsumerStatefulWidget {
+  const PartPricesScreen({super.key, required this.model});
 
   final GarmentModel model;
 
   @override
-  State<PartPricesDemoScreen> createState() => _PartPricesDemoScreenState();
+  ConsumerState<PartPricesScreen> createState() => _PartPricesScreenState();
 }
 
-class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
-  static const _storage = FlutterSecureStorage();
+class _PartPricesScreenState extends ConsumerState<PartPricesScreen> {
   static const _cellWidth = 80.0;
   static const _stageWidth = 92.0;
   static const _totalWidth = 100.0;
@@ -40,7 +36,10 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
   bool _loading = true;
   bool _saving = false;
 
-  String get _key => 'demo_part_prices_${widget.model.id}';
+  /// O'qib bo'lmadi: bo'sh jadval saqlanib ketmasin.
+  Object? _error;
+
+  DocRef get _doc => docRef('part_prices', entityId: widget.model.id);
 
   @override
   void initState() {
@@ -60,9 +59,13 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
 
   Future<void> _load() async {
     try {
-      final raw = await _storage.read(key: _key);
-      if (raw != null && raw.isNotEmpty) {
-        final data = jsonDecode(raw) as Map<String, dynamic>;
+      final docs = ref.read(sharedDocsProvider);
+      final data = await docs.load(
+        _doc,
+        legacy: docs.legacyKey('demo_part_prices_${widget.model.id}'),
+      );
+      if (!mounted) return;
+      if (data is Map) {
         for (final s in _stages) {
           final row = data[s.api];
           if (row is! Map) continue;
@@ -72,8 +75,9 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
           }
         }
       }
-    } on Object {
-      // Buzilgan yozuv: bo'sh jadval bilan davom etamiz.
+      _error = null;
+    } on Object catch (e) {
+      _error = e;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -88,14 +92,10 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
       for (final s in _stages) s.api: {for (final p in _parts) p: _cell(s, p)},
     };
     try {
-      await _storage.write(key: _key, value: jsonEncode(data));
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Telefonda saqlandi')));
-    } on Object {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Saqlab bo\'lmadi')));
+      await ref.read(sharedDocsProvider).save(_doc, data);
+      if (mounted) showSnack(context, 'Saqlandi');
+    } on Object catch (e) {
+      if (mounted) showFailure(context, e);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -119,21 +119,21 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Qism narxlari'),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: _DemoBadge()),
-        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? ErrorState(
+              error: _error!,
+              onRetry: () {
+                setState(() => _loading = true);
+                _load();
+              },
+            )
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 Text(widget.model.name, style: theme.textTheme.titleLarge),
-                const SizedBox(height: 6),
-                const Text(
-                  'Serverga ulanmagan, telefonda saqlanadi',
-                  style: TextStyle(fontSize: 15, color: Colors.orange),
-                ),
                 const SizedBox(height: 16),
                 if (_stages.isEmpty)
                   const Text('Modelda yoqilgan bo\'lim yo\'q', style: body)
@@ -227,7 +227,7 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
               minimumSize: const Size.fromHeight(52),
               textStyle: const TextStyle(fontSize: 17),
             ),
-            onPressed: _saving || _loading || _stages.isEmpty ? null : _save,
+            onPressed: _saving || _loading || _error != null || _stages.isEmpty ? null : _save,
             child: _saving
                 ? const SizedBox(
                     width: 22,
@@ -240,28 +240,4 @@ class _PartPricesDemoScreenState extends State<PartPricesDemoScreen> {
       ),
     );
   }
-}
-
-/// To'q sariq "Demo" belgisi.
-class _DemoBadge extends StatelessWidget {
-  const _DemoBadge();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.orange,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: const Text(
-        'Demo',
-        style: TextStyle(
-          fontSize: 15,
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ),
-  );
 }

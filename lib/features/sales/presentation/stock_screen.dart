@@ -14,7 +14,7 @@ import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
 import 'handover.dart';
-import 'stock_colors_demo.dart';
+import 'stock_colors.dart';
 
 /// Model bo'yicha jamlangan qoldiq.
 class _ModelStock {
@@ -172,7 +172,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                       '${filials[e.key] ?? '#${e.key}'}: ${e.value}',
                                 )
                                 .join(' · ');
-                            // Bosilganda ochiladi: ranglar (demo) va harakatlar.
+                            // Bosilganda ochiladi: ranglar va harakatlar.
                             return ExpansionTile(
                               key: PageStorageKey('stock_model_${m.modelId}'),
                               minTileHeight: 64,
@@ -203,6 +203,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                   modelId: m.modelId,
                                   modelName: m.modelName,
                                   qty: m.qty,
+                                  filialIds: m.byFilial.keys.toList(),
                                   readOnly: readOnly,
                                   color: modelColors[m.modelId],
                                 ),

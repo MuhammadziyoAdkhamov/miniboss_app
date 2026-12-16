@@ -1735,7 +1735,7 @@ as int?,
 /// @nodoc
 mixin _$Sale {
 
- int get id; int get clientId; String? get clientName; String get date; int get totalUzs; String get status; String? get note; List<SaleItem> get items; int? get costUzs; int? get profitUzs; String? get cancelledAt;
+ int get id; int? get clientId; String? get clientName; String get date; int get totalUzs; String get status; String? get note; List<SaleItem> get items; int? get costUzs; int? get profitUzs; String? get cancelledAt;
 /// Create a copy of Sale
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1773,7 +1773,7 @@ abstract mixin class $SaleCopyWith<$Res>  {
   factory $SaleCopyWith(Sale value, $Res Function(Sale) _then) = _$SaleCopyWithImpl;
 @useResult
 $Res call({
- int id, int clientId, String? clientName, String date, int totalUzs, String status, String? note, List<SaleItem> items, int? costUzs, int? profitUzs, String? cancelledAt
+ int id, int? clientId, String? clientName, String date, int totalUzs, String status, String? note, List<SaleItem> items, int? costUzs, int? profitUzs, String? cancelledAt
 });
 
 
@@ -1790,11 +1790,11 @@ class _$SaleCopyWithImpl<$Res>
 
 /// Create a copy of Sale
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? clientId = null,Object? clientName = freezed,Object? date = null,Object? totalUzs = null,Object? status = null,Object? note = freezed,Object? items = null,Object? costUzs = freezed,Object? profitUzs = freezed,Object? cancelledAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? clientId = freezed,Object? clientName = freezed,Object? date = null,Object? totalUzs = null,Object? status = null,Object? note = freezed,Object? items = null,Object? costUzs = freezed,Object? profitUzs = freezed,Object? cancelledAt = freezed,}) {
   return _then(Sale(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,clientId: null == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
-as int,clientName: freezed == clientName ? _self.clientName : clientName // ignore: cast_nullable_to_non_nullable
+as int,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as int?,clientName: freezed == clientName ? _self.clientName : clientName // ignore: cast_nullable_to_non_nullable
 as String?,date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,totalUzs: null == totalUzs ? _self.totalUzs : totalUzs // ignore: cast_nullable_to_non_nullable
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -1888,7 +1888,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  int clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  int? clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Sale() when $default != null:
 return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalUzs,_that.status,_that.note,_that.items,_that.costUzs,_that.profitUzs,_that.cancelledAt);case _:
@@ -1909,7 +1909,7 @@ return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalU
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  int clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  int? clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)  $default,) {final _that = this;
 switch (_that) {
 case _Sale():
 return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalUzs,_that.status,_that.note,_that.items,_that.costUzs,_that.profitUzs,_that.cancelledAt);case _:
@@ -1929,7 +1929,7 @@ return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalU
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  int clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  int? clientId,  String? clientName,  String date,  int totalUzs,  String status,  String? note,  List<SaleItem> items,  int? costUzs,  int? profitUzs,  String? cancelledAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Sale() when $default != null:
 return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalUzs,_that.status,_that.note,_that.items,_that.costUzs,_that.profitUzs,_that.cancelledAt);case _:
@@ -1944,11 +1944,11 @@ return $default(_that.id,_that.clientId,_that.clientName,_that.date,_that.totalU
 @JsonSerializable()
 
 class _Sale extends Sale {
-  const _Sale({required this.id, required this.clientId, this.clientName, required this.date, required this.totalUzs, required this.status, this.note,  List<SaleItem> items = const [], this.costUzs, this.profitUzs, this.cancelledAt}): _items = items,super._();
+  const _Sale({required this.id, this.clientId, this.clientName, required this.date, required this.totalUzs, required this.status, this.note,  List<SaleItem> items = const [], this.costUzs, this.profitUzs, this.cancelledAt}): _items = items,super._();
   factory _Sale.fromJson(Map<String, dynamic> json) => _$SaleFromJson(json);
 
 @override final  int id;
-@override final  int clientId;
+@override final  int? clientId;
 @override final  String? clientName;
 @override final  String date;
 @override final  int totalUzs;
@@ -2000,7 +2000,7 @@ abstract mixin class _$SaleCopyWith<$Res> implements $SaleCopyWith<$Res> {
   factory _$SaleCopyWith(_Sale value, $Res Function(_Sale) _then) = __$SaleCopyWithImpl;
 @override @useResult
 $Res call({
- int id, int clientId, String? clientName, String date, int totalUzs, String status, String? note, List<SaleItem> items, int? costUzs, int? profitUzs, String? cancelledAt
+ int id, int? clientId, String? clientName, String date, int totalUzs, String status, String? note, List<SaleItem> items, int? costUzs, int? profitUzs, String? cancelledAt
 });
 
 
@@ -2017,11 +2017,11 @@ class __$SaleCopyWithImpl<$Res>
 
 /// Create a copy of Sale
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? clientId = null,Object? clientName = freezed,Object? date = null,Object? totalUzs = null,Object? status = null,Object? note = freezed,Object? items = null,Object? costUzs = freezed,Object? profitUzs = freezed,Object? cancelledAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? clientId = freezed,Object? clientName = freezed,Object? date = null,Object? totalUzs = null,Object? status = null,Object? note = freezed,Object? items = null,Object? costUzs = freezed,Object? profitUzs = freezed,Object? cancelledAt = freezed,}) {
   return _then(_Sale(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as int,clientId: null == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
-as int,clientName: freezed == clientName ? _self.clientName : clientName // ignore: cast_nullable_to_non_nullable
+as int,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as int?,clientName: freezed == clientName ? _self.clientName : clientName // ignore: cast_nullable_to_non_nullable
 as String?,date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,totalUzs: null == totalUzs ? _self.totalUzs : totalUzs // ignore: cast_nullable_to_non_nullable
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable

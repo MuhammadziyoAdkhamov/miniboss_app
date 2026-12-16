@@ -29,7 +29,7 @@ Future<bool> cancelSale(BuildContext context, WidgetRef ref, Sale s) async {
     context,
     title: SalesStrings.saleCancelTitle,
     body: SalesStrings.saleCancelBody(
-      s.clientName ?? '#${s.clientId}',
+      s.clientName ?? SalesStrings.noClient,
       formatSum(s.totalUzs),
     ),
     confirmLabel: SalesStrings.saleCancel,
@@ -82,7 +82,7 @@ class SalesList extends ConsumerWidget {
             ? null
             : () => showActionsSheet(
                 context,
-                title: s.clientName,
+                title: s.clientName ?? SalesStrings.noClient,
                 actions: [
                   LongPressAction(
                     label: SalesStrings.saleCancel,
@@ -124,7 +124,7 @@ class SaleTile extends StatelessWidget {
       iconColor: s.isCancelled
           ? kSkippedStageColor
           : sectionColor(AppSection.sales),
-      title: s.clientName ?? '#${s.clientId}',
+      title: s.clientName ?? SalesStrings.noClient,
       subtitle: money.isEmpty ? sub : '$sub\n$money',
       value: formatSum(s.totalUzs),
       valueColor: s.isCancelled
@@ -181,7 +181,7 @@ class SaleDetailScreen extends ConsumerWidget {
             children: [
               ListTile(
                 title: Text(
-                  s.clientName ?? '#${s.clientId}',
+                  s.clientName ?? SalesStrings.noClient,
                   style: theme.textTheme.titleLarge,
                 ),
                 subtitle: Text(

@@ -1,8 +1,7 @@
 /// "Bo'limlar va ma'lumotnomalar" (TZ 2-versiya, 14-ekran).
 ///
-/// DEMO: o'zgarishlar shu qurilmada saqlanadi (backend qo'shgach API ga
-/// ulanadi). Bo'limlarni Boshliq va Bosh menejer, xarajat kategoriyalarini
-/// faqat Boshliq o'zgartiradi.
+/// Serverda saqlanadi. Bo'limlarni Boshliq va Bosh menejer, xarajat
+/// kategoriyalarini faqat Boshliq o'zgartiradi.
 library;
 
 import 'dart:async';
@@ -19,6 +18,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/ios_kit.dart'
     show AppButton, AppButtonKind, GroupRow, GroupSection, PageList, askText;
+import '../../../core/widgets/paged_list.dart' show runAction;
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
 import '../../../theme/tokens.dart';
@@ -105,41 +105,6 @@ class _SegmentLabel extends StatelessWidget {
   );
 }
 
-/// Yuqoridagi ogohlantirish: hozircha demo, qurilmada saqlanadi.
-class _DemoBanner extends StatelessWidget {
-  const _DemoBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.appPalette;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.lg),
-      decoration: BoxDecoration(
-        color: p.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(CupertinoIcons.info_circle_fill, color: p.accent, size: 26),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Text(
-              ReferenceStrings.demoBanner,
-              style: TextStyle(
-                fontSize: AppFont.body,
-                height: 1.3,
-                color: p.text,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Ro'yxat ostidagi kulrang izoh.
 class _Note extends StatelessWidget {
   const _Note(this.text);
@@ -177,7 +142,6 @@ class _DepartmentsTab extends ConsumerWidget {
       onRetry: () => ref.invalidate(departmentsProvider),
       data: (list) => PageList(
         children: [
-          const _DemoBanner(),
           GroupSection(
             title: ReferenceStrings.departmentsTitle,
             children: [
@@ -293,12 +257,12 @@ class _DepartmentRow extends ConsumerWidget {
           _MoveButton(
             icon: CupertinoIcons.arrow_up,
             tooltip: ReferenceStrings.moveUp,
-            onPressed: canMoveUp ? () => _move(ref, -1) : null,
+            onPressed: canMoveUp ? () => _move(context, ref, -1) : null,
           ),
           _MoveButton(
             icon: CupertinoIcons.arrow_down,
             tooltip: ReferenceStrings.moveDown,
-            onPressed: canMoveDown ? () => _move(ref, 1) : null,
+            onPressed: canMoveDown ? () => _move(context, ref, 1) : null,
           ),
           const SizedBox(width: AppSpace.xs),
         ],
@@ -306,8 +270,11 @@ class _DepartmentRow extends ConsumerWidget {
     );
   }
 
-  void _move(WidgetRef ref, int delta) => unawaited(
-    ref.read(departmentsProvider.notifier).move(setting.stage, delta),
+  void _move(BuildContext context, WidgetRef ref, int delta) => unawaited(
+    runAction(
+      context,
+      () => ref.read(departmentsProvider.notifier).move(setting.stage, delta),
+    ),
   );
 
   void _showActions(BuildContext context, WidgetRef ref) {
@@ -329,12 +296,22 @@ class _DepartmentRow extends ConsumerWidget {
                     label: ReferenceStrings.deactivate,
                     icon: CupertinoIcons.pause_circle,
                     destructive: true,
-                    onTap: () => unawaited(notifier.setActive(d.stage, false)),
+                    onTap: () => unawaited(
+                      runAction(
+                        context,
+                        () => notifier.setActive(d.stage, false),
+                      ),
+                    ),
                   )
                 : LongPressAction(
                     label: ReferenceStrings.activate,
                     icon: CupertinoIcons.play_circle,
-                    onTap: () => unawaited(notifier.setActive(d.stage, true)),
+                    onTap: () => unawaited(
+                      runAction(
+                        context,
+                        () => notifier.setActive(d.stage, true),
+                      ),
+                    ),
                   ),
         ],
       ),
@@ -354,7 +331,8 @@ class _DepartmentRow extends ConsumerWidget {
     );
     final name = r?.trim() ?? '';
     if (name.isEmpty || name == setting.name) return;
-    await notifier.rename(setting.stage, name);
+    if (!context.mounted) return;
+    await runAction(context, () => notifier.rename(setting.stage, name));
   }
 }
 
@@ -401,7 +379,6 @@ class _CategoriesTab extends ConsumerWidget {
       onRetry: () => ref.invalidate(expenseCategoriesProvider),
       data: (cats) => PageList(
         children: [
-          const _DemoBanner(),
           for (final kind in ExpenseKind.values)
             _CategoryGroup(kind: kind, names: cats.of(kind), canEdit: canEdit),
           _Note(
@@ -505,7 +482,8 @@ class _CategoryGroup extends ConsumerWidget {
       if (context.mounted) showSnack(context, ReferenceStrings.categoryExists);
       return;
     }
-    await notifier.add(kind, name);
+    if (!context.mounted) return;
+    await runAction(context, () => notifier.add(kind, name));
   }
 
   Future<void> _edit(
@@ -526,7 +504,8 @@ class _CategoryGroup extends ConsumerWidget {
       if (context.mounted) showSnack(context, ReferenceStrings.categoryExists);
       return;
     }
-    await notifier.rename(kind, from, name);
+    if (!context.mounted) return;
+    await runAction(context, () => notifier.rename(kind, from, name));
   }
 
   Future<void> _delete(
@@ -542,6 +521,7 @@ class _CategoryGroup extends ConsumerWidget {
       confirmLabel: ReferenceStrings.delete,
       destructive: true,
     );
-    if (ok) await notifier.remove(kind, name);
+    if (!ok || !context.mounted) return;
+    await runAction(context, () => notifier.remove(kind, name));
   }
 }

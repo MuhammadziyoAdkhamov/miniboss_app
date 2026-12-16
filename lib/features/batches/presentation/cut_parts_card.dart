@@ -1,23 +1,17 @@
 /// Bichuv natijasi qism va rang bo'yicha (TZ 2-versiya, 4- va 7-band).
-///
-/// DEMO: serverda qism va rang hali yo'q. Yozuvlar qurilmada (partiya
-/// bo'yicha) saqlanadi; backend `POST /work-orders/{id}/done` ga `part` va
-/// `color` qo'shgach shu blok API ga ulanadi. Hujjat:
-/// `docs/BACKEND_V2_TALAB.md`.
 library;
-
-import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../../core/format/money.dart';
+import '../../../core/shared/shared_docs.dart';
 import '../../../core/widgets/color_picker.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
+import '../../../core/widgets/paged_list.dart';
 import '../../models/domain/garment_model.dart';
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
@@ -40,31 +34,6 @@ class CutPiece {
   Map<String, Object?> toJson() => {'part': part, 'color': color, 'qty': qty};
 }
 
-class _CutStore {
-  static const _storage = FlutterSecureStorage();
-
-  static String _key(int batchId) => 'demo_cut_parts_$batchId';
-
-  static Future<List<CutPiece>> load(int batchId) async {
-    try {
-      final raw = await _storage.read(key: _key(batchId));
-      if (raw == null) return const [];
-      return [
-        for (final e in (jsonDecode(raw) as List))
-          CutPiece.fromJson((e as Map).cast<String, Object?>()),
-      ];
-    } on Object catch (e) {
-      debugPrint("Demo qism/rang o'qilmadi: $e");
-      return const [];
-    }
-  }
-
-  static Future<void> save(int batchId, List<CutPiece> list) => _storage.write(
-    key: _key(batchId),
-    value: jsonEncode([for (final p in list) p.toJson()]),
-  );
-}
-
 final cutPiecesProvider = AsyncNotifierProvider.autoDispose
     .family<CutPiecesNotifier, List<CutPiece>, int>(CutPiecesNotifier.new);
 
@@ -74,11 +43,31 @@ class CutPiecesNotifier extends AsyncNotifier<List<CutPiece>> {
   final int batchId;
 
   @override
-  Future<List<CutPiece>> build() => _CutStore.load(batchId);
+  Future<List<CutPiece>> build() async {
+    final docs = ref.read(sharedDocsProvider);
+    final value = await docs.load(
+      _doc,
+      legacy: docs.legacyKey('demo_cut_parts_$batchId'),
+    );
+    return [
+      for (final e in (value as List<Object?>? ?? const []))
+        CutPiece.fromJson((e as Map).cast<String, Object?>()),
+    ];
+  }
+
+  DocRef get _doc => docRef('cut_pieces', entityId: batchId);
 
   Future<void> _set(List<CutPiece> list) async {
-    state = AsyncData(List.unmodifiable(list));
-    await _CutStore.save(batchId, list);
+    try {
+      await ref.read(sharedDocsProvider).save(_doc, [
+        for (final p in list) p.toJson(),
+      ]);
+      state = AsyncData(List.unmodifiable(list));
+    } on Object {
+      // Boshqa telefon o'zgartirgan bo'lishi mumkin: yangisi o'qiladi.
+      ref.invalidateSelf();
+      rethrow;
+    }
   }
 
   Future<void> add(CutPiece p) => _set([...?state.value, p]);
@@ -112,7 +101,11 @@ class CutPartsCard extends ConsumerWidget {
     Future<void> add() async {
       final p = await _askPiece(context, parts);
       if (p != null) {
-        await ref.read(cutPiecesProvider(batch.id).notifier).add(p);
+        if (!context.mounted) return;
+        await runAction(
+          context,
+          () => ref.read(cutPiecesProvider(batch.id).notifier).add(p),
+        );
       }
     }
 
@@ -124,35 +117,9 @@ class CutPartsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'MODEL: ${(batch.modelName ?? '—').toUpperCase()}',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'Demo',
-                    style: TextStyle(
-                      color: Colors.orange,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            Text(
+              'MODEL: ${(batch.modelName ?? '—').toUpperCase()}',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 4),
             Text(
@@ -188,9 +155,13 @@ class CutPartsCard extends ConsumerWidget {
                               context,
                               '${p.part}, ${p.color}, ${p.qty} ta',
                             )) {
-                              await ref
-                                  .read(cutPiecesProvider(batch.id).notifier)
-                                  .removeAt(i);
+                              if (!context.mounted) return;
+                              await runAction(
+                                context,
+                                () => ref
+                                    .read(cutPiecesProvider(batch.id).notifier)
+                                    .removeAt(i),
+                              );
                             }
                           },
                   ),

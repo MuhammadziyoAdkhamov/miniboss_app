@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../api/api_error.dart';
+import '../shared/shared_docs.dart';
 import 'dialogs.dart';
 import 'fields.dart';
 
@@ -61,8 +63,8 @@ String _norm(String s) =>
 /// o'zi qo'shadi; [kColorSwatches] nomga mos dumaloq rangi uchun.
 const kSuggestedColors = ["Ko'k", 'Oq', 'Pushti'];
 
-/// Tanlash oynasidagi ranglar ro'yxati. Serverda bunday ma'lumotnoma yo'q,
-/// shuning uchun telefonda saqlanadi.
+/// Tanlash oynasidagi ranglar ro'yxati va tuslari: serverda umumiy, telefonda
+/// nusxasi (kirishdan oldin va internetsiz shu ko'rinadi).
 class ColorPalette extends ValueNotifier<List<String>> {
   ColorPalette._() : super(kSuggestedColors);
 
@@ -75,6 +77,78 @@ class ColorPalette extends ValueNotifier<List<String>> {
   final Map<String, Color> _shades = {};
 
   Color? shadeOf(String name) => _shades[_norm(name)];
+
+  static final _doc = docRef('color_palette');
+  SharedDocs? _remote;
+
+  /// Kirgandan keyin chaqiriladi: serverdagi ro'yxat olinadi, u yerda hali
+  /// bo'lmasa telefondagisi ko'chiriladi.
+  Future<void> attach(SharedDocs docs) async {
+    _remote = docs;
+    await load();
+    await _pull();
+  }
+
+  Future<void> _pull() async {
+    try {
+      final data = await _remote?.load(_doc, legacy: () async => _json());
+      if (data is! Map) return;
+      _shades
+        ..clear()
+        ..addAll({
+          for (final e in ((data['shades'] as Map?) ?? const {}).entries)
+            e.key as String: Color((e.value as num).toInt()),
+        });
+      value = List.unmodifiable((data['colors'] as List).cast<String>());
+      notifyListeners();
+      await _persist();
+    } on Object catch (e) {
+      debugPrint("Ranglar serverdan o'qilmadi: $e");
+    }
+  }
+
+  Map<String, Object> _json() => {
+    'colors': [...value],
+    'shades': {for (final e in _shades.entries) e.key: e.value.toARGB32()},
+  };
+
+  /// [change] ni serverdagi oxirgi ro'yxatga qo'llaydi, shunda boshqa
+  /// telefonda qo'shilgan rang yo'qolmaydi.
+  Future<void> _edit(void Function() change) async {
+    await load();
+    change();
+    notifyListeners();
+    await _persist();
+    final docs = _remote;
+    if (docs == null) return;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await docs.save(_doc, _json());
+        return;
+      } on ApiFailure catch (e) {
+        if (e.code != 'VERSION_CONFLICT') {
+          debugPrint('Ranglar serverga yozilmadi: $e');
+          return;
+        }
+        await _pull();
+        change();
+        notifyListeners();
+        await _persist();
+      }
+    }
+  }
+
+  Future<void> _persist() async {
+    try {
+      await _storage.write(key: _key, value: jsonEncode(value));
+      await _storage.write(
+        key: _shadesKey,
+        value: jsonEncode(_json()['shades']),
+      );
+    } on Object catch (e) {
+      debugPrint("Ranglar ro'yxati saqlanmadi: $e");
+    }
+  }
 
   Future<void>? _loading;
 
@@ -95,53 +169,34 @@ class ColorPalette extends ValueNotifier<List<String>> {
     }
   }
 
-  Future<void> _set(List<String> list) async {
-    value = List.unmodifiable(list);
-    try {
-      await _storage.write(key: _key, value: jsonEncode(list));
-    } on Object catch (e) {
-      debugPrint("Ranglar ro'yxati saqlanmadi: $e");
-    }
-  }
+  void _set(List<String> list) => value = List.unmodifiable(list);
 
-  Future<void> setShade(String name, Color shade) async {
-    await load();
-    _shades[_norm(name)] = shade;
-    notifyListeners();
-    try {
-      await _storage.write(
-        key: _shadesKey,
-        value: jsonEncode({
-          for (final e in _shades.entries) e.key: e.value.toARGB32(),
-        }),
-      );
-    } on Object catch (e) {
-      debugPrint('Rang tusi saqlanmadi: $e');
-    }
-  }
+  Future<void> setShade(String name, Color shade) =>
+      _edit(() => _shades[_norm(name)] = shade);
 
   static bool _same(String a, String b) => _norm(a) == _norm(b);
 
   Future<void> add(Iterable<String> names) async {
     await load();
-    final next = splitColors([...value, ...names].join(','));
-    if (next.length != value.length) await _set(next);
+    // Yangi nom bo'lmasa serverga bekorga yozilmaydi.
+    if (splitColors([...value, ...names].join(',')).length == value.length) {
+      return;
+    }
+    await _edit(() => _set(splitColors([...value, ...names].join(','))));
   }
 
-  Future<void> rename(String from, String to) async {
-    await load();
+  Future<void> rename(String from, String to) => _edit(() {
     final next = [for (final c in value) _same(c, from) ? to : c];
     if (!next.any((c) => _same(c, to))) next.add(to);
-    await _set(splitColors(next.join(',')));
-  }
+    _set(splitColors(next.join(',')));
+  });
 
-  Future<void> remove(String name) async {
-    await load();
-    await _set([
+  Future<void> remove(String name) => _edit(
+    () => _set([
       for (final c in value)
         if (!_same(c, name)) c,
-    ]);
-  }
+    ]),
+  );
 }
 
 /// Foydalanuvchi tanlagan tus yoki nomga mos rang ("Och jigarrang" ham

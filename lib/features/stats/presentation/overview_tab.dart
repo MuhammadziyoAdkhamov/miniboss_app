@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api/dio_client.dart';
+import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
@@ -456,17 +458,18 @@ class _Scroll extends StatelessWidget {
   );
 }
 
-class _OverviewContent extends StatelessWidget {
+class _OverviewContent extends ConsumerWidget {
   const _OverviewContent({required this.data, required this.args});
 
   final OverviewData data;
   final OverviewArgs args;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.appPalette;
     final c = data.current;
     final prev = data.previous;
+    final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
 
     Widget? delta(num Function(OverviewNumbers n) pick, {required bool up}) {
       if (prev == null || pick(prev) == 0) return null;
@@ -533,7 +536,9 @@ class _OverviewContent extends StatelessWidget {
         delta: delta((n) => n.wages, up: false),
         onTap: () => open(_Kpi.wages),
       ),
-      _KpiCard(
+      // Foyda faqat Boshliqqa.
+      if (isBoss)
+        _KpiCard(
         title: StatsStrings.kpiProfit,
         value: c.profit,
         unit: StatsStrings.sum,

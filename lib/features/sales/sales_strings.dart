@@ -2,6 +2,8 @@
 class SalesStrings {
   const SalesStrings._();
 
+  static const noClient = 'Mijozsiz';
+
   // Sotuvlar tarixi
   static const sell = 'Sotish';
   static const salesEmpty = "Hali sotuv yo'q";

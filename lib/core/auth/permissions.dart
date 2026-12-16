@@ -7,12 +7,10 @@ import 'user.dart';
 
 /// Managerlarga Ombor yozish va Statistika huquqi (mijoz so'rovi 16.12).
 ///
-/// Hozirgi server buni rad etadi: Bosh manager xomashyo, xarajat qo'sha
-/// olmaydi va statistika ochilmaydi ("Bu amalga ruxsatingiz yo'q"). Shuning
-/// uchun o'chiq (TZ: Bosh managerda Ombor faqat ko'rish, Statistika yo'q).
-/// Backendchi ruxsat bergach `true` qilinadi, boshqa o'zgarish kerak emas.
-/// Hujjat: `docs/BACKEND_V2_TALAB.md`.
-const kManagersWideAccess = false;
+/// Server 16.12 da ruxsat berdi: Bosh manager o'z filialida yozadi,
+/// Yordamchi faqat o'z filiali statistikasini ko'radi. Tannarx va foyda faqat
+/// Boshliqda.
+const kManagersWideAccess = true;
 
 /// Ilova bo'limlari. Har biri bitta marshrut.
 enum AppSection {

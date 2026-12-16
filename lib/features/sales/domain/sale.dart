@@ -103,7 +103,7 @@ abstract class Sale with _$Sale {
 
   const factory Sale({
     required int id,
-    required int clientId,
+    int? clientId,
     String? clientName,
     required String date,
     required int totalUzs,

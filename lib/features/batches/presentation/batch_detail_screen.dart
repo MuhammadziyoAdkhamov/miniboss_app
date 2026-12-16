@@ -22,7 +22,7 @@ import '../domain/batch.dart';
 import 'batches_screen.dart';
 import '../../production/data/production_repository.dart';
 import '../../../core/widgets/paged_query.dart';
-import 'cut_parts_demo.dart';
+import 'cut_parts_card.dart';
 import 'stage_sheets.dart';
 
 /// Partiya sahifasi: 8 bosqich, Bajarildi/Brak, tarix, tannarx (TZ 6.7, 6.14).
@@ -62,6 +62,9 @@ class BatchDetailScreen extends ConsumerWidget {
                   await _changeModel(context, ref, b);
                 } else if (v == 'note') {
                   await _editNote(context, ref, b);
+                } else if (v == 'delete') {
+                  await _delete(context, ref, b);
+                  return;
                 } else if (v == 'overhead') {
                   await _overhead(context, ref, b);
                 }
@@ -76,6 +79,17 @@ class BatchDetailScreen extends ConsumerWidget {
                 PopupMenuItem(value: 'note', child: Text(l.batchEditNote)),
                 if (isBoss)
                   PopupMenuItem(value: 'overhead', child: Text(l.costOverhead)),
+                // Bichilgandan keyin o'chirib bo'lmaydi (server ham rad etadi).
+                if ((b.cutQty ?? 0) == 0)
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      l.commonDelete,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
               ],
             ),
         ],
@@ -192,6 +206,30 @@ class BatchDetailScreen extends ConsumerWidget {
       () => ref.read(batchesRepositoryProvider).patch(b.id, {'note': text}),
       success: l.commonSaved,
     );
+  }
+
+  /// Bichuv o'chsa mato omborga qaytadi.
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    BatchDetail b,
+  ) async {
+    final l = AppL10n.of(context);
+    final yes = await confirmDelete(
+      context,
+      batchLabel(l, b.modelName, b.createdAt),
+    );
+    if (!yes || !context.mounted) return;
+    final ok = await runAction(
+      context,
+      () => ref.read(batchesRepositoryProvider).delete(b.id),
+      success: "O'chirildi, mato omborga qaytdi",
+    );
+    if (!ok) return;
+    ref.invalidate(openBatchesProvider);
+    refreshProduction(ref);
+    invalidateLists(ref);
+    if (context.mounted) Navigator.of(context).pop();
   }
 
   Future<void> _overhead(

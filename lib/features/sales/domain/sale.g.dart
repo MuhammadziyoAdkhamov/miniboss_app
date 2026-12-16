@@ -123,7 +123,7 @@ Map<String, dynamic> _$SaleItemToJson(_SaleItem instance) => <String, dynamic>{
 
 _Sale _$SaleFromJson(Map<String, dynamic> json) => _Sale(
   id: (json['id'] as num).toInt(),
-  clientId: (json['client_id'] as num).toInt(),
+  clientId: (json['client_id'] as num?)?.toInt(),
   clientName: json['client_name'] as String?,
   date: json['date'] as String,
   totalUzs: (json['total_uzs'] as num).toInt(),

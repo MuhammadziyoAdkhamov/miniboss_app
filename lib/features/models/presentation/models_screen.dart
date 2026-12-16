@@ -23,7 +23,7 @@ import '../../../routing/app_shell.dart';
 import '../../../theme/stage_style.dart';
 import '../../batches/data/batch_providers.dart';
 import '../domain/garment_model.dart';
-import 'part_prices_demo.dart';
+import 'part_prices_screen.dart';
 
 /// Rasm manzili: server nisbiy yo'l bersa, server ildiziga qo'shiladi.
 String? absoluteUrl(String? path) {
@@ -656,7 +656,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => PartPricesDemoScreen(model: widget.model!),
+                  builder: (_) => PartPricesScreen(model: widget.model!),
                 ),
               ),
             ),
