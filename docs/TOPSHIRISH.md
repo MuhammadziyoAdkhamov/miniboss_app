@@ -42,3 +42,15 @@
 - Sinov yozuvlari prodda (egasi o'zi o'chiradi): "Sport kostyum" modeli va ishlari, "Futer, Qora" mato, 1 bichuv, sotuvchida 2 dona, SINOV_Hodim'da 2 chala komplekt.
 
 Batafsil eski qaydlar: `docs/DAVOM_ETTIRISH.md`.
+
+## KEYINGI ISH (2026-12-16 kechqurun): ish jarayonini qayta qurish, 1-bosqich
+
+Reja tasdiqlangan, kod hali yozilmagan. Avval to'liq o'qi: https://claude.ai/artifact/YGnWb5PpS5KZBa3q4mPuNU
+(eng tepada "Kelishilgan qarorlar", oxirida "Reja qo'shimcha hal qiladigan kamchiliklar" K1-K10).
+
+- Yo'l: Ishlar (8 bo'lim) → bo'lim → hodim. Hodim sahifasi: tablar "Jarayonda (n)" / "Bajarilgan (n)", "+ Model qo'shish", kartada faqat "Sanash".
+- Olib tashlanadi: BatchDetailScreen (batch_detail_screen.dart) managerlar uchun butunlay, "Ochish", "Yangi bichuv" FAB, "Berildi" qadami.
+- Tannarx managerga ko'rinmaydi (faqat boshliq, Statistikada).
+- Server (/opt/tikuv-sexi, git yo'q, avval .bak nusxa, restartdan oldin egasidan so'ra): S1 plan_qty, S2 bichuv darhol start, S3 from_waiting (give+start bir tranzaksiya), S4 done'da brak_qty/brak_note, S5 cut_closed_on.
+- Ilova fayllari: production/presentation/worker_work_screen.dart, production_sheets.dart, stage_board_screen.dart, batches/new_batch_screen.dart, data/repositories.dart, production_repository.dart.
+- Oxirgi commit: fde4701 (tz-v2). Telefon sinov yo'li hujjatning "Ish tartibi va vaqt" bo'limida.
