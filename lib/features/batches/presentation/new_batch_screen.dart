@@ -61,23 +61,20 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
   Future<void> _save(int filialId) async {
     final repo = ref.read(batchesRepositoryProvider);
     int? id;
-    final ok = await runSave(
-      (key) async {
-        final b = await repo.create({
-          'filial_id': filialId,
-          'materials': [
-            for (final r in _rows)
-              {
-                'raw_material_id': r.rawId,
-                'kg': parseDecimal(r.kg.text).toString(),
-              },
-          ],
-          'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
-        }, key);
-        id = b.id;
-      },
-      codeToField: const {'INSUFFICIENT_STOCK': 'kg'},
-    );
+    final ok = await runSave((key) async {
+      final b = await repo.create({
+        'filial_id': filialId,
+        'materials': [
+          for (final r in _rows)
+            {
+              'raw_material_id': r.rawId,
+              'kg': parseDecimal(r.kg.text).toString(),
+            },
+        ],
+        'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
+      }, key);
+      id = b.id;
+    }, codeToField: const {'INSUFFICIENT_STOCK': 'kg'});
     if (ok && mounted) Navigator.of(context).pop(id);
   }
 

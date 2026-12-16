@@ -20,6 +20,7 @@ import '../../models/domain/garment_model.dart';
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
 import 'batches_screen.dart';
+import 'cut_parts_demo.dart';
 import 'stage_sheets.dart';
 
 /// Partiya sahifasi: 8 bosqich, Bajarildi/Brak, tarix, tannarx (TZ 6.7, 6.14).
@@ -63,7 +64,10 @@ class BatchDetailScreen extends ConsumerWidget {
               },
               itemBuilder: (_) => [
                 if (b.modelId != null)
-                  PopupMenuItem(value: 'model', child: Text(l.batchChangeModel)),
+                  PopupMenuItem(
+                    value: 'model',
+                    child: Text(l.batchChangeModel),
+                  ),
                 PopupMenuItem(value: 'note', child: Text(l.batchEditNote)),
                 if (isBoss)
                   PopupMenuItem(value: 'overhead', child: Text(l.costOverhead)),
@@ -90,6 +94,11 @@ class BatchDetailScreen extends ConsumerWidget {
                       children: [
                         _Header(batch: b),
                         const SizedBox(height: 12),
+                        if (b.modelId != null)
+                          CutPartsCard(
+                            batch: b,
+                            readOnly: readOnly || b.isDone,
+                          ),
                         for (final s in Stage.values)
                           _StageCard(
                             batch: b,
@@ -158,9 +167,9 @@ class BatchDetailScreen extends ConsumerWidget {
     if (picked == null || !context.mounted) return;
     await runAction(
       context,
-      () => ref
-          .read(batchesRepositoryProvider)
-          .patch(b.id, {'model_id': picked.id}),
+      () => ref.read(batchesRepositoryProvider).patch(b.id, {
+        'model_id': picked.id,
+      }),
       success: l.commonSaved,
     );
   }
@@ -259,7 +268,9 @@ class _Header extends StatelessWidget {
                   child: Text(
                     b.modelName ?? l.batchNoModel,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      color: b.modelName == null ? theme.colorScheme.error : null,
+                      color: b.modelName == null
+                          ? theme.colorScheme.error
+                          : null,
                     ),
                   ),
                 ),
@@ -275,12 +286,18 @@ class _Header extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            _kv(theme, l.batchCut, b.cutQty == null ? '—' : l.qtyPcs(groupDigits(b.cutQty!))),
+            _kv(
+              theme,
+              l.batchCut,
+              b.cutQty == null ? '—' : l.qtyPcs(groupDigits(b.cutQty!)),
+            ),
             _kv(theme, l.batchKg, formatKg(b.totalKg)),
             _kv(
               theme,
               l.commonDate,
-              formatDate(parseApiDate(b.createdAt)?.toLocal() ?? DateTime.now()),
+              formatDate(
+                parseApiDate(b.createdAt)?.toLocal() ?? DateTime.now(),
+              ),
             ),
             for (final m in b.materials)
               _kv(
@@ -328,21 +345,32 @@ class _StageCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final st = batch.stateOf(stage);
     final noModel = batch.modelId == null;
-    final skipped = !noModel &&
+    final skipped =
+        !noModel &&
         (st == null || (stage != Stage.bichuv && st.waiting == null));
     final locked = noModel && stage != Stage.bichuv;
     final waiting = st?.waiting ?? 0;
-    final canDone = !readOnly && !skipped && !locked &&
+    final canDone =
+        !readOnly &&
+        !skipped &&
+        !locked &&
         (stage == Stage.bichuv || waiting > 0);
-    final canBrak = !readOnly && !skipped && !locked &&
-        stage != Stage.bichuv && waiting > 0;
+    final canBrak =
+        !readOnly &&
+        !skipped &&
+        !locked &&
+        stage != Stage.bichuv &&
+        waiting > 0;
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: skipped || locked
             ? BorderSide.none
-            : BorderSide(color: stage.color.withValues(alpha: 0.35), width: 1.5),
+            : BorderSide(
+                color: stage.color.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -374,9 +402,19 @@ class _StageCard extends ConsumerWidget {
                 children: [
                   _num(theme, l.stageDone, st?.done ?? 0, stage.color),
                   if (stage != Stage.bichuv)
-                    _num(theme, l.stageWaiting, waiting, theme.colorScheme.onSurface),
+                    _num(
+                      theme,
+                      l.stageWaiting,
+                      waiting,
+                      theme.colorScheme.onSurface,
+                    ),
                   if (stage != Stage.bichuv)
-                    _num(theme, l.stageBrak, st?.brak ?? 0, theme.colorScheme.error),
+                    _num(
+                      theme,
+                      l.stageBrak,
+                      st?.brak ?? 0,
+                      theme.colorScheme.error,
+                    ),
                 ],
               ),
             ],
@@ -492,7 +530,11 @@ class _CostCard extends StatelessWidget {
             const SizedBox(height: 4),
             _kv(theme, l.costProduced, l.qtyPcs(groupDigits(cost.producedQty))),
             _kv(theme, l.costSold, l.qtyPcs(groupDigits(cost.soldQty))),
-            _kv(theme, l.costAvailable, l.qtyPcs(groupDigits(cost.availableQty))),
+            _kv(
+              theme,
+              l.costAvailable,
+              l.qtyPcs(groupDigits(cost.availableQty)),
+            ),
             if (onOverhead != null) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -530,7 +572,9 @@ class _History extends ConsumerWidget {
         date: w.date,
         tile: ListTile(
           leading: StageBadge(w.kind, size: 32),
-          title: Text('${w.workerName ?? '#${w.workerId}'} · ${l.qtyPcs(groupDigits(w.qty))}'),
+          title: Text(
+            '${w.workerName ?? '#${w.workerId}'} · ${l.qtyPcs(groupDigits(w.qty))}',
+          ),
           subtitle: Text(
             '${w.kind.title} · ${formatDate(DateTime.parse(w.date))} · '
             '${groupDigits(w.qty)} × ${groupDigits(w.rateUzs)} = ${formatSum(w.amountUzs)}',
@@ -563,7 +607,9 @@ class _History extends ConsumerWidget {
                         if (!context.mounted) return;
                         final ok = await runAction(
                           context,
-                          () => ref.read(batchesRepositoryProvider).deleteWork(w.id),
+                          () => ref
+                              .read(batchesRepositoryProvider)
+                              .deleteWork(w.id),
                           success: l.commonSaved,
                         );
                         if (ok) await onChanged();
@@ -578,7 +624,10 @@ class _History extends ConsumerWidget {
       rows.add((
         date: d.date,
         tile: ListTile(
-          leading: Icon(Icons.report_gmailerrorred, color: theme.colorScheme.error),
+          leading: Icon(
+            Icons.report_gmailerrorred,
+            color: theme.colorScheme.error,
+          ),
           title: Text('${l.stageBrak}: ${l.qtyPcs(groupDigits(d.qty))}'),
           subtitle: Text(
             '${d.kind.title} · ${formatDate(DateTime.parse(d.date))}'
@@ -603,7 +652,9 @@ class _History extends ConsumerWidget {
                         if (!context.mounted) return;
                         final ok = await runAction(
                           context,
-                          () => ref.read(batchesRepositoryProvider).deleteDefect(d.id),
+                          () => ref
+                              .read(batchesRepositoryProvider)
+                              .deleteDefect(d.id),
                           success: l.commonSaved,
                         );
                         if (ok) await onChanged();
