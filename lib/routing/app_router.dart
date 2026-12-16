@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/production/presentation/stage_board_screen.dart';
 import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
 import '../core/auth/user.dart';
@@ -92,6 +93,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               s,
             ),
             routes: [
+              GoRoute(
+                path: 'stage/:stage',
+                builder: (_, s) => StageBoardScreen(
+                  stage: Stage.parse(s.pathParameters['stage'] ?? ''),
+                ),
+              ),
               GoRoute(
                 path: ':id',
                 builder: (_, s) => BatchDetailScreen(

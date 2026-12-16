@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../data/repositories.dart';
+import '../../production/presentation/stage_tiles.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
-import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
@@ -17,9 +18,6 @@ import '../../../core/widgets/ios_kit.dart'
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
-import '../../../theme/stage_style.dart';
-import '../../batches/data/batch_providers.dart';
-import '../../batches/domain/batch.dart';
 
 /// Bosh ekrandagi bitta ko'rsatkich.
 class HomeMetric {
@@ -265,67 +263,34 @@ class SectionLinks extends StatelessWidget {
 
 /// Manager bosh ekrani: 8 ta rangli bosqich plitkasi (2 ustun).
 /// Katta raqam — shu bosqichda kutayotgan dona, pastida bugun bajarilgani.
+/// Ochiq partiyalar soni (bosh ekran kartasi uchun, yengil so'rov).
+final openBatchCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  final page = await ref.watch(batchesRepositoryProvider).list({
+    'status': 'open',
+    'filial_id': ref.watch(selectedFilialProvider),
+    'limit': 1,
+  });
+  return page.total;
+});
+
 class ManagerHome extends ConsumerWidget {
   const ManagerHome({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
-    final batches = ref.watch(openBatchesProvider);
-    final done = ref.watch(todayDoneProvider).value ?? const {};
-    Future<void> refresh() async {
-      ref.invalidate(openBatchesProvider);
-      ref.invalidate(todayDoneProvider);
-      await ref.read(openBatchesProvider.future);
-    }
-
-    return RefreshIndicator(
-      onRefresh: refresh,
-      child: AsyncBody<List<BatchDetail>>(
-        value: batches,
-        onRetry: refresh,
-        data: (list) => LayoutBuilder(
-          builder: (context, c) {
-            final cols = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
-            const gap = 12.0;
-            final w = (c.maxWidth - 32 - (cols - 1) * gap) / cols;
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final s in Stage.values)
-                      SizedBox(
-                        width: w,
-                        child: StageTile(
-                          stage: s,
-                          value: groupDigits(waitingAt(list, s)),
-                          caption: s == Stage.bichuv
-                              ? l.homeBatchesWaiting
-                              : l.homeWaiting,
-                          today: l.homeToday(groupDigits(done[s] ?? 0)),
-                          onTap: () => context.go(
-                            '${AppSection.production.path}?stage=${s.api}',
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                MetricCard(
-                  metric: HomeMetric(
-                    l.homeOpenBatches,
-                    '${list.length}',
-                    section: AppSection.production,
-                  ),
-                ),
-              ],
-            );
-          },
+    final open = ref.watch(openBatchCountProvider).value;
+    return StageTilesGrid(
+      footer: [
+        const SizedBox(height: 16),
+        MetricCard(
+          metric: HomeMetric(
+            l.homeOpenBatches,
+            open == null ? '…' : '$open',
+            section: AppSection.production,
+          ),
         ),
-      ),
+      ],
     );
   }
 }

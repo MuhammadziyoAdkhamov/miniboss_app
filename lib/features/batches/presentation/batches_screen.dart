@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../production/presentation/stage_tiles.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
@@ -34,6 +36,9 @@ class BatchesScreen extends ConsumerStatefulWidget {
 class _BatchesScreenState extends ConsumerState<BatchesScreen> {
   bool _open = true;
   String _q = '';
+
+  /// Tepadagi tanlov: bo'limlar kafeli yoki partiyalar ro'yxati.
+  late bool _boards = widget.stage == null;
   late Stage? _stage = widget.stage;
 
   @override
@@ -43,9 +48,8 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
   }
 
   Future<void> _newBatch() async {
-    final id = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => const NewBatchScreen()),
-    );
+    final id = await Navigator.of(context)
+        .push<int>(MaterialPageRoute(builder: (_) => const NewBatchScreen()));
     ref.invalidate(openBatchesProvider);
     invalidateLists(ref);
     if (id != null && mounted) unawaitedGo(context, '/batches/$id');
@@ -65,47 +69,75 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
       ),
       body: Column(
         children: [
-          SearchBarRow(
-            hint: l.batchSearch,
-            onChanged: (v) => setState(() => _q = v),
-            chips: [
-              FilterOption(l.batchOpen, _open, () => setState(() => _open = true)),
-              FilterOption(
-                l.batchDone,
-                !_open,
-                () => setState(() {
-                  _open = false;
-                  _stage = null;
-                }),
-              ),
-              if (_stage != null)
-                FilterOption(
-                  '${_stage!.title} ✕',
-                  true,
-                  () => setState(() => _stage = null),
-                  toggle: true,
-                ),
-            ],
-          ),
-          Expanded(
-            child: _open
-                ? _OpenList(q: _q, stage: _stage, onNew: _newBatch)
-                : QueryList<Batch>(
-                    query: PagedQuery('/batches', {
-                      'status': 'done',
-                      'q': _q,
-                      'filial_id': filial,
-                    }, Batch.fromJson),
-                    empty: EmptyState(text: l.batchEmptyDone),
-                    itemBuilder: (context, b) => BatchTile(
-                      createdAt: b.createdAt,
-                      modelName: b.modelName,
-                      cutQty: b.cutQty,
-                      subtitle: formatKg(b.totalKg),
-                      onTap: () => context.push('/batches/${b.id}'),
-                    ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: _boards,
+                children: const {
+                  true: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Text("Bo'limlar", style: TextStyle(fontSize: 17)),
                   ),
+                  false: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Text('Partiyalar', style: TextStyle(fontSize: 17)),
+                  ),
+                },
+                onValueChanged: (v) => setState(() => _boards = v ?? true),
+              ),
+            ),
           ),
+          if (_boards)
+            const Expanded(child: StageTilesGrid())
+          else ...[
+            SearchBarRow(
+              hint: l.batchSearch,
+              onChanged: (v) => setState(() => _q = v),
+              chips: [
+                FilterOption(
+                  l.batchOpen,
+                  _open,
+                  () => setState(() => _open = true),
+                ),
+                FilterOption(
+                  l.batchDone,
+                  !_open,
+                  () => setState(() {
+                    _open = false;
+                    _stage = null;
+                  }),
+                ),
+                if (_stage != null)
+                  FilterOption(
+                    '${_stage!.title} ✕',
+                    true,
+                    () => setState(() => _stage = null),
+                    toggle: true,
+                  ),
+              ],
+            ),
+            Expanded(
+              child: _open
+                  ? _OpenList(q: _q, stage: _stage, onNew: _newBatch)
+                  : QueryList<Batch>(
+                      query: PagedQuery('/batches', {
+                        'status': 'done',
+                        'q': _q,
+                        'filial_id': filial,
+                      }, Batch.fromJson),
+                      empty: EmptyState(text: l.batchEmptyDone),
+                      itemBuilder: (context, b) => BatchTile(
+                        createdAt: b.createdAt,
+                        modelName: b.modelName,
+                        cutQty: b.cutQty,
+                        subtitle: formatKg(b.totalKg),
+                        onTap: () => context.push('/batches/${b.id}'),
+                      ),
+                    ),
+            ),
+          ],
         ],
       ),
     );
@@ -187,7 +219,9 @@ class _OpenList extends ConsumerWidget {
                                   onTap: () async {
                                     if (!await confirmDelete(
                                       context,
-                                      l.batchWhat(batchLabel(l, b.modelName, b.createdAt)),
+                                      l.batchWhat(
+                                        batchLabel(l, b.modelName, b.createdAt),
+                                      ),
                                     )) {
                                       return;
                                     }
@@ -253,9 +287,7 @@ class BatchTile extends StatelessWidget {
                     batchLabel(l, modelName, createdAt),
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: modelName == null
-                          ? theme.colorScheme.error
-                          : null,
+                      color: modelName == null ? theme.colorScheme.error : null,
                     ),
                   ),
                 ),
@@ -297,7 +329,8 @@ class StageCells extends StatelessWidget {
 
   Widget _cell(ThemeData theme, Stage s) {
     final st = batch.stateOf(s);
-    final skipped = batch.modelId != null &&
+    final skipped =
+        batch.modelId != null &&
         (st == null || (s != Stage.bichuv && st.waiting == null));
     final waiting = s == Stage.bichuv
         ? ((batch.cutQty ?? 0) == 0 ? null : 0)
@@ -325,11 +358,7 @@ class StageCells extends StatelessWidget {
                       fontSize: 15,
                     ),
                   )
-                : Icon(
-                    s.icon,
-                    size: 14,
-                    color: active ? Colors.white : color,
-                  ),
+                : Icon(s.icon, size: 14, color: active ? Colors.white : color),
           ),
         ),
       ),
