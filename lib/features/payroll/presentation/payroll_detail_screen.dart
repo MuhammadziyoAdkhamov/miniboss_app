@@ -60,7 +60,6 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
   }
 
   Future<void> _deleteAdvance(Advance a) async {
-    final l = AppL10n.of(context);
     final ok = await confirmDelete(
       context,
       '${PayrollStrings.advances} ${formatSum(a.amountUzs)} (${_date(a.date)})',
@@ -69,13 +68,12 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
     final done = await runAction(
       context,
       () => ref.read(payrollRepositoryProvider).advances.delete(a.id),
-      success: l.commonSaved,
+      success: "O'chirildi",
     );
     if (done) invalidatePayroll(ref);
   }
 
   Future<void> _deletePayment(SalaryPayment p) async {
-    final l = AppL10n.of(context);
     final ok = await confirmDelete(
       context,
       '${PayrollStrings.paid} ${formatSum(p.amountUzs)} (${_date(p.date)})',
@@ -84,7 +82,7 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
     final done = await runAction(
       context,
       () => ref.read(payrollRepositoryProvider).payments.delete(p.id),
-      success: l.commonSaved,
+      success: "O'chirildi",
     );
     if (done) invalidatePayroll(ref);
   }

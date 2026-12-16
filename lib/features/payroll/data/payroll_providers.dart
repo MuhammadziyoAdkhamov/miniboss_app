@@ -7,13 +7,13 @@ import '../../workers/domain/worker.dart';
 import '../domain/pay_half.dart';
 import '../domain/payroll.dart';
 
-/// Oy hisobi: (oy `YYYY-MM`, filial).
-final payrollMonthProvider = FutureProvider.family<Payroll, (String, int?)>((
-  ref,
-  arg,
-) {
-  return ref.watch(payrollRepositoryProvider).month(arg.$1, filialId: arg.$2);
-});
+/// Oy hisobi: (oy `YYYY-MM`, filial). Ekran har ochilganda yangidan olinadi.
+final payrollMonthProvider = FutureProvider.autoDispose
+    .family<Payroll, (String, int?)>((ref, arg) {
+      return ref
+          .watch(payrollRepositoryProvider)
+          .month(arg.$1, filialId: arg.$2);
+    });
 
 /// Oy hisobi va uning 1–15 qismi (hodim → yig'indi). Birga olinadi:
 /// ikkalasi har xil paytdagi son bo'lib qolmasin.
@@ -98,25 +98,23 @@ Future<List<Map<String, dynamic>>> _allPages(
 }
 
 /// Hodim tafsiloti: (hodim, oy `YYYY-MM`).
-final workerPayrollProvider =
-    FutureProvider.family<WorkerPayroll, (int, String)>((ref, arg) {
+final workerPayrollProvider = FutureProvider.autoDispose
+    .family<WorkerPayroll, (int, String)>((ref, arg) {
       return ref.watch(payrollRepositoryProvider).worker(arg.$1, arg.$2);
     });
 
 /// Forma uchun faol hodimlar (filial bo'yicha).
-final activeWorkersProvider = FutureProvider.family<List<Worker>, int?>((
-  ref,
-  filialId,
-) async {
-  final page = await ref.watch(workersRepositoryProvider).list({
-    'is_active': true,
-    'filial_id': ?filialId,
-    'limit': 500,
-  });
-  return page.items;
-});
+final activeWorkersProvider = FutureProvider.autoDispose
+    .family<List<Worker>, int?>((ref, filialId) async {
+      final page = await ref.watch(workersRepositoryProvider).list({
+        'is_active': true,
+        'filial_id': ?filialId,
+        'limit': 500,
+      });
+      return page.items;
+    });
 
-/// Avans/oylik saqlangandan keyin hisoblarni yangilash.
+/// Avans, oylik yoki ish yozilgandan keyin hisoblarni yangilash.
 void invalidatePayroll(WidgetRef ref) {
   ref.invalidate(payrollMonthProvider);
   ref.invalidate(halvedPayrollProvider);

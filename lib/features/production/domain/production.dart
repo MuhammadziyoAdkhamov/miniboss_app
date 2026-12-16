@@ -12,6 +12,7 @@ class StageSummary {
     required this.given,
     required this.inProcess,
     required this.doneToday,
+    this.ready = 0,
   });
 
   factory StageSummary.fromJson(Map<String, dynamic> j) => StageSummary(
@@ -21,6 +22,7 @@ class StageSummary {
     given: _i(j['given']),
     inProcess: _i(j['in_process']),
     doneToday: _i(j['done_today']),
+    ready: _i(j['ready']),
   );
 
   final Stage stage;
@@ -35,6 +37,9 @@ class StageSummary {
   /// Hodim ishlayotgan dona.
   final int inProcess;
   final int doneToday;
+
+  /// Shu bo'limda bajarilgan, keyingi bo'lim hali olmagan dona.
+  final int ready;
 }
 
 /// Model bo'yicha son (`ModelQty`).
@@ -155,6 +160,87 @@ class WorkerRow {
             );
     }
     return map.values.toList();
+  }
+}
+
+/// Bitta qism: davrda nechta va komplektga kirmay nechta ortgan.
+class PartQty {
+  const PartQty(this.part, this.qty, this.left);
+
+  factory PartQty.fromJson(Map<String, dynamic> j) =>
+      PartQty('${j['part'] ?? ''}', _i(j['qty']), _i(j['left']));
+
+  final String part;
+  final int qty;
+  final int left;
+}
+
+/// Qism yozuvi.
+class PartEntry {
+  const PartEntry(this.id, this.part, this.qty, this.date);
+
+  factory PartEntry.fromJson(Map<String, dynamic> j) => PartEntry(
+    _i(j['id']),
+    '${j['part'] ?? ''}',
+    _i(j['qty']),
+    '${j['date'] ?? ''}',
+  );
+
+  final int id;
+  final String part;
+  final int qty;
+  final String date;
+}
+
+/// `GET /production/parts`: hodim qismlab tikkan model.
+class PartCard {
+  const PartCard({
+    required this.modelId,
+    required this.modelName,
+    this.color,
+    required this.komplekt,
+    required this.parts,
+    required this.entries,
+  });
+
+  factory PartCard.fromJson(Map<String, dynamic> j) => PartCard(
+    modelId: _i(j['model_id']),
+    modelName: '${j['model_name'] ?? ''}',
+    color: j['color'] as String?,
+    komplekt: _i(j['komplekt']),
+    parts: [
+      for (final e in (j['parts'] as List?) ?? const [])
+        PartQty.fromJson(e as Map<String, dynamic>),
+    ],
+    entries: [
+      for (final e in (j['entries'] as List?) ?? const [])
+        PartEntry.fromJson(e as Map<String, dynamic>),
+    ],
+  );
+
+  final int modelId;
+  final String modelName;
+  final String? color;
+  final int komplekt;
+  final List<PartQty> parts;
+  final List<PartEntry> entries;
+
+  String get label =>
+      color == null || color!.isEmpty ? modelName : '$modelName, $color';
+
+  int leftOf(String part) =>
+      parts.where((p) => p.part == part).fold(0, (a, p) => a + p.left);
+
+  /// Chala komplektlar soni (eng ko'p ortgan qism).
+  int get open => parts.fold(0, (a, p) => p.left > a ? p.left : a);
+
+  /// Eng ko'p ortgan qismga yetishi uchun qaysi qismdan nechta kerak.
+  List<(String, int)> get missing {
+    final top = open;
+    return [
+      for (final p in parts)
+        if (p.left < top) (p.part, top - p.left),
+    ];
   }
 }
 

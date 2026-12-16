@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,11 +14,15 @@ import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/save_button.dart';
+import '../../../data/repositories.dart';
+import '../../raw_materials/data/raw_materials_repository.dart';
+import '../../sales/presentation/sale_widgets.dart';
 import '../../../routing/app_shell.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/tokens.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 final cashProvider = FutureProvider.autoDispose<Cash>(
   (ref) => ref.watch(productionRepositoryProvider).cash(),
@@ -79,8 +84,18 @@ class CashScreen extends ConsumerWidget {
                 color: AppColors.deepGreen,
               ),
               const SizedBox(height: AppSpace.xl),
-              _SideCard(title: "So'm", side: c.uzs, fmt: _uzs),
-              _SideCard(title: 'Dollar', side: c.usd, fmt: _usd),
+              _SideCard(
+                title: "So'm",
+                currency: 'UZS',
+                side: c.uzs,
+                fmt: _uzs,
+              ),
+              _SideCard(
+                title: 'Dollar',
+                currency: 'USD',
+                side: c.usd,
+                fmt: _usd,
+              ),
               const _Exchanges(),
             ],
           ),
@@ -136,22 +151,31 @@ class _Balance extends StatelessWidget {
 }
 
 class _SideCard extends StatelessWidget {
-  const _SideCard({required this.title, required this.side, required this.fmt});
+  const _SideCard({
+    required this.title,
+    required this.currency,
+    required this.side,
+    required this.fmt,
+  });
 
   final String title;
+
+  /// `UZS` yoki `USD`: tafsilotda faqat shu valyutadagi yozuvlar.
+  final String currency;
   final CashSide side;
   final String Function(double) fmt;
 
   @override
   Widget build(BuildContext context) {
     final p = context.appPalette;
-    final rows = [
-      ('Sotuvdan tushum', side.salesIn),
-      ('Ayirboshlashdan kirdi', side.exchangeIn),
-      ('Xomashyo', -side.rawOut),
-      ('Xarajatlar', -side.expenseOut),
-      ('Ish haqi', -side.wagesOut),
-      ('Ayirboshlashga chiqdi', -side.exchangeOut),
+    final rows = <(String, double, _Detail?)>[
+      ('Sotuvdan tushum', side.salesIn, _Detail.sales),
+      ('Ayirboshlashdan kirdi', side.exchangeIn, null),
+      ('Xomashyo', -side.rawOut, _Detail.raw),
+      ('Xarajatlar', -side.expenseOut, _Detail.expenses),
+      // Oylik va avans faqat so'mda beriladi.
+      ('Ish haqi', -side.wagesOut, currency == 'UZS' ? _Detail.wages : null),
+      ('Ayirboshlashga chiqdi', -side.exchangeOut, null),
     ].where((r) => r.$2 != 0).toList();
     String signed(double v) =>
         '${v > 0 ? '+' : (v < 0 ? '−' : '')}${fmt(v.abs())}';
@@ -170,7 +194,14 @@ class _SideCard extends StatelessWidget {
                 style: TextStyle(fontSize: AppFont.body, color: p.muted),
               ),
             for (final r in rows)
-              ValueLine(r.$1, signed(r.$2), color: tone(r.$2)),
+              ValueLine(
+                r.$1,
+                signed(r.$2),
+                color: tone(r.$2),
+                onTap: r.$3 == null
+                    ? null
+                    : () => _showDetail(context, r.$3!, currency),
+              ),
             if (rows.isNotEmpty) ...[
               const Divider(height: AppSpace.lg),
               ValueLine(
@@ -183,6 +214,199 @@ class _SideCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+enum _Detail {
+  sales('Sotuvdan tushum'),
+  raw('Xomashyo'),
+  expenses('Xarajatlar'),
+  wages('Ish haqi');
+
+  const _Detail(this.title);
+
+  final String title;
+}
+
+/// Kassa qatori tafsiloti: nimaga, kimga, qancha (o'z valyutasida).
+class _DetailRow {
+  const _DetailRow(
+    this.title,
+    this.subtitle,
+    this.amount,
+    this.date, {
+    this.saleId,
+  });
+
+  /// Sotuv bo'lsa — bosilganda sotuv tafsiloti ochiladi.
+  final int? saleId;
+  final String title;
+  final String subtitle;
+  final String amount;
+  final String date;
+}
+
+final _detailProvider = FutureProvider.autoDispose
+    .family<List<_DetailRow>, (_Detail, String)>((ref, arg) async {
+      const q = {'page': 1, 'limit': 200};
+      String day(String d) => formatDate(parseApiDate(d) ?? today());
+      final out = <_DetailRow>[];
+      switch (arg.$1) {
+        case _Detail.sales:
+          final page = await ref.watch(salesRepositoryProvider).sales.list(q);
+          for (final sale in page.items) {
+            if (sale.isCancelled) continue;
+            final items = [
+              for (final i in sale.items)
+                if (i.currency.toUpperCase() == arg.$2) i,
+            ];
+            if (items.isEmpty) continue;
+            final sum = items.fold(
+              Decimal.zero,
+              (a, i) => a + Decimal.parse(i.price) * Decimal.fromInt(i.qty),
+            );
+            final qty = items.fold(0, (a, i) => a + i.qty);
+            out.add(
+              _DetailRow(
+                sale.clientName ?? 'Mijozsiz',
+                '${day(sale.date)} · $qty dona',
+                formatMoney(sum, arg.$2),
+                sale.date,
+                saleId: sale.id,
+              ),
+            );
+          }
+        case _Detail.raw:
+          final page = await ref
+              .watch(rawMaterialsRepositoryProvider)
+              .list(limit: 200);
+          for (final m in page.items) {
+            if (m.currency.toUpperCase() != arg.$2) continue;
+            final sum =
+                Decimal.parse(m.pricePerKg) * Decimal.parse(m.weightKg);
+            out.add(
+              _DetailRow(
+                [m.name, ?m.color].join(', '),
+                '${day(m.date)} · ${formatKg(m.weightKg)} × '
+                    '${formatMoney(m.pricePerKg, m.currency)}',
+                formatMoney(sum, m.currency),
+                m.date,
+              ),
+            );
+          }
+        case _Detail.expenses:
+          final page = await ref.watch(expensesRepositoryProvider).list(q);
+          for (final e in page.items) {
+            if (e.currency.toUpperCase() != arg.$2) continue;
+            out.add(
+              _DetailRow(
+                e.name,
+                [day(e.date), ?e.note].join(' · '),
+                formatMoney(e.amount, e.currency),
+                e.date,
+              ),
+            );
+          }
+        case _Detail.wages:
+          final repo = ref.watch(payrollRepositoryProvider);
+          final advancesF = repo.advances.list(q);
+          final payments = (await repo.payments.list(q)).items;
+          final advances = (await advancesF).items;
+          for (final x in payments) {
+            out.add(
+              _DetailRow(
+                x.workerName ?? 'Hodim',
+                ['Oylik', day(x.date), ?x.note].join(' · '),
+                formatSum(x.amountUzs),
+                x.date,
+              ),
+            );
+          }
+          for (final x in advances) {
+            out.add(
+              _DetailRow(
+                x.workerName ?? 'Hodim',
+                ['Avans', day(x.date), ?x.note].join(' · '),
+                formatSum(x.amountUzs),
+                x.date,
+              ),
+            );
+          }
+      }
+      out.sort((a, b) => b.date.compareTo(a.date));
+      return out;
+    });
+
+Future<void> _showDetail(BuildContext context, _Detail kind, String currency) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: _DetailSheet(kind: kind, currency: currency),
+      ),
+    );
+
+class _DetailSheet extends ConsumerWidget {
+  const _DetailSheet({required this.kind, required this.currency});
+
+  final _Detail kind;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(_detailProvider((kind, currency)));
+    final title = '${kind.title} · ${currency == 'USD' ? r'$' : "so'm"}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+          ),
+        ),
+        Expanded(
+          child: AsyncBody<List<_DetailRow>>(
+            value: value,
+            onRetry: () => ref.invalidate(_detailProvider((kind, currency))),
+            data: (rows) => rows.isEmpty
+                ? const Center(child: Text("Yozuv yo'q"))
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      onTap: rows[i].saleId == null
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    SaleDetailScreen(saleId: rows[i].saleId!),
+                              ),
+                            ),
+                      title: Text(
+                        rows[i].title,
+                        style: const TextStyle(fontSize: AppFont.bodyLarge),
+                      ),
+                      subtitle: Text(rows[i].subtitle),
+                      trailing: Text(
+                        rows[i].amount,
+                        style: const TextStyle(
+                          fontSize: AppFont.bodyLarge,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -223,6 +447,7 @@ class _Exchanges extends ConsumerWidget {
                           .deleteExchange(x.id);
                       ref.invalidate(cashProvider);
                       ref.invalidate(exchangesProvider);
+                      if (context.mounted) showSnack(context, "O'chirildi");
                     } catch (e) {
                       if (context.mounted) showFailure(context, e);
                     }
@@ -313,7 +538,7 @@ class _ExchangeSheetState extends ConsumerState<_ExchangeSheet>
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: CupertinoSlidingSegmentedControl<bool>(
+                  child: AppSegmented<bool>(
                     groupValue: _toUzs,
                     children: const {
                       true: Padding(

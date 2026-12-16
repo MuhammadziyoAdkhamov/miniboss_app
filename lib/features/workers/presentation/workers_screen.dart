@@ -133,13 +133,12 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       avatar: Icon(
-                        s.icon,
+                        _position == s ? Icons.check : s.icon,
                         size: 18,
                         color: _position == s ? Colors.white : s.color,
                       ),
                       label: Text(s.position),
                       selected: _position == s,
-                      selectedColor: s.color,
                       labelStyle: TextStyle(
                         color: _position == s ? Colors.white : s.color,
                         fontWeight: FontWeight.w600,

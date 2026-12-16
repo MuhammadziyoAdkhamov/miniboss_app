@@ -31,6 +31,8 @@ _Batch _$BatchFromJson(Map<String, dynamic> json) => _Batch(
   cutQty: (json['cut_qty'] as num?)?.toInt(),
   status: json['status'] as String,
   note: json['note'] as String?,
+  photoUrl: json['photo_url'] as String?,
+  thumbUrl: json['thumb_url'] as String?,
   totalKg: json['total_kg'] as String? ?? '0.000',
   materials:
       (json['materials'] as List<dynamic>?)
@@ -54,6 +56,8 @@ Map<String, dynamic> _$BatchToJson(_Batch instance) => <String, dynamic>{
   'cut_qty': instance.cutQty,
   'status': instance.status,
   'note': instance.note,
+  'photo_url': instance.photoUrl,
+  'thumb_url': instance.thumbUrl,
   'total_kg': instance.totalKg,
   'materials': instance.materials.map((e) => e.toJson()).toList(),
   'created_at': instance.createdAt,
@@ -179,6 +183,8 @@ _BatchDetail _$BatchDetailFromJson(Map<String, dynamic> json) => _BatchDetail(
   cutQty: (json['cut_qty'] as num?)?.toInt(),
   status: json['status'] as String,
   note: json['note'] as String?,
+  photoUrl: json['photo_url'] as String?,
+  thumbUrl: json['thumb_url'] as String?,
   totalKg: json['total_kg'] as String? ?? '0.000',
   materials:
       (json['materials'] as List<dynamic>?)
@@ -216,6 +222,8 @@ Map<String, dynamic> _$BatchDetailToJson(_BatchDetail instance) =>
       'cut_qty': instance.cutQty,
       'status': instance.status,
       'note': instance.note,
+      'photo_url': instance.photoUrl,
+      'thumb_url': instance.thumbUrl,
       'total_kg': instance.totalKg,
       'materials': instance.materials.map((e) => e.toJson()).toList(),
       'created_at': instance.createdAt,

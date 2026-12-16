@@ -17,12 +17,12 @@ class Stage {
   static const dazmol = Stage('dazmol', 'Dazmol', 'Dazmolchi');
   static const upakovka = Stage('upakovka', 'Upakovka', 'Upakovkachi');
 
+  // chizka serverda yo'q: ro'yxatda bo'lsa model saqlanmaydi (8 ta bosqich).
   static const _known = [
     bichuv,
     overlok,
     tikuv,
     raspa,
-    chizka,
     chistka,
     piston,
     dazmol,

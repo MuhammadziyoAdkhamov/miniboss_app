@@ -2,10 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/api/api_config.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/money.dart';
@@ -16,6 +14,7 @@ import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/paged_query.dart';
+import '../../../core/widgets/photo_pick.dart';
 import '../../../core/widgets/search_row.dart';
 import '../../../core/widgets/ios_kit.dart' show unbroken;
 import '../../../data/repositories.dart';
@@ -25,14 +24,8 @@ import '../../../theme/stage_style.dart';
 import '../../batches/data/batch_providers.dart';
 import '../domain/garment_model.dart';
 
-/// Rasm manzili: server nisbiy yo'l bersa, server ildiziga qo'shiladi.
-String? absoluteUrl(String? path) {
-  if (path == null || path.isEmpty) return null;
-  if (path.startsWith('http')) return path;
-  final root = Uri.parse(kApiUrl).replace(path: '').toString();
-  return '${root.endsWith('/') ? root.substring(0, root.length - 1) : root}'
-      '${path.startsWith('/') ? '' : '/'}$path';
-}
+export '../../../core/widgets/photo_pick.dart' show absoluteUrl;
+
 
 class ModelThumb extends StatelessWidget {
   const ModelThumb({super.key, required this.url, this.size = 52});
@@ -95,7 +88,7 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
       final res = await ref.read(modelsRepositoryProvider).delete(m.id);
       if (!mounted) return;
       final deactivated = res is Map && res['deactivated'] == true;
-      showSnack(context, deactivated ? l.modelDeactivated : l.commonSaved);
+      showSnack(context, deactivated ? l.modelDeactivated : "O'chirildi");
       invalidateLists(ref);
       ref.invalidate(activeModelsProvider);
     } catch (e) {
@@ -318,21 +311,8 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
-    final file = await ImagePicker().pickImage(source: source);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    var out = bytes;
-    final decoded = img.decodeImage(bytes);
-    if (decoded != null) {
-      final resized = decoded.width > 1600 || decoded.height > 1600
-          ? img.copyResize(
-              decoded,
-              width: decoded.width >= decoded.height ? 1600 : null,
-              height: decoded.height > decoded.width ? 1600 : null,
-            )
-          : decoded;
-      out = img.encodeJpg(resized, quality: 85);
-    }
+    final out = await pickPhoto(source);
+    if (out == null || !mounted) return;
     setState(() {
       _photo = out;
       _edited = true;

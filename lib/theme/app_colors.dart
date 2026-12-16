@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 enum AppThemeMode { light, dark, blackGold }
 
+/// Tanlangan narsa rangi (chip, bo'lak, qator) — hamma joyda bir xil.
+const kSelectedColor = Color(0xFF248A3D);
+
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({

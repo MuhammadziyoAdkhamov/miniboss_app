@@ -147,7 +147,6 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                   child: ChoiceChip(
                     label: Text(l.commonAll),
                     selected: _position == null,
-                    showCheckmark: false,
                     onSelected: (_) => setState(() => _position = null),
                   ),
                 ),
@@ -156,13 +155,12 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       avatar: Icon(
-                        s.icon,
+                        _position == s ? Icons.check : s.icon,
                         size: 18,
                         color: _position == s ? Colors.white : s.color,
                       ),
                       label: Text(s.position),
                       selected: _position == s,
-                      selectedColor: s.color,
                       labelStyle: TextStyle(
                         color: _position == s ? Colors.white : s.color,
                         fontWeight: FontWeight.w600,

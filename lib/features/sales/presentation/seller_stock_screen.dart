@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
+import '../../batches/data/batch_providers.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
@@ -38,13 +41,32 @@ class SellerStockScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
-    final value = ref.watch(sellerStockProvider);
+    final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
+    // Boshliq hamma faol modelga narx qo'yadi: omborda yo'qlari ham
+    // ro'yxatda (0 dona) turadi.
+    final stock = ref.watch(sellerStockProvider);
+    final models = isBoss ? ref.watch(activeModelsProvider) : null;
+    final AsyncValue<List<SellerStockRow>> value = switch ((stock, models)) {
+      (AsyncData(value: final rows), AsyncData(value: final ms)) => AsyncData([
+        ...rows,
+        for (final m in ms)
+          if (!rows.any((r) => r.modelId == m.id))
+            SellerStockRow(
+              modelId: m.id,
+              modelName: m.name,
+              thumbUrl: m.thumbUrl,
+              qty: 0,
+            ),
+      ]),
+      (_, AsyncLoading()) => const AsyncLoading(),
+      _ => stock,
+    };
     final readOnly = ref.watch(readOnlyProvider(AppSection.sellerStock));
     final filials = ref.watch(filialNamesProvider);
     Future<void> refresh() => ref.refresh(sellerStockProvider.future);
     return SectionScaffold(
       section: AppSection.sellerStock,
-      title: l.sectionSellerStock,
+      title: isBoss ? 'Sotuv narxlari' : l.sectionSellerStock,
       showFilialPicker: false,
       body: AsyncBody<List<SellerStockRow>>(
         value: value,

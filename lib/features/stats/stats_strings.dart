@@ -43,7 +43,7 @@ abstract final class StatsStrings {
   static const vsPrevious = 'oldingi davrga nisbatan';
   static const stageMap = 'Jarayon xaritasi';
   static const stageMapHint =
-      "Kutmoqda + jarayonda (dona). Bosqichni bosing — ishlar ro'yxati ochiladi";
+      "Olinmagan + jarayonda (dona). Bosqichni bosing — ishlar ro'yxati ochiladi";
   static const noStages = "Bosqichlarda ish yo'q";
   static const costStructure = 'Pul qayerga ketdi';
   static const topModels = 'Top modellar';
@@ -57,7 +57,7 @@ abstract final class StatsStrings {
   static const currentPeriod = 'Tanlangan davr';
   static const previousPeriod = 'Oldingi davr';
   static const revenue = 'Tushum';
-  static const waiting = 'Kutmoqda';
+  static const waiting = 'Olinmagan';
 
   // Faoliyat lentasi.
   static const activityEmpty = "Hozircha faoliyat yo'q";
@@ -96,7 +96,41 @@ abstract final class StatsStrings {
     'total_qty': 'Jami (dona)',
     'quantity': 'Miqdor',
     'count': 'Soni',
-    'waiting': 'Kutmoqda',
+    // Server qaytaradigan, ilgari inglizcha chiqib qolgan kalitlar.
+    'available_qty': 'Mavjud (dona)',
+    'cost_of_goods_uzs': 'Sotilgan tovar tannarxi',
+    'cut': 'Bichildi',
+    'cut_qty': 'Bichildi (dona)',
+    'produced': 'Ishlab chiqarildi',
+    'finished': 'Tayyor',
+    'finished_qty': 'Tayyor (dona)',
+    'finished_value_uzs': 'Tayyor mahsulot qiymati',
+    'earned_uzs': 'Ishlagan',
+    'margin_percent': 'Foyda %',
+    'material_unit_uzs': 'Mato (1 dona)',
+    'wages_unit_uzs': 'Ish haqi (1 dona)',
+    'production_unit_uzs': 'Ishlab chiqarish (1 dona)',
+    'overhead_unit_uzs': "Qo'shimcha xarajat (1 dona)",
+    'raw_kg': 'Xomashyo (kg)',
+    'remaining_kg': 'Qoldiq (kg)',
+    'remaining_uzs': 'Qoldiq qiymati',
+    'raw_materials': 'Xomashyo',
+    'open_batches': 'Ochiq bichuvlar',
+    'idle_active_workers': 'Ishsiz hodimlar',
+    'done_all_stages': 'Hamma bosqich tugagan',
+    'waiting_by_stage': "Bo'limlarda kutilayotgan",
+    'expenses_by_name': "Xarajatlar (nomi bo'yicha)",
+    'by_client': "Mijozlar bo'yicha",
+    'by_filial': "Filiallar bo'yicha",
+    'by_filial_month': "Filial va oy bo'yicha",
+    'by_position': "Lavozim bo'yicha",
+    'ranking': 'Reyting',
+    'position': 'Lavozim',
+    'status': 'Holati',
+    'is_active': 'Faol',
+    'lots': 'Ishlar',
+    'sales': 'Sotuvlar',
+    'waiting': 'Olinmagan',
     'in_progress': 'Jarayonda',
     'accepted': 'Qabul qilindi',
     'brak': 'Brak',

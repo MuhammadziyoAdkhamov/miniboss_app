@@ -134,7 +134,6 @@ class BossDashboard extends ConsumerWidget {
     ref.invalidate(_filialRevenueProvider);
     ref.invalidate(openBatchCountProvider);
     ref.invalidate(finishedStockProvider);
-    ref.invalidate(payrollMonthProvider);
     refreshProduction(ref);
     await ref.read(finishedStockProvider.future).then((_) {}, onError: (_) {});
   }

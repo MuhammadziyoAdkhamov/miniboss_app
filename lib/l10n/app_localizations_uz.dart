@@ -302,17 +302,17 @@ class AppL10nUz extends AppL10n {
   String get usersActive => 'Faol';
 
   @override
-  String get usersBlocked => 'Bloklangan';
+  String get usersBlocked => 'Nofaol';
 
   @override
-  String get usersBlock => 'Bloklash';
+  String get usersBlock => 'Nofaol qilish';
 
   @override
-  String get usersUnblock => 'Blokdan chiqarish';
+  String get usersUnblock => 'Faol qilish';
 
   @override
   String usersBlockConfirm(String name) {
-    return '$name bloklansinmi? U ilovaga kira olmaydi.';
+    return '$name nofaol qilinsinmi? U ilovaga kira olmaydi.';
   }
 
   @override
@@ -325,7 +325,7 @@ class AppL10nUz extends AppL10n {
   String get usersFilterActive => 'Faol';
 
   @override
-  String get usersFilterBlocked => 'Bloklangan';
+  String get usersFilterBlocked => 'Nofaol';
 
   @override
   String get batchAddLot => 'Yana mato';
@@ -584,7 +584,7 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
-  String get stageWaiting => 'Kutmoqda';
+  String get stageWaiting => 'Olinmagan';
 
   @override
   String workWhat(String name, int n) {

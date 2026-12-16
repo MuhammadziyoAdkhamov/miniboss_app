@@ -103,17 +103,10 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
 
   bool get _itemsValid => _rows.isNotEmpty && _rows.every(_rowValid);
 
-  bool get _hasUsd => _rows.any((r) => r.currency == Currency.usd);
-
-  int? _amountUzs(_Row r, Decimal? rate) {
+  /// Qator summasi o'z valyutasida (so'mga o'girilmaydi).
+  Decimal? _amount(_Row r) {
     final p = r.priceValue;
-    if (p == null) return null;
-    var d = p * Decimal.fromInt(r.qtyValue);
-    if (r.currency == Currency.usd) {
-      if (rate == null) return null;
-      d = d * rate;
-    }
-    return d.round().toBigInt().toInt();
+    return p == null ? null : p * Decimal.fromInt(r.qtyValue);
   }
 
   // ---- amallar ----
@@ -182,15 +175,14 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
   @override
   Widget build(BuildContext context) {
     final title = switch (_step) {
-      0 => '1/3 · Mijoz (ixtiyoriy)',
+      0 => '1/3 · Mijoz',
       1 => SalesStrings.step2,
       _ => SalesStrings.step3,
     };
-    final rate = _hasUsd ? ref.watch(usdRateProvider(apiDate(_date))) : null;
     final VoidCallback? onNext = switch (_step) {
       0 => () => setState(() => _step = 1),
       1 => _itemsValid ? () => setState(() => _step = 2) : null,
-      _ => (rate != null && !rate.hasValue) ? null : _save,
+      _ => _save,
     };
     return PopScope(
       canPop: _step == 0,
@@ -207,13 +199,18 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
           child: switch (_step) {
             0 => _clientStep(),
             1 => _itemsStep(),
-            _ => _confirmStep(rate),
+            _ => _confirmStep(),
           },
         ),
         bottomNavigationBar: SaveButton(
           onPressed: onNext,
           saving: saving,
-          label: _step < 2 ? SalesStrings.next : AppL10n.of(context).commonSave,
+          // Mijoz tanlanmasa ham sotsa bo'ladi: buni tugmaning o'zi aytadi.
+          label: _step == 0 && _client == null
+              ? 'Mijozsiz davom etish'
+              : _step < 2
+              ? SalesStrings.next
+              : AppL10n.of(context).commonSave,
         ),
       ),
     );
@@ -408,14 +405,27 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
     );
   }
 
-  Widget _confirmStep(AsyncValue<UsdRate>? rate) {
+  Widget _confirmStep() {
     final theme = Theme.of(context);
     final l = AppL10n.of(context);
-    final r = rate?.value?.usdUzs;
-    final amounts = [for (final row in _rows) _amountUzs(row, r)];
-    final total = amounts.every((a) => a != null)
-        ? amounts.fold<int>(0, (a, b) => a + b!)
-        : null;
+    final amounts = [for (final row in _rows) _amount(row)];
+    // Jami valyuta bo'yicha alohida: "50 000 so'm + \$6,00".
+    final byCur = <String, Decimal>{};
+    for (var i = 0; i < _rows.length; i++) {
+      final a = amounts[i];
+      if (a == null) continue;
+      final c = _rows[i].currency.api;
+      byCur[c] = (byCur[c] ?? Decimal.zero) + a;
+    }
+    final total = byCur.isEmpty
+        ? null
+        : [
+            for (final c in [
+              if (byCur.containsKey('UZS')) 'UZS',
+              ...byCur.keys.where((k) => k != 'UZS'),
+            ])
+              formatMoney(byCur[c]!, c),
+          ].join(' + ');
     final formErrors = fieldErrors.entries
         .where((e) => !const {'date', 'note'}.contains(e.key))
         .map((e) => e.value)
@@ -445,37 +455,13 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
               '${formatMoney(_rows[i].priceValue ?? Decimal.zero, _rows[i].currency.api)}',
             ),
             trailing: Text(
-              amounts[i] == null ? '…' : formatSum(amounts[i]!),
+              amounts[i] == null
+                  ? '…'
+                  : formatMoney(amounts[i]!, _rows[i].currency.api),
               style: theme.textTheme.titleSmall,
             ),
           ),
         const Divider(),
-        if (rate != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: switch (rate) {
-              AsyncValue(:final value?) => Text(
-                SalesStrings.rateLine(
-                  groupDigits(value.usdUzs.round().toBigInt().toInt()),
-                  formatDate(parseApiDate(value.rateDate) ?? _date),
-                ),
-                style: theme.textTheme.bodyMedium,
-              ),
-              AsyncValue(hasError: true) => Row(
-                children: [
-                  const Expanded(
-                    child: _ErrorText(SalesStrings.rateError, padded: false),
-                  ),
-                  TextButton(
-                    onPressed: () =>
-                        ref.invalidate(usdRateProvider(apiDate(_date))),
-                    child: Text(l.commonRetry),
-                  ),
-                ],
-              ),
-              _ => const Text(SalesStrings.rateLoading),
-            },
-          ),
         Row(
           children: [
             Expanded(
@@ -485,7 +471,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
               ),
             ),
             Text(
-              total == null ? '…' : formatSum(total),
+              total ?? '…',
               style: theme.textTheme.titleLarge,
             ),
           ],

@@ -165,12 +165,9 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final items = [
-      ('Kutmoqda', s?.waiting, scheme.onSurface),
-      ('Berildi', s?.given, AppStatColors.given),
-      ('Jarayonda', s?.inProcess, stage.color),
-      ('Bugun tayyor', s?.doneToday, AppStatColors.done),
+      ('Jarayonda', s == null ? null : s!.given + s!.inProcess, stage.color),
+      ('Bajarilgan', s?.ready, AppStatColors.done),
     ];
-    // 2×2: to'rtta son bir xil kattalikda, yorlig'i yonida.
     Widget cell((String, int?, Color) e) => Expanded(
       child: AppCard(
         padding: const EdgeInsets.symmetric(
@@ -206,31 +203,18 @@ class _Summary extends StatelessWidget {
         ),
       ),
     );
-    return Column(
+    return Row(
       children: [
-        Row(
-          children: [
-            cell(items[0]),
-            const SizedBox(width: AppSpace.sm),
-            cell(items[1]),
-          ],
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Row(
-          children: [
-            cell(items[2]),
-            const SizedBox(width: AppSpace.sm),
-            cell(items[3]),
-          ],
-        ),
+        cell(items[0]),
+        const SizedBox(width: AppSpace.sm),
+        cell(items[1]),
       ],
     );
   }
 }
 
-/// Sariq — berilgan, yashil — bajarilgan (hamma joyda bir xil).
+/// Yashil — bajarilgan (hamma joyda bir xil).
 abstract final class AppStatColors {
-  static const given = Color(0xFFFF9500);
   static const done = Color(0xFF34C759);
 }
 
@@ -251,7 +235,7 @@ class _WaitingCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Kutayotgan ish', style: theme.textTheme.titleLarge),
+          Text('Berish mumkin', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -395,10 +379,9 @@ class WorkHelpButton extends StatelessWidget {
   const WorkHelpButton({super.key});
 
   static const _items = [
-    ('Kutmoqda', "Bo'limga kelgan, hali hech kimga berilmagan ish."),
-    ('Berildi', 'Hodimga berilgan, u hali boshlamagan ish.'),
-    ('Jarayonda', 'Hodim hozir qilayotgan ish.'),
-    ('Bajarilgan', 'Hodim tugatgan ish. Pul shundan hisoblanadi.'),
+    ('Jarayonda', 'Hodimga berilgan, hali tugamagan ish.'),
+    ('Bajarilgan', "Tugagan, lekin keyingi bo'lim hali olmagan ish."),
+    ('Berish mumkin', "Oldingi bo'limda tayyor bo'lgan ish."),
   ];
 
   @override

@@ -19,6 +19,7 @@ import '../../batches/data/batch_providers.dart';
 import '../../models/domain/garment_model.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
+import '../../../theme/app_colors.dart';
 
 /// Pastdan chiquvchi oyna. Saqlansa `true`.
 Future<bool> _sheet(BuildContext context, Widget child) async {
@@ -51,17 +52,6 @@ Future<bool> showGiveSheet(
   ),
 );
 
-/// "Boshladi": hodimga berilgan ishni jarayonga o'tkazish.
-Future<bool> showStartSheet(
-  BuildContext context, {
-  required Stage stage,
-  required WorkerRow worker,
-  int? modelId,
-}) => _sheet(
-  context,
-  _ProdSheet(mode: _Mode.start, stage: stage, worker: worker, modelId: modelId),
-);
-
 /// "Bajarildi": hodim tugatgan ish va keyingi bo'lim.
 Future<bool> showFinishSheet(
   BuildContext context, {
@@ -85,7 +75,7 @@ Future<bool> showAddWorkSheet(
   _ProdSheet(mode: _Mode.add, stage: stage, worker: worker, modelId: modelId),
 );
 
-enum _Mode { give, start, done, add }
+enum _Mode { give, done, add }
 
 class _ProdSheet extends ConsumerStatefulWidget {
   const _ProdSheet({
@@ -113,6 +103,11 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
   late int? _modelId = widget.modelId;
   Stage? _next;
   bool _nextTouched = false;
+
+  /// Tanlangan qism; `null` — butun komplekt.
+  /// Belgisi olingan qismlar; bo'sh bo'lsa to'liq komplekt.
+  final _off = <String>{};
+  bool _partsTouched = false;
 
   /// "Ish qo'shish"da sana va keyingi bo'lim yopiq turadi: ko'pincha kerakmas.
   bool _more = false;
@@ -163,14 +158,12 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
 
   String get _title => switch (widget.mode) {
     _Mode.give => 'Ish berish',
-    _Mode.start => 'Ishni boshladi',
     _Mode.done => 'Bajarildi',
     _Mode.add => 'Ish qo\'shish',
   };
 
   String get _button => switch (widget.mode) {
     _Mode.give => 'Berish',
-    _Mode.start => 'Jarayonga o\'tkazish',
     _Mode.done => 'Bajarildi',
     _Mode.add => 'Saqlash',
   };
@@ -178,7 +171,6 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
   /// Tanlash mumkin bo'lgan modellar va ularning chegarasi.
   List<ModelQty> _options(List<ModelQty> waiting) => switch (widget.mode) {
     _Mode.give => waiting,
-    _Mode.start => widget.worker?.givenByModel ?? const [],
     _Mode.done => widget.worker?.heldByModel ?? const [],
     _Mode.add => _merge(widget.worker?.heldByModel ?? const [], waiting),
   };
@@ -211,6 +203,8 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
   void _pickModel(int? id, List<ModelQty> opts) {
     setState(() {
       _modelId = id;
+      _off.clear();
+      _partsTouched = false;
       final o = opts.where((e) => e.modelId == id).firstOrNull;
       if (o != null && widget.mode != _Mode.give && widget.mode != _Mode.add) {
         _qty.text = '${o.qty}';
@@ -228,17 +222,38 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
       formKey.currentState?.validate();
       return;
     }
+    final names = [
+      for (final p
+          in ref
+                  .read(activeModelsProvider)
+                  .value
+                  ?.where((m) => m.id == modelId)
+                  .firstOrNull
+                  ?.parts ??
+              const <ModelPart>[])
+        p.name,
+    ];
+    // Hamma qism belgilangan bo'lsa — oddiy to'liq komplekt.
+    final picked = _finishes && names.length > 1 && names.any(_off.contains)
+        ? names.where((p) => !_off.contains(p)).toList()
+        : null;
+    (int, int)? filled;
     final ok = await runSave(
       (key) => switch (widget.mode) {
+        _Mode.done || _Mode.add when picked != null =>
+          repo
+              .donePart(
+                stage: widget.stage,
+                workerId: workerId,
+                modelId: modelId,
+                parts: picked,
+                qty: qty,
+                date: _date,
+                next: next,
+                key: key,
+              )
+              .then((r) => filled = r),
         _Mode.give => repo.give(
-          stage: widget.stage,
-          workerId: workerId,
-          modelId: modelId,
-          qty: qty,
-          date: _date,
-          key: key,
-        ),
-        _Mode.start => repo.start(
           stage: widget.stage,
           workerId: workerId,
           modelId: modelId,
@@ -280,7 +295,11 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     if (!mounted) return;
     showSnack(
       context,
-      _finishes && widget.stage == Stage.upakovka
+      filled != null
+          ? filled!.$1 > 0
+                ? '${groupDigits(filled!.$1)} komplekt to\'ldi: ${formatSum(filled!.$2)}'
+                : 'Saqlandi. Komplekt hali to\'lmadi'
+          : _finishes && widget.stage == Stage.upakovka
           ? 'Omborga tushdi: ${groupDigits(qty)} dona'
           : 'Saqlandi',
     );
@@ -306,10 +325,53 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
       }
     }
     final chosen = opts.where((e) => e.modelId == _modelId).firstOrNull;
-    final max = chosen?.qty;
     final qty = parseIntInput(_qty.text) ?? 0;
-    final over = max != null && qty > max;
     final model = models.where((m) => m.id == _modelId).firstOrNull;
+    final partNames = _finishes
+        ? {for (final p in model?.parts ?? const <ModelPart>[]) p.name}
+        : const <String>{};
+    final worker = widget.worker;
+    final partCard = partNames.length < 2 || worker == null
+        ? null
+        : ref
+              .watch(workerPartsProvider((worker.workerId, stage)))
+              .value
+              ?.where((c) => c.modelId == _modelId)
+              .firstOrNull;
+    int left(String p) => partCard?.leftOf(p) ?? 0;
+    // Chala komplekt bo'lsa, yetmayotgan qismlar o'zi belgilanadi.
+    final missing = {
+      for (final m in partCard?.missing ?? const <(String, int)>[]) m.$1,
+    };
+    if (!_partsTouched) {
+      _off
+        ..clear()
+        ..addAll(
+          missing.isEmpty
+              ? const <String>[]
+              : partNames.where((p) => !missing.contains(p)),
+        );
+    }
+    final picked = partNames.where((p) => !_off.contains(p)).toList();
+    final subset = partNames.length > 1 && picked.length < partNames.length;
+    final max = chosen == null
+        ? null
+        : !subset
+        // Chala komplektlar faqat yetmayotgan qism bilan to'ldiriladi.
+        ? (chosen.qty - (_finishes ? partCard?.open ?? 0 : 0)).clamp(
+            0,
+            chosen.qty,
+          )
+        : picked
+              .map((p) => (chosen.qty - left(p)).clamp(0, chosen.qty))
+              .reduce((a, b) => a < b ? a : b);
+    final over = max != null && qty > max;
+    // Pul faqat to'lgan komplektga: qismlar ichidagi eng kam son.
+    final sets = !subset
+        ? qty
+        : partNames
+              .map((p) => left(p) + (picked.contains(p) ? qty : 0))
+              .reduce((a, b) => a < b ? a : b);
     final rate = model?.stageOf(stage)?.rateUzs ?? 0;
     final nextList = _finishes && stage != Stage.upakovka
         ? _nextStages(model)
@@ -384,7 +446,6 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                   for (final o in opts)
                     _ModelChoice(
                       model: o,
-                      color: stage.color,
                       selected: o.modelId == _modelId,
                       onTap: () => _pickModel(o.modelId, opts),
                     ),
@@ -403,6 +464,40 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                     },
                     onChanged: (v) => _pickModel(v, opts),
                   ),
+                if (partNames.length > 1) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in partNames)
+                        ChoiceChip(
+                          label: Text(p),
+                          labelStyle: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: _off.contains(p)
+                                ? stage.color
+                                : Colors.white,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 12,
+                          ),
+                          selected: !_off.contains(p),
+                          // Kamida bittasi belgilangan qoladi.
+                          onSelected: (on) => setState(() {
+                            _partsTouched = true;
+                            if (on) {
+                              _off.remove(p);
+                            } else if (picked.length > 1) {
+                              _off.add(p);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 BigQtyField(
                   controller: _qty,
                   label: 'Dona',
@@ -431,7 +526,7 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                       for (final s in nextList)
                         ChoiceChip(
                           avatar: Icon(
-                            s.icon,
+                            _next == s ? CupertinoIcons.check_mark : s.icon,
                             size: 20,
                             color: _next == s ? Colors.white : s.color,
                           ),
@@ -441,7 +536,6 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                             fontWeight: FontWeight.w600,
                             color: _next == s ? Colors.white : s.color,
                           ),
-                          selectedColor: s.color,
                           showCheckmark: false,
                           selected: _next == s,
                           onSelected: (_) => setState(() {
@@ -471,10 +565,18 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                     padding: const EdgeInsets.only(top: 4, bottom: 16),
                     child: Column(
                       children: [
-                        ValueLine('1 dona narxi', formatSum(rate)),
+                        ValueLine(
+                          !subset ? '1 dona narxi' : '1 komplekt narxi',
+                          formatSum(rate),
+                        ),
+                        if (subset)
+                          ValueLine(
+                            "Komplekt to'ladi",
+                            '${groupDigits(sets)} ta',
+                          ),
                         ValueLine(
                           _finishes ? 'Ish haqi' : 'Bajarilsa',
-                          formatSum(qty * rate),
+                          formatSum(sets * rate),
                           strong: true,
                         ),
                       ],
@@ -500,18 +602,17 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
 class _ModelChoice extends StatelessWidget {
   const _ModelChoice({
     required this.model,
-    required this.color,
     required this.selected,
     required this.onTap,
   });
 
   final ModelQty model;
-  final Color color;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    const color = kSelectedColor;
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

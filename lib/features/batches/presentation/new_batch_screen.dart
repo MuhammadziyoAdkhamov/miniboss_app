@@ -1,14 +1,19 @@
+import 'dart:typed_data';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/filial_field.dart';
 import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/photo_pick.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../raw_materials/domain/raw_material.dart';
@@ -35,6 +40,12 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
   final _note = TextEditingController();
   int? _filialPick;
   int? _workerId;
+  Uint8List? _photo;
+
+  Future<void> _pick(ImageSource source) async {
+    final out = await pickPhoto(source);
+    if (out != null && mounted) setState(() => _photo = out);
+  }
 
   @override
   void dispose() {
@@ -79,7 +90,16 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
       }, key);
       id = b.id;
     }, codeToField: const {'INSUFFICIENT_STOCK': 'kg'});
-    if (ok && mounted) Navigator.of(context).pop(id);
+    if (!ok || !mounted) return;
+    // Bichuv ochildi; rasm yuklanmasa ham bichuv qoladi, xabar chiqadi.
+    if (_photo != null && id != null) {
+      try {
+        await repo.uploadPhoto(id!, _photo!);
+      } catch (e) {
+        if (mounted) showFailure(context, e);
+      }
+    }
+    if (mounted) Navigator.of(context).pop(id);
   }
 
   @override
@@ -190,11 +210,74 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
           ),
         ),
         const SizedBox(height: 8),
+        _PhotoRow(
+          photo: _photo,
+          onPick: _pick,
+          onClear: () => setState(() => _photo = null),
+        ),
+        const SizedBox(height: 16),
         AppTextField(
           controller: _note,
           label: l.commonNote,
           maxLines: 3,
           serverError: err('note'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Bichuv rasmi: tanlangan rasm ko'rinishi, kamera va galereya tugmalari.
+class _PhotoRow extends StatelessWidget {
+  const _PhotoRow({
+    required this.photo,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final Uint8List? photo;
+  final ValueChanged<ImageSource> onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 88,
+            height: 88,
+            color: scheme.surfaceContainerHighest,
+            child: photo == null
+                ? Icon(Icons.photo_outlined, color: scheme.outline)
+                : Image.memory(photo!, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Kamera'),
+                onPressed: () => onPick(ImageSource.camera),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Galereya'),
+                onPressed: () => onPick(ImageSource.gallery),
+              ),
+              if (photo != null)
+                TextButton(
+                  onPressed: onClear,
+                  child: const Text('Olib tashlash'),
+                ),
+            ],
+          ),
         ),
       ],
     );

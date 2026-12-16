@@ -275,8 +275,8 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         backgroundColor: palette.surface2,
-        selectedBackgroundColor: palette.surface,
-        selectedForegroundColor: palette.text,
+        selectedBackgroundColor: kSelectedColor,
+        selectedForegroundColor: Colors.white,
         foregroundColor: palette.text,
         side: BorderSide.none,
         textStyle: const TextStyle(
@@ -315,8 +315,9 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       backgroundColor: palette.surface,
       side: BorderSide.none,
       shape: const StadiumBorder(),
-      selectedColor: palette.accent,
+      selectedColor: kSelectedColor,
       checkmarkColor: Colors.white,
+      showCheckmark: true,
       // Tanlangan chipda yozuv oq, aks holda ko'k.
       labelStyle: TextStyle(
         fontSize: AppFont.label,

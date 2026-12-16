@@ -22,7 +22,6 @@ Future<bool> confirmAction(
   required String confirmLabel,
   bool destructive = false,
 }) async {
-  final l = AppL10n.of(context);
   final ok = await showCupertinoDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -32,7 +31,8 @@ Future<bool> confirmAction(
       actions: [
         CupertinoDialogAction(
           onPressed: () => Navigator.pop(ctx, false),
-          child: Text(l.commonCancel),
+          // "Bekor qilish" emas: tasdiq tugmasi ham shunday bo'lishi mumkin.
+          child: const Text("Yo'q"),
         ),
         CupertinoDialogAction(
           isDefaultAction: !destructive,

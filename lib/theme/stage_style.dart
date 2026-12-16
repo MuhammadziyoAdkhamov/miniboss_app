@@ -103,20 +103,14 @@ class StageTile extends StatelessWidget {
   const StageTile({
     super.key,
     required this.stage,
-    required this.value,
-    this.unit,
-    this.lines = const [],
+    required this.lines,
     this.onTap,
     this.enabled = true,
   });
 
   final Stage stage;
-  final String value;
 
-  /// Katta raqam nimani bildirishi ("dona ishda").
-  final String? unit;
-
-  /// Pastki qatorlar: (yorliq, son).
+  /// Qatorlar: (yorliq, son).
   final List<(String, String)> lines;
   final VoidCallback? onTap;
   final bool enabled;
@@ -146,32 +140,17 @@ class StageTile extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpace.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: _white(value, AppFont.display, FontWeight.w800),
-                  ),
-                  if (unit != null) ...[
-                    const SizedBox(width: AppSpace.sm),
-                    _white(unit!, AppFont.label, FontWeight.w600),
-                  ],
-                ],
-              ),
               for (final (label, n) in lines)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.xxs),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _white(label, AppFont.label, FontWeight.w500),
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      _white(n, AppFont.bodyLarge, FontWeight.w800),
-                    ],
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Expanded(
+                      child: _white(label, AppFont.label, FontWeight.w600),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    _white(n, AppFont.headline, FontWeight.w800),
+                  ],
                 ),
             ],
           ),

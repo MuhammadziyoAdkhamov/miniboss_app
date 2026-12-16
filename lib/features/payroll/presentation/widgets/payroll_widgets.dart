@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/format/date.dart';
@@ -8,6 +7,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../theme/tokens.dart';
 import '../../domain/pay_half.dart';
 import '../../payroll_strings.dart';
+import '../../../../core/widgets/app_segmented.dart';
 
 /// Oy tanlash: ‹ Dekabr 2026 ›. O'rtasi bosilsa istalgan oy tanlanadi.
 /// [card] false bo'lsa — kartasiz, forma maydoni ichida.
@@ -187,7 +187,7 @@ class HalfSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    child: CupertinoSlidingSegmentedControl<PayHalf>(
+    child: AppSegmented<PayHalf>(
       groupValue: value,
       children: {
         for (final h in PayHalf.values)
@@ -195,6 +195,7 @@ class HalfSwitcher extends StatelessWidget {
             h: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: kMinTap),
               child: Center(
+                widthFactor: 1,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -205,7 +206,6 @@ class HalfSwitcher extends StatelessWidget {
                       fontWeight: h == value
                           ? FontWeight.w700
                           : FontWeight.w500,
-                      color: context.appPalette.text,
                     ),
                   ),
                 ),

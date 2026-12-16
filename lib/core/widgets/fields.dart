@@ -79,6 +79,10 @@ class AppTextField extends StatelessWidget {
         style: const TextStyle(fontSize: 18),
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: onChanged,
+        // Raqam maydonida eski son belgilanadi: yangisi uni almashtiradi.
+        onTap: keyboardType?.index == TextInputType.number.index
+            ? () => _selectAll(controller)
+            : null,
         validator: (v) => reqV?.call(v) ?? validator?.call(v),
         decoration: InputDecoration(
           labelText: required ? req(label) : label,
@@ -93,6 +97,9 @@ class AppTextField extends StatelessWidget {
     );
   }
 }
+
+void _selectAll(TextEditingController c) =>
+    c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
 
 /// Butun son uchun formatter (faqat raqam).
 final digitsOnly = FilteringTextInputFormatter.digitsOnly;
@@ -240,7 +247,6 @@ class CurrencyToggle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: SegmentedButton<Currency>(
-        showSelectedIcon: false,
         segments: const [
           ButtonSegment(value: Currency.uzs, label: Text("so'm")),
           ButtonSegment(value: Currency.usd, label: Text(r'$')),
@@ -440,6 +446,7 @@ class BigQtyField extends StatelessWidget {
           LengthLimitingTextInputFormatter(6),
         ],
         textAlign: TextAlign.center,
+        onTap: () => _selectAll(controller),
         style: big.copyWith(color: over ? scheme.error : null),
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: onChanged,

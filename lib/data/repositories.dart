@@ -97,6 +97,16 @@ class BatchesRepository {
         await api.patch<Map<String, dynamic>>('/batches/$id', data: body),
       );
 
+  /// Bichuv rasmi (eski rasm o'rniga yangisi).
+  Future<BatchDetail> uploadPhoto(int id, Uint8List bytes) async =>
+      BatchDetail.fromJson(
+        await uploadImage(api, '/batches/$id/photo', bytes, 'batch_$id.jpg'),
+      );
+
+  Future<BatchDetail> deletePhoto(int id) async => BatchDetail.fromJson(
+    await api.delete<Map<String, dynamic>>('/batches/$id/photo'),
+  );
+
   Future<void> delete(int id) => api.delete<dynamic>('/batches/$id');
 
   Future<BatchDetail> setOverhead(int id, int overheadUzs) async =>

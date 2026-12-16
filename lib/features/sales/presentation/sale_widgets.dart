@@ -1,3 +1,5 @@
+import 'package:decimal/decimal.dart';
+
 import '../../models/model_label.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
@@ -33,9 +35,9 @@ Future<bool> cancelSale(BuildContext context, WidgetRef ref, Sale s) async {
     title: SalesStrings.saleCancelTitle,
     body: SalesStrings.saleCancelBody(
       s.clientName ?? SalesStrings.noClient,
-      formatSum(s.totalUzs),
+      saleTotalText(s),
     ),
-    confirmLabel: SalesStrings.saleCancel,
+    confirmLabel: 'Ha, bekor qilish',
     destructive: true,
   );
   if (!ok || !context.mounted) return false;
@@ -49,6 +51,22 @@ Future<bool> cancelSale(BuildContext context, WidgetRef ref, Sale s) async {
     invalidateStocks(ref);
     ref.invalidate(saleDetailProvider(s.id));
   }
+  return done;
+}
+
+/// Bekor qilingan sotuvni o'chirish (tasdiq bilan). Muvaffaqiyatda `true`.
+Future<bool> deleteSale(BuildContext context, WidgetRef ref, Sale s) async {
+  final ok = await confirmDelete(
+    context,
+    '${s.clientName ?? SalesStrings.noClient} — ${saleTotalText(s)} sotuvi',
+  );
+  if (!ok || !context.mounted) return false;
+  final done = await runAction(
+    context,
+    () => ref.read(salesRepositoryProvider).sales.delete(s.id),
+    success: "O'chirildi",
+  );
+  if (done) invalidateLists(ref);
   return done;
 }
 
@@ -73,7 +91,10 @@ class SalesList extends ConsumerWidget {
       query: PagedQuery('/sales', params, Sale.fromJson),
       empty: empty,
       header: header,
-      itemBuilder: (context, s) => SaleTile(
+      // Har bir sotuv alohida karta: bir-biridan ajralib turadi.
+      separated: false,
+      itemBuilder: (context, s) => _SaleCard(
+        child: SaleTile(
         sale: s,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -81,23 +102,50 @@ class SalesList extends ConsumerWidget {
                 SaleDetailScreen(saleId: s.id, canCancel: canCancel),
           ),
         ),
-        onLongPress: !canCancel || s.isCancelled
+        onLongPress: !canCancel
             ? null
             : () => showActionsSheet(
                 context,
                 title: s.clientName ?? SalesStrings.noClient,
                 actions: [
-                  LongPressAction(
-                    label: SalesStrings.saleCancel,
-                    icon: Icons.undo,
-                    destructive: true,
-                    onTap: () => cancelSale(context, ref, s),
-                  ),
+                  // Bekor qilingan sotuv faqat o'chiriladi; faoli — avval
+                  // bekor qilinadi.
+                  s.isCancelled
+                      ? LongPressAction(
+                          label: "O'chirish",
+                          icon: Icons.delete_outline,
+                          destructive: true,
+                          onTap: () => deleteSale(context, ref, s),
+                        )
+                      : LongPressAction(
+                          label: SalesStrings.saleCancel,
+                          icon: Icons.undo,
+                          destructive: true,
+                          onTap: () => cancelSale(context, ref, s),
+                        ),
                 ],
               ),
+        ),
       ),
     );
   }
+}
+
+class _SaleCard extends StatelessWidget {
+  const _SaleCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, AppSpace.md),
+    child: Material(
+      color: context.appPalette.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    ),
+  );
 }
 
 class SaleTile extends StatelessWidget {
@@ -140,17 +188,34 @@ class _CancelledPill extends StatelessWidget {
       Pill(SalesStrings.saleCancelled, color: context.appPalette.danger);
 }
 
+/// Sotuv jami o'z valyutasida, o'girilmaydi: "50 000 so'm", "\$6,00" yoki
+/// ikkalasi bo'lsa "50 000 so'm + \$6,00". Mahsulotlar kelmagan bo'lsa —
+/// serverning so'mdagi jami.
+String saleTotalText(Sale s) {
+  if (s.items.isEmpty) return formatSum(s.totalUzs);
+  final by = <String, Decimal>{};
+  for (final i in s.items) {
+    final c = i.currency.toUpperCase();
+    by[c] =
+        (by[c] ?? Decimal.zero) +
+        Decimal.parse(i.price) * Decimal.fromInt(i.qty);
+  }
+  return [
+    for (final c in [
+      'UZS',
+      'USD',
+      ...by.keys.where((k) => k != 'UZS' && k != 'USD'),
+    ])
+      if (by[c] != null) formatMoney(by[c]!, c),
+  ].join(' + ');
+}
+
 /// Jami va (Boshliqqa) tannarx, foyda. Bekor qilingan sotuvda kulrang.
 List<Widget> _sums(BuildContext context, Sale s) {
   final p = context.appPalette;
   final off = s.isCancelled ? p.muted : null;
   return [
-    ValueLine(
-      SalesStrings.total,
-      formatSum(s.totalUzs),
-      strong: true,
-      color: off,
-    ),
+    ValueLine(SalesStrings.total, saleTotalText(s), strong: true, color: off),
     if (s.costUzs != null)
       ValueLine(SalesStrings.cost, formatSum(s.costUzs!), color: off),
     if (s.profitUzs != null)
@@ -252,7 +317,10 @@ class SaleDetailScreen extends ConsumerWidget {
                             '${SalesStrings.pcs(i.qty)} × '
                             '${formatMoney(i.price, i.currency)}',
                           ),
-                          formatSum(i.amountUzs),
+                          formatMoney(
+                            Decimal.parse(i.price) * Decimal.fromInt(i.qty),
+                            i.currency,
+                          ),
                         ),
                         if (i.profitUzs != null)
                           ValueLine(

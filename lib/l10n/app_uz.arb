@@ -148,10 +148,10 @@
     }
   },
   "usersActive": "Faol",
-  "usersBlocked": "Bloklangan",
-  "usersBlock": "Bloklash",
-  "usersUnblock": "Blokdan chiqarish",
-  "usersBlockConfirm": "{name} bloklansinmi? U ilovaga kira olmaydi.",
+  "usersBlocked": "Nofaol",
+  "usersBlock": "Nofaol qilish",
+  "usersUnblock": "Faol qilish",
+  "usersBlockConfirm": "{name} nofaol qilinsinmi? U ilovaga kira olmaydi.",
   "@usersBlockConfirm": {
     "placeholders": {
       "name": {
@@ -162,7 +162,7 @@
   "usersResetPassword": "Parolni tiklash",
   "usersResetPasswordDone": "Yangi parol o'rnatildi",
   "usersFilterActive": "Faol",
-  "usersFilterBlocked": "Bloklangan",
+  "usersFilterBlocked": "Nofaol",
   "batchAddLot": "Yana mato",
   "batchChangeModel": "Modelni o'zgartirish",
   "batchCut": "Bichilgan",
@@ -327,7 +327,7 @@
       }
     }
   },
-  "stageWaiting": "Kutmoqda",
+  "stageWaiting": "Olinmagan",
   "workWhat": "{name}: {n} dona",
   "@workWhat": {
     "placeholders": {

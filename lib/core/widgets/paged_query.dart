@@ -46,12 +46,14 @@ class PagedQueryNotifier extends PagedNotifier<Object, PagedQuery> {
 }
 
 /// Har qanday `PageOut` endpoint uchun ro'yxat.
-final pagedProvider =
-    AsyncNotifierProvider.family<
-      PagedQueryNotifier,
-      PagedState<Object>,
-      PagedQuery
-    >(PagedQueryNotifier.new);
+///
+/// autoDispose: ekran yopilsa ro'yxat xotiradan o'chadi. Har ochilganda
+/// serverdan yangisi keladi va oldingi foydalanuvchi ro'yxati (masalan,
+/// tannarxli sotuvlar) keyingisiga ko'rinmaydi.
+final pagedProvider = AsyncNotifierProvider.autoDispose
+    .family<PagedQueryNotifier, PagedState<Object>, PagedQuery>(
+      PagedQueryNotifier.new,
+    );
 
 /// Saqlashdan keyin barcha sahifali ro'yxatlarni yangilash.
 void invalidateLists(WidgetRef ref) => ref.invalidate(pagedProvider);

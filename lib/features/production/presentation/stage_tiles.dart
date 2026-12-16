@@ -9,7 +9,7 @@ import '../../../theme/stage_style.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
 
-/// Bo'limlar kafeli: har bo'limda ishdagi, kutayotgan va bugun bajarilgan
+/// Bo'limlar kafeli: har bo'limda jarayondagi va bajarilgan (hali olinmagan)
 /// dona. Bosilsa bo'lim ekrani ochiladi.
 class StageTilesGrid extends ConsumerWidget {
   const StageTilesGrid({super.key, this.footer = const []});
@@ -60,18 +60,12 @@ class StageTilesGrid extends ConsumerWidget {
   }
 
   Widget _tile(BuildContext context, Stage st, StageSummary? s) {
-    final busy = (s?.given ?? 0) + (s?.inProcess ?? 0);
     return StageTile(
       stage: st,
-      value: groupDigits(busy),
-      // Bichuvda dona emas, ochiq bichuvlar soni.
-      unit: st == Stage.bichuv ? 'bichuv' : 'ishda',
       lines: [
-        if (st == Stage.bichuv)
-          ('Boshlanmagan', groupDigits(s?.given ?? 0))
-        else
-          ('Kutmoqda', groupDigits(s?.waiting ?? 0)),
-        ('Bugun tayyor', groupDigits(s?.doneToday ?? 0)),
+        // Bichuvda jarayondagisi dona emas, ochiq bichuvlar soni.
+        ('Jarayonda', groupDigits((s?.given ?? 0) + (s?.inProcess ?? 0))),
+        ('Bajarilgan', groupDigits(s?.ready ?? 0)),
       ],
       onTap: () => context.push('/batches/stage/${st.api}'),
     );

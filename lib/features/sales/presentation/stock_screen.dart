@@ -20,6 +20,7 @@ import '../sales_providers.dart';
 import '../sales_strings.dart';
 import 'handover.dart';
 import 'stock_colors.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 /// Model bo'yicha jamlangan qoldiq.
 class _ModelStock {
@@ -96,7 +97,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SizedBox(
               width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<bool>(
+              child: AppSegmented<bool>(
                 groupValue: _held,
                 children: const {
                   false: Padding(
@@ -145,6 +146,16 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           .where((m) => m.qty != 0)
                           .toList();
                       final total = models.fold<int>(0, (a, m) => a + m.qty);
+                      // Har filialda jami nechta: bir qarashda ko'rinsin.
+                      final perFilial = <int, int>{
+                        for (final id in filials.keys) id: 0,
+                      };
+                      for (final m in models) {
+                        m.byFilial.forEach(
+                          (id, q) => perFilial[id] = (perFilial[id] ?? 0) + q,
+                        );
+                      }
+                      final filialIds = perFilial.keys.toList()..sort();
                       return RefreshIndicator(
                         onRefresh: refresh,
                         child: ListView.separated(
@@ -175,6 +186,15 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                         color: p.muted,
                                       ),
                                     ),
+                                    if (filialIds.length > 1) ...[
+                                      const SizedBox(height: AppSpace.sm),
+                                      for (final id in filialIds)
+                                        ValueLine(
+                                          unbroken(filials[id] ?? '#$id'),
+                                          SalesStrings.pcs(perFilial[id]!),
+                                          strong: perFilial[id]! > 0,
+                                        ),
+                                    ],
                                   ],
                                 ),
                               );

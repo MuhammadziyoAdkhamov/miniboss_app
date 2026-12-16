@@ -36,14 +36,37 @@ class _Row {
 
 /// Oy sarlavhasi (ro'yxat ichida): jami va turlar bo'yicha qismlari.
 class _MonthHeader {
-  const _MonthHeader(this.month, this.totalUzs, this.marketUzs, this.otherUzs);
+  const _MonthHeader(this.month, this.total, this.market, this.other);
 
   final DateTime month;
 
+  /// Jami o'z valyutalarida ("55 000 so'm + \$12,00"), o'girilmaydi.
   /// `null` — hamma yozuv hali yuklanmagan, jami noma'lum.
-  final int? totalUzs;
-  final int marketUzs;
-  final int otherUzs;
+  final String? total;
+  final String market;
+  final String other;
+}
+
+/// Valyuta bo'yicha yig'indi.
+typedef _Sums = Map<String, Decimal>;
+
+void _add(_Sums into, Expense e) {
+  final c = e.currency.toUpperCase();
+  into[c] = (into[c] ?? Decimal.zero) + Decimal.parse(e.amount);
+}
+
+/// "55 000 so'm + \$12,00"; bo'sh bo'lsa "0 so'm".
+String _sumsText(Iterable<_Sums> parts) {
+  final all = <String, Decimal>{};
+  for (final p in parts) {
+    p.forEach((c, v) => all[c] = (all[c] ?? Decimal.zero) + v);
+  }
+  if (all.isEmpty) return formatSum(0);
+  final keys = [
+    if (all.containsKey('UZS')) 'UZS',
+    ...all.keys.where((k) => k != 'UZS'),
+  ];
+  return [for (final c in keys) formatMoney(all[c]!, c)].join(' + ');
 }
 
 /// Filtrdagi hamma xarajat: oylik jami ekranga yuklangan sahifalardan emas,
@@ -68,15 +91,11 @@ final _allExpensesProvider = FutureProvider.autoDispose
 /// dan olinadi; `null` bo'lsa hali noma'lum.
 List<Object> _groupByMonth(List<_Row> rows, List<_Row>? all) {
   String monthOf(_Row r) => apiMonth(parseApiDate(r.expense.date) ?? today());
-  final market = <String, int>{};
-  final other = <String, int>{};
+  final market = <String, _Sums>{};
+  final other = <String, _Sums>{};
   for (final r in all ?? const <_Row>[]) {
     final into = r.meta.kind == ExpenseKind.market ? market : other;
-    into.update(
-      monthOf(r),
-      (v) => v + r.expense.amountUzs,
-      ifAbsent: () => r.expense.amountUzs,
-    );
+    _add(into.putIfAbsent(monthOf(r), () => {}), r.expense);
   }
   final out = <Object>[];
   String? current;
@@ -85,14 +104,14 @@ List<Object> _groupByMonth(List<_Row> rows, List<_Row>? all) {
     if (key != current) {
       current = key;
       final d = parseApiDate(r.expense.date) ?? today();
-      final m = market[key] ?? 0;
-      final o = other[key] ?? 0;
+      final m = market[key] ?? const <String, Decimal>{};
+      final o = other[key] ?? const <String, Decimal>{};
       out.add(
         _MonthHeader(
           DateTime(d.year, d.month),
-          all == null ? null : m + o,
-          m,
-          o,
+          all == null ? null : _sumsText([m, o]),
+          _sumsText([m]),
+          _sumsText([o]),
         ),
       );
     }
@@ -101,12 +120,8 @@ List<Object> _groupByMonth(List<_Row> rows, List<_Row>? all) {
   return out;
 }
 
-String _amountText(Expense e) {
-  final main = formatMoney(e.amount, e.currency);
-  return e.currency.toUpperCase() == 'USD'
-      ? '$main (${formatSum(e.amountUzs)})'
-      : main;
-}
+/// O'z valyutasida, so'mga o'girilmaydi.
+String _amountText(Expense e) => formatMoney(e.amount, e.currency);
 
 String _price(Decimal p, String currency) => currency.toUpperCase() == 'USD'
     ? '\$${formatDecimal(p)}'
@@ -160,13 +175,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Future<void> _delete(Expense e) async {
-    final l = AppL10n.of(context);
     final ok = await confirmDelete(context, '${e.name} — ${_amountText(e)}');
     if (!ok || !mounted) return;
     final done = await runAction(
       context,
       () => ref.read(expensesRepositoryProvider).delete(e.id),
-      success: l.commonSaved,
+      success: "O'chirildi",
     );
     if (done) _reload();
   }
@@ -357,7 +371,6 @@ class _FilterChips extends StatelessWidget {
             child: ChoiceChip(
               label: Text(o.label),
               selected: o.selected,
-              showCheckmark: false,
               onSelected: (_) => o.onTap(),
             ),
           ),
@@ -398,7 +411,7 @@ class _MonthHeaderTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              header.totalUzs == null ? '…' : formatSum(header.totalUzs!),
+              header.total ?? '…',
               maxLines: 1,
               style: TextStyle(
                 fontSize: AppFont.headlineLarge,
@@ -408,9 +421,9 @@ class _MonthHeaderTile extends StatelessWidget {
               ),
             ),
           ),
-          if (showParts && header.totalUzs != null) ...[
-            ValueLine(ExpensesStrings.marketPart, formatSum(header.marketUzs)),
-            ValueLine(ExpensesStrings.otherPart, formatSum(header.otherUzs)),
+          if (showParts && header.total != null) ...[
+            ValueLine(ExpensesStrings.marketPart, header.market),
+            ValueLine(ExpensesStrings.otherPart, header.other),
           ],
         ],
       ),
@@ -434,12 +447,10 @@ class _ExpenseTile extends StatelessWidget {
     final qty = m.qty;
     final price = m.unitPrice;
     final p = context.appPalette;
-    final usd = e.currency.toUpperCase() == 'USD';
     final sub = [
       if (d != null) formatDate(d),
       if (m.hasQty && qty != null && price != null)
         _qtyLine(qty, m.unit, price, e.currency),
-      if (usd) '= ${formatSum(e.amountUzs)}',
       if ((m.note ?? '').isNotEmpty) m.note!,
     ].join(' · ');
     return RecordTile(

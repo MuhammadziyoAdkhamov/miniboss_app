@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'app_segmented.dart';
 
 /// Qidiruv maydoni va filtr chiplari.
 class SearchBarRow extends StatefulWidget {
@@ -95,7 +96,7 @@ class _SearchBarRowState extends State<SearchBarRow> {
               padding: const EdgeInsets.only(top: 10),
               child: SizedBox(
                 width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<int>(
+                child: AppSegmented<int>(
                   groupValue: segments.indexWhere((c) => c.selected) < 0
                       ? null
                       : segments.indexWhere((c) => c.selected),
@@ -135,7 +136,6 @@ class _SearchBarRowState extends State<SearchBarRow> {
                       child: ChoiceChip(
                         label: Text(c.label),
                         selected: c.selected,
-                        showCheckmark: false,
                         onSelected: (_) => c.onTap(),
                       ),
                     ),

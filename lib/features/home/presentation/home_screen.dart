@@ -348,6 +348,7 @@ class WarehouseScreen extends ConsumerWidget {
       title: l.sectionWarehouse,
       body: SectionLinks(
         items: role == null ? const [] : childrenOf(role, AppSection.warehouse),
+        titles: const {AppSection.sellerStock: 'Sotuv narxlari'},
         onRefresh: () {
           ref.invalidate(_rawLeftProvider);
           ref.invalidate(finishedStockProvider);
@@ -357,6 +358,7 @@ class WarehouseScreen extends ConsumerWidget {
             'Qoldiq',
             _shown(ref.watch(_rawLeftProvider), formatKg),
           ),
+          AppSection.sellerStock: ('Sotuvchi shu narxda sotadi', ''),
           AppSection.stock: (
             'Omborda',
             _shown(
@@ -385,10 +387,14 @@ class SectionLinks extends StatelessWidget {
     super.key,
     required this.items,
     this.values = const {},
+    this.titles = const {},
     this.onRefresh,
   });
 
   final List<AppSection> items;
+
+  /// Bo'lim nomini shu sahifada boshqacha yozish.
+  final Map<AppSection, String> titles;
 
   /// Bo'lim → (son nimaniki ekani, son).
   final Map<AppSection, (String, String)> values;
@@ -406,7 +412,7 @@ class SectionLinks extends StatelessWidget {
               GroupRow(
                 icon: sectionIcon(s),
                 iconColor: sectionColor(s),
-                title: sectionLabel(l, s),
+                title: titles[s] ?? sectionLabel(l, s),
                 subtitle: values[s]?.$1,
                 value: values[s]?.$2,
                 valueColor: (values[s]?.$2.startsWith(RegExp('[-−]')) ?? false)

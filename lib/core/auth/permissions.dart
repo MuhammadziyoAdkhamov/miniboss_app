@@ -38,7 +38,7 @@ enum AppSection {
   final String path;
 
   /// Ombor ichidagi bo'limlar.
-  static const warehouseChildren = [rawMaterials, expenses, stock];
+  static const warehouseChildren = [rawMaterials, expenses, stock, sellerStock];
 
   /// Pul ichidagi bo'limlar.
   static const moneyChildren = [cash, sales, payroll, expenses];
@@ -135,7 +135,9 @@ AppSection? parentOf(Role role, AppSection section) {
     return AppSection.money;
   }
   if (menu.contains(AppSection.warehouse) &&
-      AppSection.warehouseChildren.contains(section)) {
+      AppSection.warehouseChildren.contains(section) &&
+      // Sotuv narxlari Omborda faqat Boshliqqa (managerlarda sotuv yo'q).
+      (section != AppSection.sellerStock || role == Role.boss)) {
     return AppSection.warehouse;
   }
   return null;

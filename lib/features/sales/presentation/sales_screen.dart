@@ -62,7 +62,6 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                   return FilterChip(
                     label: Text(o.label),
                     selected: o.selected,
-                    showCheckmark: false,
                     onSelected: (_) => o.onTap(),
                   );
                 },

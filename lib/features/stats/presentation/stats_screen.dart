@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,6 +14,7 @@ import '../../../theme/tokens.dart';
 import '../stats_strings.dart';
 import 'overview_tab.dart';
 import 'stats_view.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 /// Bitta `/stats/*` so'rovi (record — qiymat bo'yicha teng, kesh kaliti).
 typedef StatsArgs = ({String name, int? filialId, String? from, String? to});
@@ -136,7 +136,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               ),
               child: SizedBox(
                 width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<_Period>(
+                child: AppSegmented<_Period>(
                   groupValue: _period,
                   padding: const EdgeInsets.all(3),
                   onValueChanged: (p) {

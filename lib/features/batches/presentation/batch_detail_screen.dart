@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
@@ -15,6 +16,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/ios_kit.dart' show Pill, ValueLine, unbroken;
 import '../../../core/widgets/paged_list.dart';
+import '../../../core/widgets/photo_pick.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_colors.dart';
@@ -123,6 +125,11 @@ class BatchDetailScreen extends ConsumerWidget {
                       children: [
                         _Header(batch: b),
                         const SizedBox(height: 12),
+                        _BatchPhoto(
+                          batch: b,
+                          readOnly: readOnly,
+                          onChanged: reload,
+                        ),
                         if (b.modelId != null)
                           CutPartsCard(
                             batch: b,
@@ -744,6 +751,109 @@ class _History extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Bichuv rasmi: bosilsa butun ekranda, bosib turilsa almashtirish yoki
+/// olib tashlash. Rasm yo'q bo'lsa — "Rasm qo'yish" tugmasi.
+class _BatchPhoto extends ConsumerWidget {
+  const _BatchPhoto({
+    required this.batch,
+    required this.readOnly,
+    required this.onChanged,
+  });
+
+  final BatchDetail batch;
+  final bool readOnly;
+  final Future<void> Function() onChanged;
+
+  Future<void> _upload(
+    BuildContext context,
+    WidgetRef ref,
+    ImageSource source,
+  ) async {
+    final bytes = await pickPhoto(source);
+    if (bytes == null || !context.mounted) return;
+    final ok = await runAction(
+      context,
+      () => ref.read(batchesRepositoryProvider).uploadPhoto(batch.id, bytes),
+      success: 'Rasm saqlandi',
+    );
+    if (ok) await onChanged();
+  }
+
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    if (!await confirmDelete(context, 'Bichuv rasmi')) return;
+    if (!context.mounted) return;
+    final ok = await runAction(
+      context,
+      () => ref.read(batchesRepositoryProvider).deletePhoto(batch.id),
+      success: "O'chirildi",
+    );
+    if (ok) await onChanged();
+  }
+
+  void _menu(BuildContext context, WidgetRef ref, {required bool has}) =>
+      showActionsSheet(
+        context,
+        title: 'Bichuv rasmi',
+        actions: [
+          LongPressAction(
+            label: 'Kamera',
+            icon: Icons.photo_camera_outlined,
+            onTap: () => _upload(context, ref, ImageSource.camera),
+          ),
+          LongPressAction(
+            label: 'Galereya',
+            icon: Icons.photo_library_outlined,
+            onTap: () => _upload(context, ref, ImageSource.gallery),
+          ),
+          if (has)
+            LongPressAction(
+              label: "O'chirish",
+              icon: Icons.delete_outline,
+              destructive: true,
+              onTap: () => _remove(context, ref),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final url = absoluteUrl(batch.photoUrl);
+    if (url == null) {
+      if (readOnly) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.add_a_photo_outlined),
+          label: const Text("Rasm qo'yish"),
+          onPressed: () => _menu(context, ref, has: false),
+        ),
+      );
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        clipBehavior: Clip.antiAlias,
+        color: scheme.surfaceContainerHighest,
+        child: InkWell(
+          onTap: () => showPhotoFullscreen(context, url),
+          onLongPress: readOnly ? null : () => _menu(context, ref, has: true),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  Icon(Icons.broken_image_outlined, color: scheme.outline),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

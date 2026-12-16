@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/model_label.dart';
-import '../../../core/api/idempotency.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
@@ -24,8 +23,10 @@ import '../../batches/data/batch_providers.dart';
 import '../../batches/presentation/stage_sheets.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
+import 'parts_card.dart';
 import 'production_sheets.dart';
 import 'stage_board_screen.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 enum _Range { today, yesterday, day, month }
 
@@ -92,23 +93,6 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
       _day = DateTime(d.year, d.month, d.day);
       _range = _Range.day;
     });
-  }
-
-  Future<void> _startCut(CutJob j) async {
-    final ok = await runAction(
-      context,
-      () => ref
-          .read(productionRepositoryProvider)
-          .start(
-            stage: Stage.bichuv,
-            workerId: widget.workerId,
-            batchId: j.batchId,
-            date: today(),
-            key: newIdempotencyKey(),
-          ),
-      success: "Jarayonga o'tdi",
-    );
-    if (ok && mounted) refreshProduction(ref);
   }
 
   Future<void> _openBatch(int id) async {
@@ -237,7 +221,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
     if (!wide) ...[
       SizedBox(
         width: double.infinity,
-        child: CupertinoSlidingSegmentedControl<bool>(
+        child: AppSegmented<bool>(
           groupValue: _done,
           onValueChanged: (v) => setState(() {
             _done = v ?? false;
@@ -292,6 +276,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
       ],
       if (!isCut) ...[
         ..._today(w, readOnly),
+        ..._parts(w, readOnly),
         if (!empty) ...[
           const SizedBox(height: 8),
           Text("Qo'lidagi ish", style: theme.textTheme.titleLarge),
@@ -311,12 +296,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
         ),
       if (isCut)
         for (final j in w.cutJobs)
-          _CutCard(
-            job: j,
-            readOnly: readOnly,
-            onStart: () => _startCut(j),
-            onOpen: () => _openBatch(j.batchId),
-          )
+          _CutCard(job: j, onOpen: () => _openBatch(j.batchId))
       else
         for (final m in w.heldByModel)
           _HeldCard(
@@ -333,16 +313,6 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
                 ? null
                 : () => _after(
                     showFinishSheet(
-                      context,
-                      stage: stage,
-                      worker: w,
-                      modelId: m.modelId,
-                    ),
-                  ),
-            onStart: readOnly
-                ? null
-                : () => _after(
-                    showStartSheet(
                       context,
                       stage: stage,
                       worker: w,
@@ -371,6 +341,38 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
               _after(showUndoSheet(context, stage: stage, worker: w)),
         ),
     ]);
+  }
+
+  /// Shu oyda qismlab (K, I, F) tikilgan modellar.
+  List<Widget> _parts(WorkerRow w, bool readOnly) {
+    final value = ref.watch(workerPartsProvider((widget.workerId, stage)));
+    final cards = value.value;
+    if (value.hasError && cards == null) {
+      return [ErrorState(error: value.error!, onRetry: _refresh)];
+    }
+    if (cards == null || cards.isEmpty) return const [];
+    return [
+      const SizedBox(height: 8),
+      Text('Qismlar, shu oy', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 8),
+      for (final c in cards)
+        PartsCard(
+          card: c,
+          stage: stage,
+          onAdd: readOnly
+              ? null
+              : () => _after(
+                  showAddWorkSheet(
+                    context,
+                    stage: stage,
+                    worker: w,
+                    modelId: c.modelId,
+                  ),
+                ),
+          onEntries: () =>
+              _after(showPartEntries(context, card: c, readOnly: readOnly)),
+        ),
+    ];
   }
 
   /// Bugun bajargani: jami, keyin har model bitta kartochkada.
@@ -472,7 +474,6 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
           ])
             ChoiceChip(
               label: Text(t, style: const TextStyle(fontSize: 17)),
-              showCheckmark: false,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
               selected: _range == r,
               onSelected: (_) =>
@@ -659,7 +660,6 @@ class _HeldCard extends StatelessWidget {
     required this.inProcess,
     required this.rate,
     required this.onDone,
-    required this.onStart,
   });
 
   final Stage stage;
@@ -670,7 +670,6 @@ class _HeldCard extends StatelessWidget {
   /// Bir dona narxi; model topilmasa `null`.
   final int? rate;
   final VoidCallback? onDone;
-  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -694,43 +693,20 @@ class _HeldCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpace.sm),
-            ValueLine('Boshlagan', '${groupDigits(inProcess)} dona'),
-            ValueLine('Boshlamagan', '${groupDigits(given)} dona'),
             if (r != null) ...[
               ValueLine('1 dona narxi', formatSum(r)),
               ValueLine('Tugatsa', formatSum(total * r)),
             ],
             if (onDone != null) ...[
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  if (given > 0) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: _buttonSize,
-                          foregroundColor: stage.color,
-                          side: BorderSide(color: stage.color, width: 1.5),
-                          textStyle: _buttonText,
-                        ),
-                        onPressed: onStart,
-                        child: const FittedBox(child: Text('Boshladi')),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: _buttonSize,
-                        backgroundColor: stage.color,
-                        textStyle: _buttonText,
-                      ),
-                      onPressed: onDone,
-                      child: const FittedBox(child: Text('Bajarildi')),
-                    ),
-                  ),
-                ],
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: _buttonSize,
+                  backgroundColor: stage.color,
+                  textStyle: _buttonText,
+                ),
+                onPressed: onDone,
+                child: const FittedBox(child: Text('Bajarildi')),
               ),
             ],
           ],
@@ -741,16 +717,9 @@ class _HeldCard extends StatelessWidget {
 }
 
 class _CutCard extends StatelessWidget {
-  const _CutCard({
-    required this.job,
-    required this.readOnly,
-    required this.onStart,
-    required this.onOpen,
-  });
+  const _CutCard({required this.job, required this.onOpen});
 
   final CutJob job;
-  final bool readOnly;
-  final VoidCallback onStart;
   final VoidCallback onOpen;
 
   @override
@@ -779,37 +748,16 @@ class _CutCard extends StatelessWidget {
             if (job.cutQty > 0)
               ValueLine('Bichildi', '${groupDigits(job.cutQty)} dona')
             else
-              ValueLine('Holati', job.started ? 'Jarayonda' : 'Boshlanmagan'),
+              const ValueLine('Holati', 'Jarayonda'),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                if (!readOnly && !job.started) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: _buttonSize,
-                        foregroundColor: color,
-                        side: BorderSide(color: color, width: 1.5),
-                        textStyle: _buttonText,
-                      ),
-                      onPressed: onStart,
-                      child: const FittedBox(child: Text('Boshladi')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: _buttonSize,
-                      backgroundColor: color,
-                      textStyle: _buttonText,
-                    ),
-                    onPressed: onOpen,
-                    child: const FittedBox(child: Text('Ochish')),
-                  ),
-                ),
-              ],
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: _buttonSize,
+                backgroundColor: color,
+                textStyle: _buttonText,
+              ),
+              onPressed: onOpen,
+              child: const FittedBox(child: Text('Ochish')),
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../batches/domain/batch.dart';
+import '../../payroll/data/payroll_providers.dart';
 import '../domain/production.dart';
 
 final productionRepositoryProvider = Provider<ProductionRepository>(
@@ -207,6 +208,58 @@ class ProductionRepository {
     return map;
   }
 
+  // ---- Qismlar (K, I, F): pul komplekt to'lganda yoziladi ----
+
+  Future<List<PartCard>> parts(
+    int workerId,
+    Stage stage, {
+    required DateTime from,
+    required DateTime to,
+  }) async => _list(
+    await api.get<List<dynamic>>(
+      '/production/parts',
+      query: {
+        'worker_id': workerId,
+        'stage': stage.api,
+        'from': apiDate(from),
+        'to': apiDate(to),
+      },
+    ),
+  ).map(PartCard.fromJson).toList();
+
+  /// Qism bajarildi. Qaytadi: (to'lgan komplekt, yozilgan ish haqi).
+  Future<(int, int)> donePart({
+    required Stage stage,
+    required int workerId,
+    required int modelId,
+    required List<String> parts,
+    required int qty,
+    required DateTime date,
+    Stage? next,
+    required String key,
+  }) async {
+    final j = await api.post<Map<String, dynamic>>(
+      '/production/parts',
+      data: {
+        'stage': stage.api,
+        'worker_id': workerId,
+        'model_id': modelId,
+        'parts': parts,
+        'qty': qty,
+        'date': apiDate(date),
+        'next_stage': next?.api,
+      },
+      idempotencyKey: key,
+    );
+    return (
+      (j['komplekt'] as num?)?.toInt() ?? 0,
+      (j['amount_uzs'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> deletePart(int id) =>
+      api.delete<dynamic>('/production/parts/$id');
+
   Future<void> deleteTake(int id) => api.delete<dynamic>('/takes/$id');
 
   // ---- Ombor → sotuvchi ----
@@ -319,6 +372,20 @@ final stageEarningsProvider = FutureProvider.autoDispose
           ),
     );
 
+/// Hodimning shu oydagi qismlari: (hodim, bo'lim).
+final workerPartsProvider = FutureProvider.autoDispose
+    .family<List<PartCard>, (int, Stage)>((ref, k) {
+      final t = today();
+      return ref
+          .watch(productionRepositoryProvider)
+          .parts(
+            k.$1,
+            k.$2,
+            from: DateTime(t.year, t.month),
+            to: DateTime(t.year, t.month + 1, 0),
+          );
+    });
+
 /// Hodim bajargan ishlar: (hodim, dan, gacha).
 final workerWorksProvider = FutureProvider.autoDispose
     .family<List<WorkerWork>, (int, DateTime, DateTime)>(
@@ -327,11 +394,14 @@ final workerWorksProvider = FutureProvider.autoDispose
           .workerWorks(k.$1, from: k.$2, to: k.$3),
     );
 
-/// Bo'lim o'zgargandan keyin hamma ko'rsatkichlarni yangilash.
+/// Bo'lim o'zgargandan keyin hamma ko'rsatkichlarni yangilash. Oylik ham:
+/// ish haqi bajarilgan ishdan chiqadi.
 void refreshProduction(WidgetRef ref) {
   ref.invalidate(stageSummariesProvider);
   ref.invalidate(stageBoardProvider);
   ref.invalidate(stageWaitingProvider);
   ref.invalidate(stageEarningsProvider);
   ref.invalidate(workerWorksProvider);
+  ref.invalidate(workerPartsProvider);
+  invalidatePayroll(ref);
 }

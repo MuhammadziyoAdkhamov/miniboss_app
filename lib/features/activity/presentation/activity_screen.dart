@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../core/widgets/ios_kit.dart' show unbroken;
@@ -196,7 +197,7 @@ class _ActivityTile extends ConsumerWidget {
         (entry.before?.isNotEmpty ?? false) ||
         (entry.after?.isNotEmpty ?? false);
     return ListTile(
-      title: Text(unbroken(entry.text)),
+      title: Text(unbroken(_moneyText(entry.text))),
       subtitle: Text(
         unbroken(meta),
         style: theme.textTheme.bodyMedium?.copyWith(
@@ -207,6 +208,12 @@ class _ActivityTile extends ConsumerWidget {
     );
   }
 }
+
+/// Server matnidagi "100000 UZS" / "12.5 USD" → "100 000 so'm" / "$12,50".
+String _moneyText(String text) => text.replaceAllMapped(
+  RegExp(r'(-?\d+(?:\.\d+)?) (UZS|USD)\b'),
+  (m) => formatMoney(m[1]!, m[2]!),
+);
 
 String _fmt(String key, Object? v) {
   if (v == null) return '—';

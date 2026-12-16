@@ -269,7 +269,9 @@ List<StageLoad>? _parseStages(Object? d) {
         stage: Stage.tryParse(r['stage']?.toString()),
         name: (r['name'] ?? r['stage'] ?? '').toString(),
         waiting: statNum(r['waiting']) ?? 0,
-        inProcess: statNum(r['in_process']) ?? 0,
+        // "Ishlar"dagi kabi: hodimga berilgan + ishlayotgan = Jarayonda.
+        inProcess:
+            (statNum(r['given']) ?? 0) + (statNum(r['in_process']) ?? 0),
       ),
   ];
   out.sort((a, b) => (a.stage?.index ?? 99).compareTo(b.stage?.index ?? 99));

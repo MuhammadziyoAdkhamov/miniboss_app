@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +26,7 @@ import '../data/batch_providers.dart';
 import '../domain/batch.dart';
 import 'batch_where_chips.dart';
 import 'new_batch_screen.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 /// Ishlab chiqarish: partiyalar ro'yxati (TZ 6.7).
 class BatchesScreen extends ConsumerStatefulWidget {
@@ -79,7 +79,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: SizedBox(
               width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<bool>(
+              child: AppSegmented<bool>(
                 groupValue: _boards,
                 children: const {
                   true: Padding(
@@ -263,7 +263,7 @@ class _OpenList extends ConsumerWidget {
                                       () => ref
                                           .read(batchesRepositoryProvider)
                                           .delete(b.id),
-                                      success: l.commonSaved,
+                                      success: "O'chirildi",
                                     );
                                     if (ok) ref.invalidate(openBatchesProvider);
                                   },

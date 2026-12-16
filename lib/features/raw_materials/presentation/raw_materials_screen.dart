@@ -1,3 +1,4 @@
+import '../../../core/widgets/color_picker.dart';
 import '../../../routing/menu.dart';
 import '../../../core/widgets/ios_kit.dart';
 
@@ -59,7 +60,7 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
     final ok = await runAction(
       context,
       () => ref.read(rawMaterialsRepositoryProvider).delete(r.id),
-      success: l.commonSaved,
+      success: "O'chirildi",
     );
     if (ok) invalidateLists(ref);
   }
@@ -184,7 +185,10 @@ class _RawMaterialFormScreenState extends ConsumerState<RawMaterialFormScreen>
         : formatDecimal(widget.item!.pricePerKg).replaceAll(' ', ''),
   );
   late final _note = TextEditingController(text: widget.item?.note);
-  late Currency _currency = Currency.parse(widget.item?.currency);
+  // Mato ko'pincha dollarda keladi.
+  late Currency _currency = widget.item == null
+      ? Currency.usd
+      : Currency.parse(widget.item!.currency);
   late DateTime _date = widget.item == null
       ? today()
       : DateTime.parse(widget.item!.date);
@@ -227,31 +231,13 @@ class _RawMaterialFormScreenState extends ConsumerState<RawMaterialFormScreen>
     final l = AppL10n.of(context);
     final kg = parseDecimal(_kg.text);
     final price = parseDecimal(_price.text);
-    Widget? preview;
-    if (_currency == Currency.usd) {
-      final rate = ref.watch(currencyRateProvider(apiDate(_date)));
-      preview = rate.when(
-        data: (r) {
-          final usd = Decimal.parse(r.usdUzs);
-          final total = (kg != null && price != null)
-              ? (kg * price * usd).round().toBigInt().toInt()
-              : null;
-          return Text(
-            total == null
-                ? l.rawRate(formatDecimal(usd))
-                : '≈ ${formatSum(total)} (${l.rawRate(formatDecimal(usd))})',
+    // Jami o'z valyutasida: so'mga o'girilmaydi.
+    final Widget? preview = (kg != null && price != null)
+        ? Text(
+            '= ${formatMoney(kg * price, _currency.api)}',
             style: Theme.of(context).textTheme.titleSmall,
-          );
-        },
-        loading: () => const LinearProgressIndicator(),
-        error: (_, _) => Text(l.rawRateError),
-      );
-    } else if (kg != null && price != null) {
-      preview = Text(
-        '= ${formatSum((kg * price).round().toBigInt().toInt())}',
-        style: Theme.of(context).textTheme.titleSmall,
-      );
-    }
+          )
+        : null;
     return FormPage(
       title: widget.item == null ? l.rawNew : l.rawEdit,
       formKey: formKey,
@@ -270,9 +256,11 @@ class _RawMaterialFormScreenState extends ConsumerState<RawMaterialFormScreen>
           required: true,
           serverError: err('name'),
         ),
-        AppTextField(
+        // Rang shu yerda yoziladi: omborga o'zi shu rang bilan tushadi.
+        ColorPickerField(
           controller: _color,
           label: l.commonColor,
+          required: true,
           serverError: err('color'),
         ),
         AppTextField(

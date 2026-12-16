@@ -295,7 +295,7 @@ as String,
 /// @nodoc
 mixin _$Batch {
 
- int get id; String get code; int get filialId; int? get modelId; String? get modelName; int? get cutQty; String get status; String? get note; String get totalKg; List<BatchMaterial> get materials; String get createdAt; List<StageState> get stages;
+ int get id; String get code; int get filialId; int? get modelId; String? get modelName; int? get cutQty; String get status; String? get note; String? get photoUrl; String? get thumbUrl; String get totalKg; List<BatchMaterial> get materials; String get createdAt; List<StageState> get stages;
 /// Create a copy of Batch
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -309,20 +309,20 @@ $BatchCopyWith<Batch> get copyWith => _$BatchCopyWithImpl<Batch>(this as Batch, 
 @override
 bool operator ==(Object other) {
   final _this = this as Batch;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Batch&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.filialId, _this.filialId) || other.filialId == _this.filialId)&&(identical(other.modelId, _this.modelId) || other.modelId == _this.modelId)&&(identical(other.modelName, _this.modelName) || other.modelName == _this.modelName)&&(identical(other.cutQty, _this.cutQty) || other.cutQty == _this.cutQty)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.totalKg, _this.totalKg) || other.totalKg == _this.totalKg)&&const DeepCollectionEquality().equals(other.materials, _this.materials)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.stages, _this.stages));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Batch&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.filialId, _this.filialId) || other.filialId == _this.filialId)&&(identical(other.modelId, _this.modelId) || other.modelId == _this.modelId)&&(identical(other.modelName, _this.modelName) || other.modelName == _this.modelName)&&(identical(other.cutQty, _this.cutQty) || other.cutQty == _this.cutQty)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.thumbUrl, _this.thumbUrl) || other.thumbUrl == _this.thumbUrl)&&(identical(other.totalKg, _this.totalKg) || other.totalKg == _this.totalKg)&&const DeepCollectionEquality().equals(other.materials, _this.materials)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.stages, _this.stages));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Batch;
-  return Object.hash(runtimeType,_this.id,_this.code,_this.filialId,_this.modelId,_this.modelName,_this.cutQty,_this.status,_this.note,_this.totalKg,const DeepCollectionEquality().hash(_this.materials),_this.createdAt,const DeepCollectionEquality().hash(_this.stages));
+  return Object.hash(runtimeType,_this.id,_this.code,_this.filialId,_this.modelId,_this.modelName,_this.cutQty,_this.status,_this.note,_this.photoUrl,_this.thumbUrl,_this.totalKg,const DeepCollectionEquality().hash(_this.materials),_this.createdAt,const DeepCollectionEquality().hash(_this.stages));
 }
 
 @override
 String toString() {
   final _this = this as Batch;
-  return 'Batch(id: ${_this.id}, code: ${_this.code}, filialId: ${_this.filialId}, modelId: ${_this.modelId}, modelName: ${_this.modelName}, cutQty: ${_this.cutQty}, status: ${_this.status}, note: ${_this.note}, totalKg: ${_this.totalKg}, materials: ${_this.materials}, createdAt: ${_this.createdAt}, stages: ${_this.stages})';
+  return 'Batch(id: ${_this.id}, code: ${_this.code}, filialId: ${_this.filialId}, modelId: ${_this.modelId}, modelName: ${_this.modelName}, cutQty: ${_this.cutQty}, status: ${_this.status}, note: ${_this.note}, photoUrl: ${_this.photoUrl}, thumbUrl: ${_this.thumbUrl}, totalKg: ${_this.totalKg}, materials: ${_this.materials}, createdAt: ${_this.createdAt}, stages: ${_this.stages})';
 }
 
 
@@ -333,7 +333,7 @@ abstract mixin class $BatchCopyWith<$Res>  {
   factory $BatchCopyWith(Batch value, $Res Function(Batch) _then) = _$BatchCopyWithImpl;
 @useResult
 $Res call({
- int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages
+ int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String? photoUrl, String? thumbUrl, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages
 });
 
 
@@ -350,7 +350,7 @@ class _$BatchCopyWithImpl<$Res>
 
 /// Create a copy of Batch
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? photoUrl = freezed,Object? thumbUrl = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,}) {
   return _then(Batch(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -360,6 +360,8 @@ as int?,modelName: freezed == modelName ? _self.modelName : modelName // ignore:
 as String?,cutQty: freezed == cutQty ? _self.cutQty : cutQty // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
+as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,totalKg: null == totalKg ? _self.totalKg : totalKg // ignore: cast_nullable_to_non_nullable
 as String,materials: null == materials ? _self.materials : materials // ignore: cast_nullable_to_non_nullable
 as List<BatchMaterial>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -449,10 +451,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Batch() when $default != null:
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
   return orElse();
 
 }
@@ -470,10 +472,10 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)  $default,) {final _that = this;
 switch (_that) {
 case _Batch():
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -490,10 +492,10 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages)?  $default,) {final _that = this;
 switch (_that) {
 case _Batch() when $default != null:
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages);case _:
   return null;
 
 }
@@ -505,7 +507,7 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 @JsonSerializable()
 
 class _Batch implements Batch {
-  const _Batch({required this.id, required this.code, required this.filialId, this.modelId, this.modelName, this.cutQty, required this.status, this.note, this.totalKg = '0.000',  List<BatchMaterial> materials = const [], required this.createdAt,  List<StageState> stages = const []}): _materials = materials,_stages = stages;
+  const _Batch({required this.id, required this.code, required this.filialId, this.modelId, this.modelName, this.cutQty, required this.status, this.note, this.photoUrl, this.thumbUrl, this.totalKg = '0.000',  List<BatchMaterial> materials = const [], required this.createdAt,  List<StageState> stages = const []}): _materials = materials,_stages = stages;
   factory _Batch.fromJson(Map<String, dynamic> json) => _$BatchFromJson(json);
 
 @override final  int id;
@@ -516,6 +518,8 @@ class _Batch implements Batch {
 @override final  int? cutQty;
 @override final  String status;
 @override final  String? note;
+@override final  String? photoUrl;
+@override final  String? thumbUrl;
 @override@JsonKey() final  String totalKg;
  final  List<BatchMaterial> _materials;
 @override@JsonKey() List<BatchMaterial> get materials {
@@ -546,18 +550,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Batch&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.filialId, filialId) || other.filialId == filialId)&&(identical(other.modelId, modelId) || other.modelId == modelId)&&(identical(other.modelName, modelName) || other.modelName == modelName)&&(identical(other.cutQty, cutQty) || other.cutQty == cutQty)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note)&&(identical(other.totalKg, totalKg) || other.totalKg == totalKg)&&const DeepCollectionEquality().equals(other.materials, _materials)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.stages, _stages));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Batch&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.filialId, filialId) || other.filialId == filialId)&&(identical(other.modelId, modelId) || other.modelId == modelId)&&(identical(other.modelName, modelName) || other.modelName == modelName)&&(identical(other.cutQty, cutQty) || other.cutQty == cutQty)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.totalKg, totalKg) || other.totalKg == totalKg)&&const DeepCollectionEquality().equals(other.materials, _materials)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.stages, _stages));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,code,filialId,modelId,modelName,cutQty,status,note,totalKg,const DeepCollectionEquality().hash(_materials),createdAt,const DeepCollectionEquality().hash(_stages));
+    return Object.hash(runtimeType,id,code,filialId,modelId,modelName,cutQty,status,note,photoUrl,thumbUrl,totalKg,const DeepCollectionEquality().hash(_materials),createdAt,const DeepCollectionEquality().hash(_stages));
 }
 
 @override
 String toString() {
-    return 'Batch(id: $id, code: $code, filialId: $filialId, modelId: $modelId, modelName: $modelName, cutQty: $cutQty, status: $status, note: $note, totalKg: $totalKg, materials: $materials, createdAt: $createdAt, stages: $stages)';
+    return 'Batch(id: $id, code: $code, filialId: $filialId, modelId: $modelId, modelName: $modelName, cutQty: $cutQty, status: $status, note: $note, photoUrl: $photoUrl, thumbUrl: $thumbUrl, totalKg: $totalKg, materials: $materials, createdAt: $createdAt, stages: $stages)';
 }
 
 
@@ -568,7 +572,7 @@ abstract mixin class _$BatchCopyWith<$Res> implements $BatchCopyWith<$Res> {
   factory _$BatchCopyWith(_Batch value, $Res Function(_Batch) _then) = __$BatchCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages
+ int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String? photoUrl, String? thumbUrl, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages
 });
 
 
@@ -585,7 +589,7 @@ class __$BatchCopyWithImpl<$Res>
 
 /// Create a copy of Batch
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? photoUrl = freezed,Object? thumbUrl = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,}) {
   return _then(_Batch(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -595,6 +599,8 @@ as int?,modelName: freezed == modelName ? _self.modelName : modelName // ignore:
 as String?,cutQty: freezed == cutQty ? _self.cutQty : cutQty // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
+as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,totalKg: null == totalKg ? _self.totalKg : totalKg // ignore: cast_nullable_to_non_nullable
 as String,materials: null == materials ? _self._materials : materials // ignore: cast_nullable_to_non_nullable
 as List<BatchMaterial>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -2059,7 +2065,7 @@ as int,
 /// @nodoc
 mixin _$BatchDetail {
 
- int get id; String get code; int get filialId; int? get modelId; String? get modelName; int? get cutQty; String get status; String? get note; String get totalKg; List<BatchMaterial> get materials; String get createdAt; List<StageState> get stages; List<StageWork> get works; List<Defect> get defects; BatchCost? get cost;
+ int get id; String get code; int get filialId; int? get modelId; String? get modelName; int? get cutQty; String get status; String? get note; String? get photoUrl; String? get thumbUrl; String get totalKg; List<BatchMaterial> get materials; String get createdAt; List<StageState> get stages; List<StageWork> get works; List<Defect> get defects; BatchCost? get cost;
 /// Create a copy of BatchDetail
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2073,20 +2079,20 @@ $BatchDetailCopyWith<BatchDetail> get copyWith => _$BatchDetailCopyWithImpl<Batc
 @override
 bool operator ==(Object other) {
   final _this = this as BatchDetail;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BatchDetail&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.filialId, _this.filialId) || other.filialId == _this.filialId)&&(identical(other.modelId, _this.modelId) || other.modelId == _this.modelId)&&(identical(other.modelName, _this.modelName) || other.modelName == _this.modelName)&&(identical(other.cutQty, _this.cutQty) || other.cutQty == _this.cutQty)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.totalKg, _this.totalKg) || other.totalKg == _this.totalKg)&&const DeepCollectionEquality().equals(other.materials, _this.materials)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.stages, _this.stages)&&const DeepCollectionEquality().equals(other.works, _this.works)&&const DeepCollectionEquality().equals(other.defects, _this.defects)&&(identical(other.cost, _this.cost) || other.cost == _this.cost));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BatchDetail&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.code, _this.code) || other.code == _this.code)&&(identical(other.filialId, _this.filialId) || other.filialId == _this.filialId)&&(identical(other.modelId, _this.modelId) || other.modelId == _this.modelId)&&(identical(other.modelName, _this.modelName) || other.modelName == _this.modelName)&&(identical(other.cutQty, _this.cutQty) || other.cutQty == _this.cutQty)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.note, _this.note) || other.note == _this.note)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.thumbUrl, _this.thumbUrl) || other.thumbUrl == _this.thumbUrl)&&(identical(other.totalKg, _this.totalKg) || other.totalKg == _this.totalKg)&&const DeepCollectionEquality().equals(other.materials, _this.materials)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&const DeepCollectionEquality().equals(other.stages, _this.stages)&&const DeepCollectionEquality().equals(other.works, _this.works)&&const DeepCollectionEquality().equals(other.defects, _this.defects)&&(identical(other.cost, _this.cost) || other.cost == _this.cost));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as BatchDetail;
-  return Object.hash(runtimeType,_this.id,_this.code,_this.filialId,_this.modelId,_this.modelName,_this.cutQty,_this.status,_this.note,_this.totalKg,const DeepCollectionEquality().hash(_this.materials),_this.createdAt,const DeepCollectionEquality().hash(_this.stages),const DeepCollectionEquality().hash(_this.works),const DeepCollectionEquality().hash(_this.defects),_this.cost);
+  return Object.hash(runtimeType,_this.id,_this.code,_this.filialId,_this.modelId,_this.modelName,_this.cutQty,_this.status,_this.note,_this.photoUrl,_this.thumbUrl,_this.totalKg,const DeepCollectionEquality().hash(_this.materials),_this.createdAt,const DeepCollectionEquality().hash(_this.stages),const DeepCollectionEquality().hash(_this.works),const DeepCollectionEquality().hash(_this.defects),_this.cost);
 }
 
 @override
 String toString() {
   final _this = this as BatchDetail;
-  return 'BatchDetail(id: ${_this.id}, code: ${_this.code}, filialId: ${_this.filialId}, modelId: ${_this.modelId}, modelName: ${_this.modelName}, cutQty: ${_this.cutQty}, status: ${_this.status}, note: ${_this.note}, totalKg: ${_this.totalKg}, materials: ${_this.materials}, createdAt: ${_this.createdAt}, stages: ${_this.stages}, works: ${_this.works}, defects: ${_this.defects}, cost: ${_this.cost})';
+  return 'BatchDetail(id: ${_this.id}, code: ${_this.code}, filialId: ${_this.filialId}, modelId: ${_this.modelId}, modelName: ${_this.modelName}, cutQty: ${_this.cutQty}, status: ${_this.status}, note: ${_this.note}, photoUrl: ${_this.photoUrl}, thumbUrl: ${_this.thumbUrl}, totalKg: ${_this.totalKg}, materials: ${_this.materials}, createdAt: ${_this.createdAt}, stages: ${_this.stages}, works: ${_this.works}, defects: ${_this.defects}, cost: ${_this.cost})';
 }
 
 
@@ -2097,7 +2103,7 @@ abstract mixin class $BatchDetailCopyWith<$Res>  {
   factory $BatchDetailCopyWith(BatchDetail value, $Res Function(BatchDetail) _then) = _$BatchDetailCopyWithImpl;
 @useResult
 $Res call({
- int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages, List<StageWork> works, List<Defect> defects, BatchCost? cost
+ int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String? photoUrl, String? thumbUrl, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages, List<StageWork> works, List<Defect> defects, BatchCost? cost
 });
 
 
@@ -2114,7 +2120,7 @@ class _$BatchDetailCopyWithImpl<$Res>
 
 /// Create a copy of BatchDetail
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,Object? works = null,Object? defects = null,Object? cost = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? photoUrl = freezed,Object? thumbUrl = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,Object? works = null,Object? defects = null,Object? cost = freezed,}) {
   return _then(BatchDetail(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -2124,6 +2130,8 @@ as int?,modelName: freezed == modelName ? _self.modelName : modelName // ignore:
 as String?,cutQty: freezed == cutQty ? _self.cutQty : cutQty // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
+as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,totalKg: null == totalKg ? _self.totalKg : totalKg // ignore: cast_nullable_to_non_nullable
 as String,materials: null == materials ? _self.materials : materials // ignore: cast_nullable_to_non_nullable
 as List<BatchMaterial>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -2228,10 +2236,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BatchDetail() when $default != null:
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
   return orElse();
 
 }
@@ -2249,10 +2257,10 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)  $default,) {final _that = this;
 switch (_that) {
 case _BatchDetail():
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2269,10 +2277,10 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String code,  int filialId,  int? modelId,  String? modelName,  int? cutQty,  String status,  String? note,  String? photoUrl,  String? thumbUrl,  String totalKg,  List<BatchMaterial> materials,  String createdAt,  List<StageState> stages,  List<StageWork> works,  List<Defect> defects,  BatchCost? cost)?  $default,) {final _that = this;
 switch (_that) {
 case _BatchDetail() when $default != null:
-return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
+return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName,_that.cutQty,_that.status,_that.note,_that.photoUrl,_that.thumbUrl,_that.totalKg,_that.materials,_that.createdAt,_that.stages,_that.works,_that.defects,_that.cost);case _:
   return null;
 
 }
@@ -2284,7 +2292,7 @@ return $default(_that.id,_that.code,_that.filialId,_that.modelId,_that.modelName
 @JsonSerializable()
 
 class _BatchDetail extends BatchDetail {
-  const _BatchDetail({required this.id, required this.code, required this.filialId, this.modelId, this.modelName, this.cutQty, required this.status, this.note, this.totalKg = '0.000',  List<BatchMaterial> materials = const [], required this.createdAt,  List<StageState> stages = const [],  List<StageWork> works = const [],  List<Defect> defects = const [], this.cost}): _materials = materials,_stages = stages,_works = works,_defects = defects,super._();
+  const _BatchDetail({required this.id, required this.code, required this.filialId, this.modelId, this.modelName, this.cutQty, required this.status, this.note, this.photoUrl, this.thumbUrl, this.totalKg = '0.000',  List<BatchMaterial> materials = const [], required this.createdAt,  List<StageState> stages = const [],  List<StageWork> works = const [],  List<Defect> defects = const [], this.cost}): _materials = materials,_stages = stages,_works = works,_defects = defects,super._();
   factory _BatchDetail.fromJson(Map<String, dynamic> json) => _$BatchDetailFromJson(json);
 
 @override final  int id;
@@ -2295,6 +2303,8 @@ class _BatchDetail extends BatchDetail {
 @override final  int? cutQty;
 @override final  String status;
 @override final  String? note;
+@override final  String? photoUrl;
+@override final  String? thumbUrl;
 @override@JsonKey() final  String totalKg;
  final  List<BatchMaterial> _materials;
 @override@JsonKey() List<BatchMaterial> get materials {
@@ -2340,18 +2350,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BatchDetail&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.filialId, filialId) || other.filialId == filialId)&&(identical(other.modelId, modelId) || other.modelId == modelId)&&(identical(other.modelName, modelName) || other.modelName == modelName)&&(identical(other.cutQty, cutQty) || other.cutQty == cutQty)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note)&&(identical(other.totalKg, totalKg) || other.totalKg == totalKg)&&const DeepCollectionEquality().equals(other.materials, _materials)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.stages, _stages)&&const DeepCollectionEquality().equals(other.works, _works)&&const DeepCollectionEquality().equals(other.defects, _defects)&&(identical(other.cost, cost) || other.cost == cost));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BatchDetail&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.filialId, filialId) || other.filialId == filialId)&&(identical(other.modelId, modelId) || other.modelId == modelId)&&(identical(other.modelName, modelName) || other.modelName == modelName)&&(identical(other.cutQty, cutQty) || other.cutQty == cutQty)&&(identical(other.status, status) || other.status == status)&&(identical(other.note, note) || other.note == note)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.thumbUrl, thumbUrl) || other.thumbUrl == thumbUrl)&&(identical(other.totalKg, totalKg) || other.totalKg == totalKg)&&const DeepCollectionEquality().equals(other.materials, _materials)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&const DeepCollectionEquality().equals(other.stages, _stages)&&const DeepCollectionEquality().equals(other.works, _works)&&const DeepCollectionEquality().equals(other.defects, _defects)&&(identical(other.cost, cost) || other.cost == cost));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,code,filialId,modelId,modelName,cutQty,status,note,totalKg,const DeepCollectionEquality().hash(_materials),createdAt,const DeepCollectionEquality().hash(_stages),const DeepCollectionEquality().hash(_works),const DeepCollectionEquality().hash(_defects),cost);
+    return Object.hash(runtimeType,id,code,filialId,modelId,modelName,cutQty,status,note,photoUrl,thumbUrl,totalKg,const DeepCollectionEquality().hash(_materials),createdAt,const DeepCollectionEquality().hash(_stages),const DeepCollectionEquality().hash(_works),const DeepCollectionEquality().hash(_defects),cost);
 }
 
 @override
 String toString() {
-    return 'BatchDetail(id: $id, code: $code, filialId: $filialId, modelId: $modelId, modelName: $modelName, cutQty: $cutQty, status: $status, note: $note, totalKg: $totalKg, materials: $materials, createdAt: $createdAt, stages: $stages, works: $works, defects: $defects, cost: $cost)';
+    return 'BatchDetail(id: $id, code: $code, filialId: $filialId, modelId: $modelId, modelName: $modelName, cutQty: $cutQty, status: $status, note: $note, photoUrl: $photoUrl, thumbUrl: $thumbUrl, totalKg: $totalKg, materials: $materials, createdAt: $createdAt, stages: $stages, works: $works, defects: $defects, cost: $cost)';
 }
 
 
@@ -2362,7 +2372,7 @@ abstract mixin class _$BatchDetailCopyWith<$Res> implements $BatchDetailCopyWith
   factory _$BatchDetailCopyWith(_BatchDetail value, $Res Function(_BatchDetail) _then) = __$BatchDetailCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages, List<StageWork> works, List<Defect> defects, BatchCost? cost
+ int id, String code, int filialId, int? modelId, String? modelName, int? cutQty, String status, String? note, String? photoUrl, String? thumbUrl, String totalKg, List<BatchMaterial> materials, String createdAt, List<StageState> stages, List<StageWork> works, List<Defect> defects, BatchCost? cost
 });
 
 
@@ -2379,7 +2389,7 @@ class __$BatchDetailCopyWithImpl<$Res>
 
 /// Create a copy of BatchDetail
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,Object? works = null,Object? defects = null,Object? cost = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? filialId = null,Object? modelId = freezed,Object? modelName = freezed,Object? cutQty = freezed,Object? status = null,Object? note = freezed,Object? photoUrl = freezed,Object? thumbUrl = freezed,Object? totalKg = null,Object? materials = null,Object? createdAt = null,Object? stages = null,Object? works = null,Object? defects = null,Object? cost = freezed,}) {
   return _then(_BatchDetail(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
@@ -2389,6 +2399,8 @@ as int?,modelName: freezed == modelName ? _self.modelName : modelName // ignore:
 as String?,cutQty: freezed == cutQty ? _self.cutQty : cutQty // ignore: cast_nullable_to_non_nullable
 as int?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
+as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
+as String?,thumbUrl: freezed == thumbUrl ? _self.thumbUrl : thumbUrl // ignore: cast_nullable_to_non_nullable
 as String?,totalKg: null == totalKg ? _self.totalKg : totalKg // ignore: cast_nullable_to_non_nullable
 as String,materials: null == materials ? _self._materials : materials // ignore: cast_nullable_to_non_nullable
 as List<BatchMaterial>,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable

@@ -648,25 +648,25 @@ abstract class AppL10n {
   /// No description provided for @usersBlocked.
   ///
   /// In uz, this message translates to:
-  /// **'Bloklangan'**
+  /// **'Nofaol'**
   String get usersBlocked;
 
   /// No description provided for @usersBlock.
   ///
   /// In uz, this message translates to:
-  /// **'Bloklash'**
+  /// **'Nofaol qilish'**
   String get usersBlock;
 
   /// No description provided for @usersUnblock.
   ///
   /// In uz, this message translates to:
-  /// **'Blokdan chiqarish'**
+  /// **'Faol qilish'**
   String get usersUnblock;
 
   /// No description provided for @usersBlockConfirm.
   ///
   /// In uz, this message translates to:
-  /// **'{name} bloklansinmi? U ilovaga kira olmaydi.'**
+  /// **'{name} nofaol qilinsinmi? U ilovaga kira olmaydi.'**
   String usersBlockConfirm(String name);
 
   /// No description provided for @usersResetPassword.
@@ -690,7 +690,7 @@ abstract class AppL10n {
   /// No description provided for @usersFilterBlocked.
   ///
   /// In uz, this message translates to:
-  /// **'Bloklangan'**
+  /// **'Nofaol'**
   String get usersFilterBlocked;
 
   /// No description provided for @batchAddLot.
@@ -1158,7 +1158,7 @@ abstract class AppL10n {
   /// No description provided for @stageWaiting.
   ///
   /// In uz, this message translates to:
-  /// **'Kutmoqda'**
+  /// **'Olinmagan'**
   String get stageWaiting;
 
   /// No description provided for @workWhat.

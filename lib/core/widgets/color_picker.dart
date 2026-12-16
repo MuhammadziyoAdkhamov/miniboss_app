@@ -267,12 +267,14 @@ class ColorPickerField extends StatefulWidget {
     super.key,
     required this.controller,
     this.label = 'Rang',
+    this.required = false,
     this.serverError,
     this.onChanged,
   });
 
   final TextEditingController controller;
   final String label;
+  final bool required;
   final String? serverError;
   final ValueChanged<String>? onChanged;
 
@@ -333,6 +335,7 @@ class _ColorPickerFieldState extends State<ColorPickerField> {
         AppTextField(
           controller: widget.controller,
           label: widget.label,
+          required: widget.required,
           serverError: widget.serverError,
           onChanged: widget.onChanged,
           suffix: Padding(
