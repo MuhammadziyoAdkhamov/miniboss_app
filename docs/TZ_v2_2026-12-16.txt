@@ -1,0 +1,461 @@
+Tikuv sexi — Flutter TZ
+Dec 14, 2026 · 2-versiya: Dec 16, 2026 · @Tizimon
+Umumiy
+Android telefon, planshet va web uchun bitta Flutter ilova quriladi. Ilova 3 ta filiali bor tikuv sexining xomashyosi, ishlab chiqarishi, ombori, sotuvi va hodimlar oyligini yuritadi. Barcha ma'lumot alohida backend'da saqlanadi, ilovada lokal baza yo'q.
+Biznes qisqacha
+3 ta filial bor, 1-filial asosiy. Har filialning o'z hodimlari, xomashyo ombori, tayyor mahsulot ombori va xarajatlari bor.
+Mahsulot yo'li: xomashyo → 8 bosqichli ishlab chiqarish → filial ombori → sotuvchi → mijoz.
+Hodimlar (bichuvchi, tikuvchi va boshqalar) ilovaga kirmaydi. Ularning ishini manager kiritadi, oylik shu yozuvlardan hisoblanadi.
+Texnik talablar
+Talab
+Qiymat
+Platformalar
+Android telefon va planshet (Android 8.0, API 26+), web (Chrome, Edge — oxirgi versiyalar)
+Flutter
+Stable kanal, Dart 3
+Holat boshqaruvi
+Riverpod (tavsiya)
+Navigatsiya
+go_router; web'da har ekranning o'z URL manzili bo'ladi
+HTTP
+dio, JSON uchun freezed va json_serializable
+Grafiklar
+fl_chart
+Rasm
+image_picker (kamera yoki galereya), web'da fayl tanlash
+Token saqlash
+flutter_secure_storage
+Til
+O'zbek (lotin). Matnlar ARB faylda turadi, keyin boshqa til qo'shish oson bo'ladi
+Internet
+Faqat online. Lokal baza va offline navbat yo'q
+Tekshiruv
+flutter analyze xato va ogohlantirishsiz o'tadi
+API. Barcha endpointlar, rollar, xato kodlari va biznes qoidalari Backend TZ'da yozilgan. Backend staging'da Swagger hujjatini beradi. Backend tayyor bo'lmagan qismlar uchun Swagger asosida mock repository ishlatiladi.
+Ochiq savollar (TZ qavs ichidagi variant asosida yozilgan): xomashyo narxi 1 kg uchunmi (ha); DTF bichuvchiga to'lanadimi (ha); razmer hisobi kerakmi (yo'q); sotuvchi 3 ta filialdan ham oladimi (ha).
+Rollar va menyu
+Kirgandan keyin ilova GET /me dan rol va filialni oladi va menyuni shunga qarab quradi. Har bir rol faqat o'z bo'limlarini ko'radi. Ruxsatlar serverda ham tekshiriladi, 403 kelsa "Bu amalga ruxsatingiz yo'q" degan xabar chiqadi.
+Rol
+Filial
+Bosh ekran
+Menyu bo'limlari
+Boshliq
+Hammasi (tepada filial tanlash)
+Statistika
+Statistika, Ishlab chiqarish, Ombor, Hodimlar, Modellar, Oylik, Sotuv, Foydalanuvchilar, Faoliyat lentasi
+Bosh manager
+1-filial; 2- va 3-filial faqat ko'rish uchun
+Ishlab chiqarish
+Ishlab chiqarish, Hodimlar, Modellar, Oylik, Ombor (ko'rish), Yordamchilar faoliyati
+Yordamchi manager
+O'z filiali (2 yoki 3)
+Ishlab chiqarish
+Ishlab chiqarish, Hodimlar, Modellar, Oylik, Xomashyo, Xarajatlar, Tayyor mahsulot
+Omborchi
+1-filial
+Ombor
+Xomashyo, Xarajatlar, Tayyor mahsulot, Modellar (ko'rish)
+Sotuvchi
+—
+Sotuv
+Sotuv, Zaxiram va narxlar, Mijozlar
+Ko'rish rejimi. Bosh manager 2- yoki 3-filialni tanlasa, ilova faqat ko'rish rejimiga o'tadi:
+Tepada "Faqat ko'rish" yozuvi chiqadi.
+Qo'shish tugmalari va bosib turish menyusi ko'rinmaydi.
+Formalar ochilmaydi.
+Omborchi uchun Modellar bo'limi ham shu tartibda faqat ko'rish uchun ochiladi.
+Ishlab chiqarish zanjiri
+Mahsulot partiya bo'lib 8 ta bosqichdan ketma-ket o'tadi: Bichuv → Overlok → Tikuv → Raspa → Chistka → Piston → Dazmol → Upakovka. Shundan keyin u filial omboriga tushadi. Ilova har bosqichda nechta dona kutayotganini ko'rsatadi va undan ortiq son kiritishga yo'l qo'ymaydi.
+→2-versiyada ish bo'lim → hodim → ish kartasi tartibida yuritiladi, qism yoki komplekt bo'lib beriladi va bo'limlar ketma-ketligi qat'iy emas. Shu bo'limdagi qoidalar o'rniga «2-versiya qo'shimchalari», 1–5-bandlar amal qiladi.
+ishlab chiqarish zanjiri · 8 bosqich
+Sxemadagi har bir o'q ilovadagi bitta amalni bildiradi: manager partiya ochadi va har bosqichda "Bajarildi" kiritadi, omborchi esa mahsulotni sotuvchiga chiqaradi.
+Ilovada amal qiladigan qoidalar
+Partiya ochish. Manager xomashyo lotini va kg ni tanlaydi. Kg qoldiqdan oshsa, maydon qizil bo'ladi, ostida "Qoldiq: 12,5 kg" yoziladi va "Saqlash" tugmasi o'chadi.
+Bichuv natijasi. Model, hodimlar va har birining donasi kiritiladi. Jami — partiyaning bichilgan soni.
+Keyingi bosqichlar. Hodim, dona va sana kiritiladi. Dona avtomatik ravishda kutayotgan songa teng qilib taklif qilinadi va undan oshmaydi.
+Kutayotgan son = oldingi bosqichda bajarilgan − shu bosqichda bajarilgan − brak. Bu son serverdan keladi, ilova uni o'zi hisoblamaydi.
+O'chirilgan bosqich. Modelda o'chirilgan bosqich kulrang ko'rinadi, yonida "o'tkazib yuboriladi" yoziladi.
+Stavka. Bosqich narxiga qo'shimcha xizmat qo'shiladi, bichuvga DTF ham qo'shiladi. Formada summa ko'rinib turadi: "50 × 2 300 = 115 000 so'm".
+Upakovka. Saqlangandan keyin "Omborga tushdi: 50 dona" degan xabar chiqadi.
+Bir nechta bosqich. Partiya bir vaqtda bir necha bosqichda bo'lishi mumkin (masalan, 100 donasi dazmolda, 200 donasi tikuvda). Partiya sahifasi buni bosqichma-bosqich ko'rsatadi.
+Sotuvga chiqarish. Ombordan sotuvchiga chiqarishda va sotuvda son qoldiqdan oshmaydi. Narxi qo'yilmagan modelni sotib bo'lmaydi.
+Ilovadagi tekshiruv foydalanuvchiga qulaylik uchun. Yakuniy tekshiruvni server qiladi, uning xatosi ham forma ostida ko'rsatiladi.
+Ekranlar
+Ilovada 13 ta ekran guruhi bor. * belgisi majburiy maydonni bildiradi. Har bir ro'yxatda yozuvni bosib tursa (long press), "Tahrirlash" va "O'chirish" menyusi chiqadi. O'chirishdan oldin tasdiqlash oynasi ko'rsatiladi.
+→2-versiyada 14-ekran (Bo'limlar va ma'lumotnomalar) qo'shiladi, 4–10-ekranlar o'zgaradi. Batafsil — «2-versiya qo'shimchalari».
+1. Kirish
+Maydonlar: Login*, Parol* (ko'rsatish tugmasi bilan), "Kirish" tugmasi.
+Xato bo'lsa: "Login yoki parol noto'g'ri". 429 kelsa: "15 daqiqadan keyin urinib ko'ring".
+Ilova qayta ochilganda saqlangan token bilan avtomatik kiradi. Profil menyusida "Chiqish" tugmasi bor.
+2. Bosh ekran (rolga qarab)
+Manager: ochiq partiyalar soni, bosqichlarda kutayotgan dona, bugun bajarilgan ish.
+Omborchi: xomashyo qoldig'i (kg), tayyor mahsulot qoldig'i (dona).
+Sotuvchi: zaxira (dona), bugungi sotuv (dona va so'm).
+Boshliq uchun bosh ekran — Statistika.
+3. Xomashyo
+Ro'yxat: nomi, rangi, qoldiq / jami kg, narx, sana. Filtrlar: "Qoldig'i bor" yoki "Hammasi", sana oralig'i, qidiruv.
+Forma: Nomi*, Rangi, Hajmi (kg)*, 1 kg narxi*, Valyuta* ($ / so'm almashtirgich), Sana* (standart — bugun), Izoh.
+Dollar tanlansa, pastda jonli ko'rinadi: "≈ 14 606 544 so'm (kurs 12 172,12)". Kurs GET /currency-rates?date= orqali olinadi.
+Partiyaga berilgan lotni o'chirishga urinilsa, server xatosi ko'rsatiladi.
+4. Xarajatlar
+Ro'yxat oylar bo'yicha guruhlanadi, har oy uchun jami so'mda ko'rinadi.
+Forma: Nomi*, Summa*, Valyuta*, Sana*, Izoh.
+5. Hodimlar
+Ro'yxat 8 ta lavozim bo'yicha filtr chiplari bilan ko'rsatiladi. "Faol" va "Bo'shagan" filtri bor.
+Forma: F.I.Sh.*, Telefon, Lavozim* (8 tadan biri), Ishga kirgan sana.
+Hodim o'chirilmaydi, uning o'rniga "Ishdan bo'shatish" tugmasi bor.
+Hodim kartasida shu oy uchun: dona, ish haqi, avans, qoldiq.
+6. Modellar
+Ro'yxatda har model rasmi bilan ko'rsatiladi: telefonda ro'yxat, planshet va web'da katak (grid).
+Forma bitta ekranda:
+Rasm (kamera, galereya yoki web'da fayl), Nomi*, Rangi.
+Qismlar shu ekranning o'zida qo'shiladi: "+ Qism" bosiladi, nom yoziladi, Enter bosilganda chip paydo bo'ladi. Chipni × bilan o'chirish mumkin.
+8 qatorli bosqichlar jadvali. Har bir qatorda: yoqish almashtirgichi, bosqich nomi, narx (so'm). Bichuv va upakovka doim yoqilgan bo'ladi.
+Bichuv qatori ostida "DTF narxi (ixtiyoriy)" maydoni bor.
+Jadval ostida "Qo'shimcha xizmat (ixtiyoriy)" maydoni bor, uning qiymati har bir bosqichga qo'shiladi.
+Har bir qatorda yakuniy stavka ko'rinadi: "2 000 + 300 = 2 300". Eng pastda bir dona uchun jami ish haqi chiqadi.
+Partiyada ishlatilgan modelni o'chirib bo'lmaydi, faqat "Nofaol" qilish mumkin.
+7. Ishlab chiqarish (partiyalar)
+Ro'yxat: kod, model (rasmi bilan), bichilgan dona va 8 katakli kichik progress. Har bir katakda shu bosqichda kutayotgan dona ko'rinadi. Filtr: Ochiq yoki Yakunlangan.
+"Yangi partiya": xomashyo lotini tanlash (yonida qoldig'i), kg*. "+ Yana lot" bilan bir nechta lot qo'shiladi. Izoh. Saqlangandan keyin partiya "Bichuvda" holatiga o'tadi.
+Partiya sahifasida 8 ta bosqich ustma-ust ro'yxatda turadi. Har birida: bajarilgan, kutayotgan va brak soni hamda ikkita tugma:
+"Bajarildi": pastdan oyna ochiladi. Unda Hodim* (faqat shu lavozimdagi faol hodimlar), Dona* (kutayotgandan oshmaydi), Sana* va summa ko'rinadi. "+ Yana hodim" bilan bir nechta hodim qo'shiladi.
+"Brak": Dona*, Izoh.
+Bichuvdagi birinchi yozuvda Model* tanlanadi.
+Bosqich yozuvlari tarixi partiya sahifasining pastida turadi. Bosib turib tahrirlash yoki o'chirish mumkin.
+8. Tayyor mahsulot ombori
+Model bo'yicha qoldiq: rasm, nomi, dona. Modelga bosilsa, harakatlar tarixi ochiladi (upakovkadan kirim, sotuvchiga chiqim).
+"Sotuvchiga chiqarish": Model* + Dona* qatorlari (dona qoldiqdan oshmaydi), Sana*, Izoh.
+9. Sotuvchi
+Zaxiram: model, dona, narx. Narx qo'yilmagan bo'lsa, "Narx qo'yilmagan" belgisi chiqadi. Modelga bosilsa, Narx* va Valyuta* qo'yiladi.
+Sotuv uch qadamda bo'ladi:
+Mijoz tanlanadi (qidiruv bilan) yoki "+ Yangi mijoz" qo'shiladi: Ism*, Telefon.
+Model* va Soni* qatorlari kiritiladi. Soni zaxiradan oshmaydi, narx sotuvchi narxidan olinadi va uni o'zgartirish mumkin.
+Jami so'mda ko'rinadi (dollar narxlar kurs bo'yicha o'giriladi), keyin "Saqlash" bosiladi.
+Sotuvlar tarixi bor. Sotuvni bosib turib "Bekor qilish" mumkin, shunda mahsulot zaxiraga qaytadi.
+Mijozlar ro'yxati: ism, telefon. Mijozga bosilsa, uning sotuvlar tarixi ochiladi.
+10. Oylik va avans
+Oy tanlanadi. Hodimlar ro'yxatida har bir qator: o'tgan oydan qoldiq, ishladi, avans, berildi, qoldiq. Manfiy qoldiq qizil rangda. Lavozim bo'yicha filtr bor.
+Hodimga bosilsa, tafsilot ochiladi: sana, partiya, model, bosqich, dona, stavka, summa.
+"Avans berish": Hodim*, Summa* (so'm), Sana*, Izoh.
+"Oylik berish": Hodim*, Davr*, Summa* (standart — qoldiq), Sana*.
+11. Foydalanuvchilar (faqat boshliq)
+Ro'yxat: ism, rol, filial, holati.
+Forma: F.I.Sh.*, Telefon, Login*, Parol* (kamida 8 belgi), Rol*, Filial (rolga qarab avtomatik qo'yiladi yoki majburiy bo'ladi).
+Tugmalar: "Bloklash" va "Parolni tiklash".
+12. Faoliyat lentasi (boshliq va bosh manager)
+Vaqt bo'yicha ro'yxat: kim, rol, filial, amal (masalan, "Xomashyo qo'shdi: Paxta, 120 kg"), vaqt.
+Filtrlar: foydalanuvchi, filial, sana.
+Tahrirlangan yozuvga bosilsa, oldingi va yangi qiymatlar ko'rinadi.
+13. Statistika (faqat boshliq)
+Keyingi bo'limda batafsil yozilgan.
+Statistika ekranlari
+Statistikani faqat boshliq ko'radi. Ekranning tepasida ikkita tanlov bor: davr (Bugun, Hafta, Oy yoki Oraliq) va filial (Hammasi, 1, 2 yoki 3). Har bir raqamga bosilsa, uning ortidagi batafsil ro'yxat ochiladi.
+→2-versiyada Umumiy tab kartochka va grafiklar bilan qayta quriladi. Batafsil — «2-versiya qo'shimchalari», 6-band.
+Tab
+Nima ko'rsatadi
+Ko'rinishi
+Endpoint
+Umumiy
+Ishlab chiqarildi (dona), sotildi (dona va so'm), xomashyo xaridi, xarajat, ish haqi, sodda foyda
+6 ta katta kartochka
+/stats/overview
+Ishlab chiqarish
+Kunlik ishlab chiqarish; bosqichlarda kutayotgan dona; model bo'yicha dona; brak
+Chiziqli grafik, ustunli grafik, jadval
+/stats/production
+Faol hodimlar
+Filial va lavozim bo'yicha faol hodimlar soni; reyting (hodim, lavozim, dona, ish haqi, avans), ish haqi bo'yicha kamayish tartibida; davr ichida ishi bo'lmagan faol hodimlar
+Kartochkalar, jadval, ro'yxat
+/stats/workers
+Ombor
+Xomashyo qoldig'i (kg va so'm); tayyor mahsulot qoldig'i (filial × model); sotuvchi zaxirasi
+Jadvallar
+/stats/stock
+Sotuv
+Kunlik sotuv; model va mijoz bo'yicha dona va summa
+Chiziqli grafik, jadval
+/stats/sales
+Moliya
+Oylar kesimida: xomashyo xaridi, xarajatlar (nomi bo'yicha), ish haqi, avans, tushum
+Guruhli ustunli grafik, jadval
+/stats/finance
+Sodda foyda = tushum − xomashyo xaridi − xarajatlar − ish haqi. Kartochka ostida "taxminiy, kassa usulida" degan izoh yoziladi.
+Telefonda tablar gorizontal aylantiriladi. Planshet va web'da kartochkalar 3 ustunli qilib joylashadi.
+Grafiklarda o'q nomlari va birliklar (dona, so'm) yoziladi. Qiymat ustiga bosilsa, aniq raqam chiqadi.
+Backend bilan ishlash
+Ilova har bir ma'lumotni backend'dan oladi va o'zgarishni shu zahoti serverga yuboradi. Internet uzilsa ham bitta "Saqlash" ikki marta yozuv yaratmasligi kerak.
+Ulanish va avtorizatsiya
+Server manzili build vaqtida beriladi: --dart-define=API_URL=... (staging va production uchun alohida).
+Har bir so'rovda Authorization: Bearer &lt;access_token&gt; yuboriladi. Tokenlar flutter_secure_storage'da saqlanadi.
+401 kelsa, ilova bir marta /auth/refresh ni chaqiradi va so'rovni qaytaradi. Bu muvaffaqiyatsiz bo'lsa, tokenlar o'chiriladi va login ekrani ochiladi.
+Bir vaqtda bir nechta 401 kelsa, refresh faqat bir marta chaqiriladi, qolgan so'rovlar uni kutadi.
+Ikki marta yozilmaslik
+Har bir "Saqlash" bosilganda yangi UUID yaratiladi va Idempotency-Key sarlavhasida yuboriladi.
+Tarmoq xatosidan keyin qayta urinishda xuddi shu UUID yuboriladi, shuning uchun server yozuvni ikkinchi marta yaratmaydi.
+So'rov ketayotganda "Saqlash" tugmasi o'chiq turadi va unda yuklanish belgisi aylanadi.
+Internet yo'q
+Ekran tepasida qizil chiziq chiqadi: "Internet yo'q".
+To'ldirilgan forma ekrandan chiqilmaguncha saqlanib turadi. "Qayta urinish" tugmasi bor.
+Lokal baza ham, offline navbat ham yo'q.
+Xatolar
+Server xatosi { "error": { "code", "message", "details" } } formatida keladi. Foydalanuvchiga message ko'rsatiladi.
+422 va 409 xatolar tegishli maydon ostida qizil matn bilan chiqadi (masalan, INSUFFICIENT_STOCK kg maydoni ostida). Qolgan xatolar snackbar orqali ko'rsatiladi.
+403 kelsa: "Bu amalga ruxsatingiz yo'q". 5xx kelsa: "Serverda xato, keyinroq urinib ko'ring".
+Ma'lumotni yangilash
+Ma'lumot ekran ochilganda va saqlashdan keyin qayta yuklanadi. Ro'yxatni pastga tortib ham yangilash mumkin. Real vaqtda yangilanish shart emas.
+Ro'yxatlar sahifalab yuklanadi: page va limit, pastga aylantirilganda keyingi sahifa keladi.
+Rasm yuborishdan oldin 1600 px gacha kichraytiriladi, hajmi 5 MB dan oshmaydi.
+UI/UX talablari
+Ilova daftar kabi sodda bo'lishi kerak: shrift va tugmalar katta, bir ekranda bitta asosiy vazifa, bosishlar soni kam.
+O'lchamlar va formatlar
+Asosiy matn kamida 16, raqamlar kamida 18 o'lchamda. Tugma va bosiladigan joylar kamida 48 px balandlikda.
+Asosiy tugma ("Saqlash", "Sotish") ekranning pastida, butun kenglikda turadi.
+Raqamlar shunday yoziladi: 1 250 000 so'm, $1 250,00, 12,5 kg. Raqam maydonlarida raqamli klaviatura ochiladi.
+Sana tanlagichda standart qiymat — bugungi sana.
+Formalar
+Majburiy maydonlar * bilan belgilanadi. Rang va izoh doim ixtiyoriy.
+Qoldiqdan yoki kutayotgan sondan oshsa, maydon qizil bo'ladi, ostida chegara yoziladi va "Saqlash" o'chadi.
+Ro'yxatda bosib turish menyusida "Tahrirlash" va "O'chirish" bor. O'chirishdan oldin tasdiqlash oynasi chiqadi, unda nima o'chirilishi yoziladi.
+Moslashuvchan joylashuv
+Telefon (600 px dan tor): pastda menyu, ko'pi bilan 5 ta bo'lim, qolganlari "Yana" ichida.
+Planshet va web (600 px va undan keng): chapda menyu (NavigationRail yoki Drawer). Ro'yxatlar keng jadval ko'rinishida, formalar o'ng panelda ochiladi.
+Qurilma turiga emas, ekran kengligiga qarab moslashadi.
+Holatlar
+Har bir ekranda to'rt holat bor: yuklanmoqda, bo'sh (masalan, "Hali xomashyo yo'q" va "Qo'shish" tugmasi), xato ("Qayta urinish" tugmasi bilan) va ma'lumot.
+Saqlangandan keyin qisqa tasdiq xabari chiqadi, masalan: "Saqlandi".
+Ko'rish rejimida tepada "Faqat ko'rish" belgisi turadi.
+Matn va fon orasidagi kontrast yetarli bo'lishi, tugmalarda ekran o'quvchi uchun nom bo'lishi kerak.
+2-versiya qo'shimchalari
+Bu bo'lim buyurtmachining 16.12.2026 dagi talablari va aniqlashtirishlari asosida qo'shildi. Asosiy o'zgarish: ishlab chiqarish endi bo'lim → hodim → ish kartasi ko'rinishida yuritiladi. Ish hodimga qism-qism yoki komplekt bo'lib beriladi, pul ish bajarilganda hisoblanadi, bo'limlar ketma-ketligi esa qat'iy emas. Eski TZ bilan zid joylarda shu bo'lim amal qiladi; o'zgargan qoidalar bo'lim oxiridagi jadvalda.
+bo'lim ekrani · planshet va web
+Chapda — shu bo'limda ishi bor hodimlar; Kamola ochilgan, unga berilgan ishlar kartochka bo'lib turibdi. O'ngda — bo'limda bajarilgan va keyingi bo'limga hali berilmagan ish hamda bugungi bajarilganlar.
+1. Asosiy tushunchalar
+Barcha ekranlar quyidagi tushunchalar bilan ishlaydi. Dona qism hisobida sanaladi: 1 komplekt Teddi kostyum = 1 kofta + 1 ishton = 2 dona.
+Tushuncha
+Ma'nosi
+Misol
+Bo'lim
+Ishlab chiqarish jarayoni. Ro'yxat sozlanadi: Bichuv, Overlok, Tikuv, Raspa, Chizka, Bir chok, Chistka, Piston, Dazmol, Upakovka
+Overlok
+Qism
+Modelning alohida beriladigan va alohida narxlanadigan bo'lagi. Qismi bitta modelda qism tanlovi ko'rinmaydi
+Teddi kostyum: Kofta, Ishton
+Komplekt
+Modelning barcha qismlari bir xil sonda
+50 komplekt = 50 kofta + 50 ishton
+Ish
+Hodimga berilgan qism va soni. Pul hali hisoblanmaydi
+Kamolaga 50 ishton berildi
+Jarayonda
+Hodimga berilgan, lekin hali bajarilmagan dona
+Kamolada 20 ishton qoldi
+Bajarildi
+Hodim tugatgan dona. Pul shu payt hisoblanadi
+30 × 1 000 = 30 000 so'm
+Tayyor
+Bo'limda bajarilgan, lekin keyingi bo'limga hali berilmagan dona
+Overlokda tayyor: 30 ishton
+Brak
+Yaroqsiz deb hisobdan chiqarilgan yoki tuzatishga qaytarilgan dona
+2 ishton yaroqsiz
+Formulalar. Jarayonda = berildi − bajarildi − brak − tuzatishga qaytarilgan. Tayyor = bajarildi − keyingi bo'limlarga berilgan − tayyordan brak. Hamma son partiya, bo'lim va qism kesimida serverdan keladi, ilova ularni o'zi hisoblamaydi va ular manfiy bo'lmaydi.
+2. Bo'lim ekrani
+Kirish. "Ishlab chiqarish" menyusi bo'limlar kafelidan boshlanadi. Har kafelda bo'lim nomi, jarayondagi va tayyor dona ko'rinadi. Kafelga bosilsa, bo'lim ekrani ochiladi.
+Ikki qism. Planshet va web'da ekran ikki ustunli: chapda "Jarayon", o'ngda "Bajarilgan". Telefonda bular ikkita tab bo'ladi. Tepada: jarayonda, tayyor va bugun bajarilgan dona, model va partiya filtri.
+Jarayon (chap). Shu bo'limda ishi bor hodimlar: ism, jarayondagi dona, nechta model va ish tugasa hisoblanadigan summa. "Hammasi" almashtirgichi ishi yo'q hodimlarni ham ko'rsatadi. Tepada "+ Ish berish" tugmasi turadi.
+Bajarilgan (o'ng). Ikki tab:
+Tayyor — model, partiya va qism bo'yicha keyingi bo'limga hali berilmagan dona. Har qatorda "Keyingi bo'limga →" va "Brak" tugmalari bor.
+Tarix — shu bo'limdagi bajarildi yozuvlari: sana, hodim, model, qism, dona, stavka, summa.
+Bichuv va Upakovka ham shu ekranda ishlaydi, farqlari 4-bandda.
+3. Hodim kartasi va ish berish
+Hodim kartasi. Jarayondagi hodimga bosilsa, uning kartasi ochiladi: planshet va web'da chap ustun ichida yoyiladi, telefonda alohida ekran bo'ladi. Tepada: ism, bo'lim, jarayondagi dona, shu oy bajarilgan dona va hisoblangan summa.
+Ish kartalari. Ostida hodimga berilgan har bir ish alohida kartochka: model rasmi va nomi, partiya, qism yoki "Komplekt (Kofta + Ishton)", progress "30 / 50", stavka, bajarilgan summa va to'liq tugasa bo'ladigan summa, berilgan sana. Avval jarayondagilar turadi, tugaganlari pastda yig'iq ko'rinadi. Kartada "Bajarildi" va "Brak" tugmalari bor, bosib turilsa "Tahrirlash" va "O'chirish" chiqadi.
+Ish berish oynasi. "+ Ish berish" tugmasidan yoki hodim kartasidan ochiladi:
+Hodim* — kartadan ochilsa oldindan tanlangan. Ro'yxatda shu bo'lim hodimlari; "Boshqa bo'lim hodimlari" almashtirgichi bor.
+Model* (rasm bilan, faqat shu bo'lim yoqilgan modellar) va Partiya* (standart — tayyor ishi bor eng eski partiya).
+Qayerdan* — shu model tayyor turgan bo'limlar: "Bichuvdan: Kofta 500, Ishton 300". Bitta bo'lsa avtomatik tanlanadi va maydon ko'rinmaydi.
+Qismlar* — chiplar: "Komplekt", "Kofta · 500 bor", "Ishton · 300 bor". Komplekt tanlansa bitta Dona* kiritiladi va hamma qismga qo'llanadi. Alohida qism tanlansa, har biriga o'z Donasi* yoziladi. Dona mavjud tayyordan oshmaydi.
+Sana* (standart — bugun), Izoh, "Tuzatish (to'lovsiz)" almashtirgichi.
+Pastda hisob: "Kofta 50 × 1 500 = 75 000 · Ishton 50 × 1 000 = 50 000 · Jami 125 000 so'm — bajarilganda hisoblanadi".
+Qism-qism berish. Bitta modelning qismlari turli kunda va turli hodimga berilishi mumkin: bugun Kamolaga faqat ishton, ertaga koftasi. Har biri alohida ish kartasi bo'ladi, hisob qism bo'yicha yuritiladi. Hammasi tugagach, hodimning summasi barcha kartalaridagi bajarilgan summalar yig'indisiga teng.
+Stavka ish berilgan payt ish kartasiga yozib qo'yiladi. Keyin model narxi o'zgarsa ham shu ish uchun summa o'zgarmaydi.
+Model formasi. Qismlar endi narxlanadi:
+"+ Qism" bilan Kofta, Ishton, Kostyum va boshqalar qo'shiladi. Kamida bitta qism bo'ladi, standart nomi "Butun".
+Narxlar jadvali: qatorlar — bo'limlar (yoqish almashtirgichi bilan), ustunlar — qismlar, oxirgi ustun — komplekt narxi (yig'indi).
+Qo'shimcha xizmat va DTF har qism uchun alohida kiritiladi va shu qism stavkasiga qo'shiladi.
+Eski "Qismlar" chiplari (old, orqa, yeng) "Detallar" deb ataladi va faqat ma'lumot uchun qoladi.
+4. Bajarildi, brak va tahrirlash
+Bajarildi. Ish kartasidagi tugma: Dona* (standart — qolgan dona, undan oshmaydi), Sana*. Qisman kiritish mumkin: 50 dan bugun 30, ertaga 20. Komplekt ishida bitta son hamma qismga yoziladi, "Qismlar bo'yicha" ochilsa har biriga alohida. Saqlanganda summa hodim oyligiga qo'shiladi va dona bo'limning Tayyoriga o'tadi. Xabarda "Keyingi bo'limga →" tugmasi chiqadi.
+Bichuv. Ish xomashyodan beriladi: partiya tanlanadi yoki "+ Yangi partiya" ochiladi (model, xomashyo lotlari, kg). So'ng qismlar va reja dona kiritiladi. Bajarildi — matodan chiqqan haqiqiy son, rang bilan; u rejadan ko'p bo'lishi mumkin, bunda ogohlantirish chiqadi. "Yakunlash" tugmasi qolgan rejani yopadi.
+Upakovka. Bajarildi komplektda kiritiladi: hodimdagi har bir qismdan shuncha dona olinadi va omborga shuncha komplekt kirim bo'ladi. Qaysidir qism yetmasa, "Ishton yetmaydi: 40 bor" chiqadi. Ranglar bo'yicha taqsimlash 7-bandda.
+Brak. Ish kartasidagi yoki Tayyor qatoridagi tugma: Dona*, Turi*, Izoh:
+Yaroqsiz — hisobdan chiqariladi, pul hisoblanmaydi.
+Tuzatishga — tanlangan hodimga (istalgan bo'limdan, standart — shu ishni oldin qilgan bo'lim) to'lovsiz ish bo'lib beriladi. Tuzatilgach, odatdagidek keyingi bo'limga beriladi.
+Tahrirlash va o'chirish. Ish, bajarildi va brak yozuvlari bosib turib tahrirlanadi: hodim, model, qism, dona, sana. Qoidalar:
+Berilgan donani bajarilgan va brak yig'indisidan kam qilib bo'lmaydi.
+Berilgan dona oshirilsa, farq manba tayyoridan olinadi; kamaytirilsa, farq manba tayyoriga qaytadi.
+Bajarildi kamaytirilishi yoki o'chirilishi shu dona keyingi bo'limga berilmagan bo'lsagina mumkin. Aks holda server 409 qaytaradi, ilova to'sib turgan yozuvni havola bilan ko'rsatadi: "Bu 20 ishton Dazmolda Malikaga berilgan. Avval o'sha yozuvni to'g'rilang".
+Hodim o'zgartirilsa, bajarilgan summa ham yangi hodimga o'tadi va ikkala hodimning oyligi qayta hisoblanadi.
+Tasdiqlash oynasida oqibat yoziladi: "Overlok tayyori: 30 → 10. Kamola ish haqi: −20 000 so'm".
+Har bir o'zgarish faoliyat lentasiga oldingi va yangi qiymat bilan yoziladi.
+Oylik daftari hozirgi tartibda qoladi: ishlagani = bajarildi yozuvlaridagi summalar. Hodim tafsilotiga qism ustuni qo'shiladi.
+5. Bo'limlar orasida o'tish: tanlangan yo'l
+Ketma-ketlik qat'iy emas: bichuvdan keyin ish Overlokka ham, to'g'ridan-to'g'ri Dazmol yoki Upakovkaga ham o'tishi mumkin. Ish oldindan yo'naltirilmaydi: qaysi bo'limda hodimga berilsa, o'sha bo'limga o'tgan hisoblanadi. Ikki variant solishtirildi:
+Variant
+Qanday ishlaydi
+Baho
+A. Oldindan yo'naltirish
+Bichuvda "Bajarildi" bosilganda keyingi bo'lim tanlanadi, ish o'sha bo'lim navbatiga tushadi. Keyin u yerda hodimga beriladi
+Har o'tish ikki marta kiritiladi. Qaror ish hali kimga berilishi noma'lum paytda talab qilinadi, reja o'zgarsa yo'naltirishni qayta yozish kerak
+B. Hodimga berishda olish (tanlandi)
+Bajarilgan ish bo'limning Tayyorida turadi. Manager qaysi bo'limda hodimga ish bersa, "Qayerdan" ro'yxatida barcha bo'limlardagi tayyor ish chiqadi
+Bitta amal: hodimga berish = keyingi bo'limga o'tkazish. Istalgan bo'limga sakrash mumkin, oldindan rejalash shart emas
+bo'limlar orasida o'tish · misol
+Asosiy yo'l. Manager turgan joyidan kiritadi: bo'lim → hodim → "+ Ish berish". Alohida "o'tkazish" amali yo'q, manbaning tayyori shu zahoti kamayadi.
+Tezkor yo'l. Tayyor qatoridagi yoki Bajarildi xabaridagi "Keyingi bo'limga →" tugmasi: avval bo'lim tanlanadi (modelda yoqilgan bo'limlar chiplari), so'ng hodim. Shundan keyin o'sha "Ish berish" oynasi Qayerdan, model, partiya va qismlar to'ldirilgan holda ochiladi. "Bichuvda bajarildi, endi nima qilamiz?" degan holat shu tugma bilan hal bo'ladi.
+Qayerdan ro'yxati bo'limlar odatdagi tartibi bo'yicha saralanadi (eng yaqin oldingi bo'lim birinchi), partiyalar — eng eskisi birinchi.
+Bo'limlar ro'yxati sozlanadi. Boshliq va bosh manager yangi bo'lim qo'shadi, nomini o'zgartiradi, tartibini suradi va nofaol qiladi. Bichuv doim birinchi, Upakovka doim oxirgi turadi, ularni o'chirib bo'lmaydi. Yozuvda ishlatilgan bo'lim o'chirilmaydi, faqat nofaol qilinadi.
+Yangi ekran — 14. Bo'limlar va ma'lumotnomalar. Boshliq va bosh manager menyusida "Sozlamalar" ichida: bo'limlar ro'yxati va xarajat kategoriyalari (8-band). Hodim lavozimi ham shu bo'limlar ro'yxatidan tanlanadi.
+Partiya sahifasi. Bo'lim × qism jadvali: jarayonda va tayyor dona. Partiyalar ro'yxatida 8 katakli progress o'rniga "hozir qayerda" chiplari: "Overlok 60 · Dazmol 200 · Omborda 300 kompl.". Sahifada "Yo'l" tarixi bor: "14.12 · Bichuv → Overlok · Ishton 300 · Kamola".
+Partiya yakuni. Barcha bo'limlarda jarayonda va tayyor 0 bo'lganda (hammasi omborga tushgan yoki yaroqsiz deb yozilgan) partiya avtomatik "Yakunlangan" bo'ladi.
+6. Boshliq analitikasi
+Statistikaning Umumiy tabi quruq matn emas, bir qarashda o'qiladigan kartochka va grafiklardan iborat bo'ladi. Tepadagi davr va filial tanlovi saqlanadi va barcha bloklarga bir xil qo'llanadi.
+Blok
+Nima ko'rsatadi
+Ko'rinishi
+Bosilganda
+Kartochkalar (8 ta)
+Ishlab chiqarildi (komplekt); Sotildi (dona va so'm); Jarayonda (dona, hozir); Omborda (komplekt, hozir); Xomashyo xaridi; Xarajatlar (bozor xaridlari bilan); Ish haqi; Sodda foyda (so'm)
+Katta raqam, birlik, oldingi davrga nisbatan o'zgarish (↑ 12% / ↓ 5%)
+Raqamni tashkil qilgan yozuvlar ro'yxati
+Jarayon xaritasi
+Har bo'limda hozir jarayonda va tayyor turgan dona
+Gorizontal ustunlar, eng ko'p to'plangan bo'lim ajratiladi
+Shu bo'lim ekrani
+Ishlab chiqarish va sotuv
+Kunlik omborga tushgan va sotilgan dona
+Ikki chiziqli grafik
+Shu kun yozuvlari
+Xarajatlar tarkibi
+Kategoriya bo'yicha so'm va ulush: xomashyo, ip, furnitura, boshqa materiallar, boshqa xarajatlar, ish haqi
+Gorizontal ustunlar
+Shu kategoriya yozuvlari
+Top modellar
+Model bo'yicha ishlab chiqarilgan va sotilgan dona
+Jadval, model rasmi bilan
+Model tafsiloti
+O'qilishi. Kartochka raqami kamida 28 o'lchamda. Telefonda kartochkalar 2 ustunda, planshet va web'da 4 ustunda turadi. O'zgarish rangi ma'noga qarab: ishlab chiqarish va tushum o'sishi yashil, xarajat o'sishi qizil. "Hozir" belgili kartochkalar (Jarayonda, Omborda) tanlangan davrga bog'liq emasligi yozib qo'yiladi.
+Aniqlik. Barcha raqamlar serverdan tayyor keladi, ilova ularni qo'shmaydi va yaxlitlamaydi. Kartochkadagi raqam bosilganda ochiladigan ro'yxatning "Jami" qatoriga teng bo'lishi shart.
+Filtr va yangilanish. Davr yoki filial o'zgarganda eski raqamlar ko'rsatilmaydi, o'rniga skeleton chiqadi. Ekran pastida "Yangilangan: 14:32" vaqti turadi. Ma'lumot yo'q davrda 0 ko'rsatiladi, bo'sh joy emas. Pul summalari so'mda, dollar yozuvlar kurs bo'yicha o'giriladi.
+7. Ombor: model va rang kesimida qoldiq
+Ro'yxat. Tayyor mahsulot ombori model bo'yicha guruhlanadi: rasm, nomi, jami komplekt. Model ochilsa, ranglar qatori chiqadi: "Qora — 150", "Oq — 150", "Rangsiz — 5". Tepada jami: "Omborda: 1 240 · 12 model". Qidiruv model nomi yoki rang bo'yicha; boshliq uchun filial tanlovi bor.
+Rang qayerdan keladi. Bichuv bajarildi yozuvida Rang kiritiladi (ixtiyoriy, standart — xomashyo lotining rangi). Partiyada bitta rang bo'lsa, mahsulot omborga shu rang bilan tushadi. Bir nechta rang bo'lsa, Upakovkada Bajarildi kiritilganda rang bo'yicha taqsimlash qatorlari chiqadi, ularning yig'indisi komplekt soniga teng bo'lishi shart. Rang kiritilmagan mahsulot "Rangsiz" bo'lib tushadi.
+Sotuvchiga chiqarish. Forma: Sotuvchi* (sotuvchi rolidagi foydalanuvchilar; bittasi bo'lsa avtomatik tanlanadi), Model* + Rang + Soni* qatorlari (son shu model va rang qoldig'idan oshmaydi), Sana*, Izoh. Saqlanganda ombor qoldig'idan ayiriladi va sotuvchi zaxirasiga qo'shiladi. Misol: Teddi, Qora, 100 — omborda 250 dan 150 qoladi.
+Mijoz bazasi shart emas. Chiqimni qabul qiluvchi — sotuvchi profili, alohida mijoz kartasi ochilmaydi. Sotuvchining sotuv oynasida mijoz tanlash ixtiyoriy bo'ladi. Sotuvchi zaxirasi ham model va rang kesimida ko'rinadi.
+Tafsilot (drill-down). Ekrandagi har bir son bosiladi, bosiladigan son ostida nuqtali chiziq bo'ladi. Bosilganda pastdan "Tafsilot" oynasi ochiladi: sarlavhada nima ekani ("Teddi · Qora · omborda 150"), ostida shu sonni tashkil qilgan yozuvlar (sana, amal, partiya, kim, soni) va pastda "Jami", u bosilgan songa teng. "Kim" — ishni bajargan hodim yoki sotuvchi va yozuvni kiritgan foydalanuvchi. Qatorga bosilsa, manba yozuvga (partiya, chiqim, sotuv) o'tiladi.
+Bosilgan son
+Tafsilotda nima ko'rinadi
+Bo'lim: jarayonda / tayyor
+Kimga qaysi ish berilgani, kim bajargani, qayerga va kimga berilgani, brak
+Hodim summasi
+Hodimning ish kartalari: model, qism, dona, stavka, summa
+Ombor qoldig'i (model × rang)
+Upakovkadan kirimlar (partiya, upakovkachi) va sotuvchiga chiqimlar (sotuvchi, kim chiqargan)
+Sotuvchi zaxirasi
+Ombordan kelgan chiqimlar, sotuvlar, bekor qilingan sotuvlar
+Statistika kartochkasi
+Raqamni tashkil qilgan yozuvlar, masalan Xarajatlar uchun har bir xarajat va bozor xaridi
+Xarajatlar oy jami
+Shu oydagi yozuvlar, kategoriya bo'yicha
+8. Xarajatlar va bozor xaridlari
+Ikki tur. Xarajat formasida birinchi maydon — Turi*: "Bozor xaridi" yoki "Boshqa xarajat".
+Bozor xaridi — ishlab chiqarish uchun olib kelinadigan mayda materiallar. Forma: Kategoriya* (Ip, Furnitura, Boshqa material), Nomi* (masalan, "Zamok 20 sm"), Miqdor* va O'lchov* (dona, kg, metr, pachka, g'altak), 1 birlik narxi*, Valyuta*, Sana*, Izoh (qayerdan olingani). Summa avtomatik chiqadi: "200 dona × 1 500 = 300 000 so'm".
+Boshqa xarajat. Kategoriya* (Ijara, Kommunal, Transport, Ovqat, Ta'mir, Boshqa), Nomi*, Summa*, Valyuta*, Sana*, Izoh.
+Kategoriyalar "Bo'limlar va ma'lumotnomalar" ekranida boshliq tomonidan to'ldiriladi. Yozuvda ishlatilgan kategoriya o'chirilmaydi.
+Ro'yxat. Oylar bo'yicha guruh saqlanadi. Oy sarlavhasida jami va ikki qism ko'rinadi: "Bozor xaridlari: 4 200 000 · Boshqa: 6 800 000 so'm". Tepada tur va kategoriya bo'yicha filtr chiplari bor.
+Statistikada bozor xaridlari "Xarajatlar" kartochkasiga, Moliya tabiga va "Xarajatlar tarkibi" grafigiga kiradi. Sodda foyda formulasi o'zgarmaydi.
+Chegaralar. Mato (kg bilan) avvalgidek Xomashyo bo'limida kiritiladi; bu yerda kiritilsa ikki marta hisoblanadi, shuning uchun formada shu haqida eslatma turadi. Ip va furnitura qoldig'i bu versiyada yuritilmaydi, ular faqat xarajat sifatida yoziladi.
+Ruxsatlar eski Xarajatlar bilan bir xil: boshliq — hammasi, yordamchi manager — o'z filiali, omborchi — 1-filial, bosh manager — faqat ko'radi.
+Eski TZ'dagi o'zgargan qoidalar
+Eski TZ bo'limi
+Avval
+Endi
+Ishlab chiqarish zanjiri
+8 ta bosqich qat'iy ketma-ket
+Bo'limlar ro'yxati sozlanadi; ish hodimga berilganda istalgan bo'limga o'tadi
+Kutayotgan son
+Oldingi bosqichda bajarilgan − shu bosqichda bajarilgan − brak
+Jarayonda va Tayyor — partiya, bo'lim va qism kesimida
+7. Ishlab chiqarish
+Partiya sahifasida 8 ta bosqich, "Bajarildi" bilan hodim va dona
+Bo'lim ekrani: Jarayon (hodimlar, ish kartalari) va Bajarilgan; ish berish → bajarildi
+Stavka va oylik
+Stavka bajarildi yozuvida, oylik shu yozuvlardan
+Stavka ish berilganda yoziladi, pul bajarildi kiritilganda hisoblanadi; oylik daftari o'zgarmaydi
+6. Modellar
+Qismlar faqat nom; 8 qatorli narx jadvali
+Qismlar narxlanadi: bo'lim × qism jadvali va komplekt narxi; eski qismlar "Detallar"
+7. Ishlab chiqarish: "Brak"
+Dona, izoh
+Yaroqsiz yoki tuzatishga (to'lovsiz ish); tahrirlash qoidalari bilan
+5. Hodimlar
+Lavozim — 8 tadan biri
+Lavozim — bo'limlar ro'yxatidan
+4. Xarajatlar
+Nomi, summa, valyuta, sana, izoh
+Tur va kategoriya; bozor xaridida miqdor, o'lchov va birlik narxi
+8. Tayyor mahsulot ombori
+Model bo'yicha qoldiq
+Model va rang bo'yicha komplekt; chiqimda sotuvchi tanlanadi; har son bosiladi
+9. Sotuvchi
+Sotuvda mijoz majburiy
+Mijoz ixtiyoriy; zaxira model va rang bo'yicha
+Statistika: Umumiy tab
+6 ta kartochka
+8 ta kartochka va 4 ta grafik blok
+Ekranlar, Rollar va menyu
+13 ta ekran guruhi
+14-ekran "Bo'limlar va ma'lumotnomalar" (boshliq, bosh manager)
+Backend'dan kutiladigan so'rovlar
+Bu qismlar uchun backend endpointlari hali kelishilmagan. Ilova ular bilan Swagger loyihasi asosidagi mock repository orqali ishlaydi; backend tayyor bo'lganda nomlar va maydonlar Swagger bo'yicha moslashtiriladi.
+GET /departments, PATCH /departments/{id} — bo'limlar ro'yxati va sozlamasi.
+GET /departments/{id}/board — bo'lim ekrani: jarayondagi hodimlar, tayyor, bugungi bajarilganlar va jami ko'rsatkichlar.
+GET /workers/{id}/work — hodim kartasi: ish kartalari va oy jami.
+GET /availability — "Qayerdan" ro'yxati: qaysi bo'limda qaysi partiya va qism tayyor.
+POST /work-orders — ish berish (qism yoki komplekt); PATCH, DELETE /work-orders/{id} — tahrirlash va o'chirish.
+POST /work-orders/{id}/done — bajarildi; PATCH, DELETE /work-done/{id} — uni to'g'rilash.
+POST /packing — upakovka: komplekt soni va ranglar. POST /defects — brak (yaroqsiz yoki tuzatishga).
+Tahrirlash oynasida oqibatni ko'rsatish uchun o'zgartiruvchi so'rovlar ?dry_run=true bilan saqlamasdan hisob qaytaradi. 409 javobida to'sib turgan yozuvlar ro'yxati keladi.
+Bosqichlar va qabul qilish mezonlari
+Ish 8 ta bosqichda topshiriladi. 1–7-bosqichlar tartibi backend bilan bir xil, 8-bosqich — 2-versiya qo'shimchalari. Har bir bosqich oxirida Android APK va web build staging backend bilan ishlaydigan holda topshiriladi.
+Kirish, rollar bo'yicha menyu, foydalanuvchilar
+Ombor: xomashyo, xarajat, valyuta kursi
+Modellar, hodimlar
+Partiya, bosqichlar, brak
+Tayyor mahsulot ombori, sotuvchiga chiqarish, narx, mijozlar, sotuv
+Oylik va avans
+Statistika, faoliyat lentasi
+2-versiya qo'shimchalari: bo'lim ekrani, ish berish (qism va komplekt), bajarildi, brak va tahrirlash, ombor model va rang bo'yicha, tafsilot, bozor xaridlari, analitika
+Tekshiruv ro'yxati
+☐ Android telefonda, planshetda va web'da (Chrome) ishlaydi; joylashuv ekran kengligiga qarab o'zgaradi
+☐ Har bir rol faqat o'z menyusini ko'radi; bosh manager 2- va 3-filialda hech narsani o'zgartira olmaydi
+☐ Qoldiqdan yoki kutayotgan sondan ortiq kiritilganda "Saqlash" bosilmaydi; server xatosi ham to'g'ri maydon ostida chiqadi
+☐ "Saqlash" ikki marta bosilsa yoki internet uzilib qayta urinilsa, faqat bitta yozuv yaratiladi
+☐ Dollarda kiritilganda so'mdagi qiymat kurs bilan birga ko'rinadi
+☐ Model formasida stavka to'g'ri chiqadi: narx + qo'shimcha xizmat, bichuvda + DTF
+☐ Har bir ro'yxatda bosib turish orqali tahrirlash va o'chirish ishlaydi
+☐ flutter analyze xato va ogohlantirishsiz o'tadi
+☐ Widget testlar yozilgan: forma tekshiruvlari, rolga qarab menyu, ko'rish rejimi
+☐ Release APK va web build yig'ilgan, staging backend bilan sinab ko'rilgan
+☐ Bo'lim ekranida chapda jarayondagi hodimlar, o'ngda Tayyor va Tarix ko'rinadi; telefonda ular ikki tab
+☐ Kamolaga 50 komplekt berilsa, kartasida qismlar, stavka va kutilayotgan summa ko'rinadi; manba bo'limning tayyori har qismdan 50 ga kamayadi
+☐ Avval faqat ishton, keyin kofta berilsa, ikkita alohida ish kartasi chiqadi va hammasi tugagach summa ikkalasining yig'indisiga teng
+☐ Qisman bajarildi (50 dan 30) oylikka faqat 30 donaning summasini qo'shadi
+☐ Bichuvdan keyin ish Overlokni o'tkazib Dazmol yoki Upakovkaga berilishi mumkin; "Keyingi bo'limga →" tugmasi ish berish oynasini to'ldirib ochadi
+☐ Ish, bajarildi va brakni tahrirlash yoki o'chirish qoldiqlar va oylikni to'g'ri qayta hisoblaydi; keyingi bo'limga berilgan donani kamaytirishga yo'l qo'yilmaydi va to'sib turgan yozuv ko'rsatiladi
+☐ Yaroqsiz brak hisobdan chiqadi; tuzatishga berilgan ish to'lovsiz bo'ladi
+☐ Upakovkada komplekt bajarildi omborga model va rang bo'yicha kirim bo'ladi; sotuvchiga 100 chiqarilganda ombor qoldig'i 100 ga kamayadi
+☐ Ekrandagi har bir son bosilganda tafsilot ochiladi va uning "Jami"si bosilgan songa teng
+☐ Ip, furnitura va boshqa bozor xaridlari kiritiladi va Xarajatlar ro'yxatida hamda statistikadagi Xarajatlar kartochkasida ko'rinadi
+☐ Boshliq statistikasi kartochka va grafiklarda; raqamlar backend hisobotiga teng, davr o'zgarganda eski raqam ko'rinmaydi
