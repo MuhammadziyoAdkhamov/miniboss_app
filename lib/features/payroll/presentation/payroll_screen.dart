@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/detail_sheet.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../theme/stage_style.dart';
@@ -33,6 +38,23 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => form));
     if (saved == true) invalidatePayroll(ref);
+  }
+
+  /// "Ishladi" bosilganda: oy ishlari (Jami = ishladi).
+  void _showEarned(PayrollRow r) {
+    final repo = ref.read(payrollRepositoryProvider);
+    final month = apiMonth(_month);
+    unawaited(
+      showDetailSheet(
+        context,
+        title: '${r.fullName} · ishladi ${formatSum(r.earnedUzs)}',
+        load: () async {
+          final w = await repo.worker(r.workerId, month);
+          return [for (final x in w.works) _workRow(x)];
+        },
+        formatTotal: (t) => formatSum(t.toInt()),
+      ),
+    );
   }
 
   void _showActions() => showActionsSheet(
@@ -152,6 +174,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                             final r = rows[i - 1];
                             return _PayrollRowTile(
                               row: r,
+                              onEarnedTap: () => _showEarned(r),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => PayrollDetailScreen(
@@ -195,6 +218,20 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 }
 
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+
+/// Ish qatori → Tafsilot yozuvi: sana, model, bosqich, dona × stavka = summa.
+DetailRow _workRow(WorkLine w) {
+  final d = parseApiDate(w.date);
+  final model = w.modelName;
+  final stage = w.stageName.isEmpty ? Stage.parse(w.stage).title : w.stageName;
+  return DetailRow(
+    date: d == null ? w.date : formatDate(d),
+    title: model == null || model.isEmpty ? '—' : model,
+    subtitle: '$stage · ${groupDigits(w.qty)} dona × ${formatSum(w.rateUzs)}',
+    value: formatSum(w.amountUzs),
+    amount: w.amountUzs,
+  );
+}
 
 class _TotalsCard extends StatelessWidget {
   const _TotalsCard({required this.totals});
@@ -245,9 +282,13 @@ class _Cells extends StatelessWidget {
     required this.advances,
     required this.paid,
     required this.closing,
+    this.onEarnedTap,
   });
 
   final int opening, earned, advances, paid, closing;
+
+  /// Berilsa, "ishladi" summasi bosiladigan bo'ladi (Tafsilot).
+  final VoidCallback? onEarnedTap;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -255,7 +296,10 @@ class _Cells extends StatelessWidget {
     runSpacing: 6,
     children: [
       MoneyCell(PayrollStrings.opening, opening),
-      MoneyCell(PayrollStrings.earned, earned),
+      if (onEarnedTap case final onTap?)
+        _EarnedCell(value: earned, onTap: onTap)
+      else
+        MoneyCell(PayrollStrings.earned, earned),
       MoneyCell(PayrollStrings.advances, advances),
       MoneyCell(PayrollStrings.paid, paid),
       MoneyCell(PayrollStrings.closing, closing, highlight: true),
@@ -263,11 +307,51 @@ class _Cells extends StatelessWidget {
   );
 }
 
+/// [MoneyCell] ko'rinishidagi "ishladi" ustuni, summasi bosiladi.
+class _EarnedCell extends StatelessWidget {
+  const _EarnedCell({required this.value, required this.onTap});
+
+  final int value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          PayrollStrings.earned,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        TappableNumber(
+          text: formatSum(value),
+          semanticLabel: '${PayrollStrings.earned}: ${formatSum(value)}',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: value < 0 ? theme.colorScheme.error : null,
+            fontWeight: FontWeight.w500,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+          onTap: onTap,
+        ),
+      ],
+    );
+  }
+}
+
 class _PayrollRowTile extends StatelessWidget {
-  const _PayrollRowTile({required this.row, required this.onTap});
+  const _PayrollRowTile({
+    required this.row,
+    required this.onTap,
+    required this.onEarnedTap,
+  });
 
   final PayrollRow row;
   final VoidCallback onTap;
+  final VoidCallback onEarnedTap;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +384,7 @@ class _PayrollRowTile extends StatelessWidget {
                     advances: row.advancesUzs,
                     paid: row.paidUzs,
                     closing: row.closingUzs,
+                    onEarnedTap: onEarnedTap,
                   ),
                 ],
               ),

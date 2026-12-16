@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/dio_client.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/detail_sheet.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -40,6 +44,96 @@ List<_ModelStock> _group(List<StockRow> rows) {
   return list;
 }
 
+/// Ombor harakati sababi (Tafsilot oynasi uchun).
+String _moveReason(String r) => switch (r) {
+  'to_seller' => 'Sotuvchiga berildi',
+  'from_seller' => 'Sotuvchidan qaytdi',
+  _ => SalesStrings.reason(r),
+};
+
+String _signedPcs(int n) => '${n > 0 ? '+' : ''}${SalesStrings.pcs(n)}';
+
+DetailRow _moveRow(Map<String, dynamic> e, Map<int, String>? filials) {
+  final qty = switch (e['qty_delta']) {
+    final num n => n.toInt(),
+    _ => 0,
+  };
+  final date = switch (e['date']) {
+    final String s => s,
+    _ => '',
+  };
+  final d = parseApiDate(date);
+  final seller = e['seller_name'];
+  final fid = e['filial_id'];
+  return DetailRow(
+    date: d == null ? date : formatDate(d),
+    title: _moveReason(switch (e['reason']) {
+      final String s => s,
+      _ => '',
+    }),
+    subtitle: [
+      if (seller is String && seller.isNotEmpty) seller,
+      if (filials != null && fid is int) filials[fid] ?? '#$fid',
+    ].join(' · '),
+    value: _signedPcs(qty),
+    amount: qty,
+  );
+}
+
+/// Filial omboridagi model harakatlari (`GET /stock/moves`, 100 tadan,
+/// ko'pi bilan 5 sahifa). Hammasi olinmasa, qolgani bitta "Oldingi
+/// harakatlar" qatoriga yig'iladi — "Jami" ombordagi [expected] ga teng.
+Future<List<DetailRow>> _loadMoves(
+  ApiClient api, {
+  required int modelId,
+  required int? filialId,
+  required int expected,
+  required Map<int, String> filials,
+}) async {
+  final items = <Map<String, dynamic>>[];
+  var total = 0;
+  for (var page = 1; page <= 5; page++) {
+    final res = await api.get<Map<String, dynamic>>(
+      '/stock/moves',
+      query: {
+        'model_id': modelId,
+        'filial_id': filialId,
+        'location': 'filial',
+        'limit': 100,
+        'page': page,
+      },
+    );
+    final chunk = [
+      for (final e in res['items'] as List<dynamic>? ?? const <dynamic>[])
+        e as Map<String, dynamic>,
+    ];
+    items.addAll(chunk);
+    total = switch (res['total']) {
+      final num n => n.toInt(),
+      _ => items.length,
+    };
+    if (chunk.isEmpty || items.length >= total) break;
+  }
+  final rows = [
+    for (final e in items) _moveRow(e, filialId == null ? filials : null),
+  ];
+  final rest = total - items.length;
+  if (rest > 0) {
+    final shown = rows.fold<int>(0, (a, r) => a + r.amount.toInt());
+    final diff = expected - shown;
+    rows.add(
+      DetailRow(
+        date: '',
+        title: 'Oldingi harakatlar',
+        subtitle: 'yana $rest ta yozuv',
+        value: _signedPcs(diff),
+        amount: diff,
+      ),
+    );
+  }
+  return rows;
+}
+
 /// Tayyor mahsulot ombori (TZ 6.8). Faqat o'qish.
 class StockScreen extends ConsumerStatefulWidget {
   const StockScreen({super.key});
@@ -50,6 +144,27 @@ class StockScreen extends ConsumerStatefulWidget {
 
 class _StockScreenState extends ConsumerState<StockScreen> {
   bool _held = false;
+
+  /// Model qoldig'i bosilganda: "Tafsilot" oynasi (Jami = qoldiq).
+  void _showMoves(_ModelStock m) {
+    final api = ref.read(apiClientProvider);
+    final filialId = ref.read(selectedFilialProvider);
+    final filials = ref.read(filialNamesProvider);
+    unawaited(
+      showDetailSheet(
+        context,
+        title: '${m.modelName} · omborda ${m.qty}',
+        load: () => _loadMoves(
+          api,
+          modelId: m.modelId,
+          filialId: filialId,
+          expected: m.qty,
+          filials: filials,
+        ),
+        formatTotal: (t) => SalesStrings.pcs(t.toInt()),
+      ),
+    );
+  }
 
   Future<void> _give() async {
     if (await showHandoverSheet(context, give: true)) {
@@ -165,9 +280,12 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                               ),
                               title: Text(m.modelName),
                               subtitle: sub.isEmpty ? null : Text(sub),
-                              trailing: Text(
-                                SalesStrings.pcs(m.qty),
+                              trailing: TappableNumber(
+                                text: SalesStrings.pcs(m.qty),
                                 style: theme.textTheme.titleMedium,
+                                semanticLabel:
+                                    '${m.modelName}: ${SalesStrings.pcs(m.qty)}',
+                                onTap: () => _showMoves(m),
                               ),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
