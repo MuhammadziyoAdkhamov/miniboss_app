@@ -115,7 +115,7 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
             ],
           ),
           SizedBox(
-            height: 44,
+            height: 48,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -176,7 +176,7 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                       l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
                   ].join(' · '),
                   if (earned[w.id] != null && earned[w.id]!.qty > 0)
-                    'Bu oy: ${groupDigits(earned[w.id]!.qty)} ta · '
+                    'Bu oy: ${groupDigits(earned[w.id]!.qty)} dona\n'
                         '${formatSum(earned[w.id]!.earnedUzs)}',
                 ].join('\n'),
                 onTap: readOnly ? null : () => _open(w),
@@ -332,22 +332,6 @@ class _WorkerMonthCard extends ConsumerWidget {
     final s = async.value?.summary;
     if (s == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    Widget cell(String label, String value, {Color? color}) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       child: InkWell(
@@ -364,35 +348,17 @@ class _WorkerMonthCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      monthYear(month),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  cell('Dona', groupDigits(s.qty)),
-                  cell('Ish haqi', formatSum(s.earnedUzs)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  cell('Avans', formatSum(s.advancesUzs)),
-                  cell(
-                    'Qoldiq',
-                    formatSum(s.closingUzs),
-                    color: s.closingUzs < 0 ? theme.colorScheme.error : null,
-                  ),
-                ],
+              Text(monthYear(month), style: theme.textTheme.titleMedium),
+              ValueLine('Dona', groupDigits(s.qty)),
+              ValueLine('Ishladi', formatSum(s.earnedUzs)),
+              ValueLine('Avans', formatSum(s.advancesUzs)),
+              ValueLine(
+                'Qoldiq',
+                formatSum(s.closingUzs),
+                strong: true,
+                color: s.closingUzs < 0 ? theme.colorScheme.error : null,
               ),
             ],
           ),

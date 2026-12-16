@@ -9,26 +9,30 @@ import 'tokens.dart';
 /// bosh ekran, partiya progressi, partiya sahifasi, oynalar, hodim
 /// lavozimi, oylik tafsiloti, statistika.
 extension StageStyle on Stage {
-  Color get color => switch (this) {
-    Stage.bichuv => AppColors.orange,
-    Stage.overlok => AppColors.slate,
-    Stage.tikuv => AppColors.blue,
-    Stage.raspa => AppColors.pink,
-    Stage.chistka => AppColors.purple,
-    Stage.piston => AppColors.brown,
-    Stage.dazmol => AppColors.teal,
-    Stage.upakovka => AppColors.green,
+  Color get color => switch (api) {
+    'bichuv' => AppColors.orange,
+    'overlok' => AppColors.slate,
+    'tikuv' => AppColors.blue,
+    'raspa' => AppColors.pink,
+    'chizka' => AppColors.red,
+    'chistka' => AppColors.purple,
+    'piston' => AppColors.brown,
+    'dazmol' => AppColors.teal,
+    'upakovka' => AppColors.green,
+    _ => AppColors.slate,
   };
 
-  IconData get icon => switch (this) {
-    Stage.bichuv => CupertinoIcons.scissors,
-    Stage.overlok => Icons.linear_scale_rounded,
-    Stage.tikuv => Icons.checkroom,
-    Stage.raspa => Icons.design_services_rounded,
-    Stage.chistka => Icons.cleaning_services_rounded,
-    Stage.piston => Icons.push_pin_rounded,
-    Stage.dazmol => Icons.iron_rounded,
-    Stage.upakovka => CupertinoIcons.cube_box_fill,
+  IconData get icon => switch (api) {
+    'bichuv' => CupertinoIcons.scissors,
+    'overlok' => Icons.linear_scale_rounded,
+    'tikuv' => Icons.checkroom,
+    'raspa' => Icons.design_services_rounded,
+    'chizka' => Icons.gesture_rounded,
+    'chistka' => Icons.cleaning_services_rounded,
+    'piston' => Icons.push_pin_rounded,
+    'dazmol' => Icons.iron_rounded,
+    'upakovka' => CupertinoIcons.cube_box_fill,
+    _ => Icons.build_rounded,
   };
 }
 
@@ -93,75 +97,88 @@ class StageChip extends StatelessWidget {
   );
 }
 
-/// Rangli bosqich plitkasi (bosh ekran): nom, katta raqam, ikki izoh.
+/// Rangli bosqich plitkasi: nom, katta raqam va pastda "yorliq — son"
+/// qatorlari. Rang biroz to'q: oq yozuv yashil va sariqda ham o'qiladi.
 class StageTile extends StatelessWidget {
   const StageTile({
     super.key,
     required this.stage,
     required this.value,
-    this.caption,
-    this.today,
+    this.unit,
+    this.lines = const [],
     this.onTap,
     this.enabled = true,
   });
 
   final Stage stage;
   final String value;
-  final String? caption;
-  final String? today;
+
+  /// Katta raqam nimani bildirishi ("dona ishda").
+  final String? unit;
+
+  /// Pastki qatorlar: (yorliq, son).
+  final List<(String, String)> lines;
   final VoidCallback? onTap;
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: enabled ? stage.color : kSkippedStageColor,
-    borderRadius: BorderRadius.circular(AppRadius.xl),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      highlightColor: Colors.black.withValues(alpha: 0.12),
-      child: SizedBox(
-        height: kMinTap * 3.5,
+  Widget build(BuildContext context) {
+    final base = enabled ? stage.color : kSkippedStageColor;
+    return Material(
+      color: Color.lerp(base, Colors.black, 0.16),
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: Colors.black.withValues(alpha: 0.12),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.md),
-          child: LayoutBuilder(
-            builder: (context, c) => FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: c.maxWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(stage.icon, size: AppIcon.md, color: Colors.white),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: _white(
-                            stage.title,
-                            AppFont.bodyLarge,
-                            FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    _white(value, AppFont.headlineLarge, FontWeight.w800),
-                    if (caption != null)
-                      _white(caption!, AppFont.body, FontWeight.w500),
-                    if (today != null)
-                      _white(today!, AppFont.body, FontWeight.w700),
-                  ],
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(stage.icon, size: AppIcon.lg, color: Colors.white),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: _white(stage.title, AppFont.title, FontWeight.w700),
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(height: AppSpace.xs),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: _white(value, AppFont.display, FontWeight.w800),
+                  ),
+                  if (unit != null) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    _white(unit!, AppFont.label, FontWeight.w600),
+                  ],
+                ],
+              ),
+              for (final (label, n) in lines)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xxs),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _white(label, AppFont.label, FontWeight.w500),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      _white(n, AppFont.bodyLarge, FontWeight.w800),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 Widget _white(String text, double size, FontWeight weight) => FittedBox(

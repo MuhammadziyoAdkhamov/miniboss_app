@@ -39,6 +39,7 @@ class ApiFailure implements Exception {
     this.code,
     this.message,
     this.fieldErrors = const {},
+    this.blockers = const [],
   });
 
   final FailureKind kind;
@@ -52,6 +53,9 @@ class ApiFailure implements Exception {
 
   /// Maydon nomi → xato matni (422/409 dagi `details`).
   final Map<String, String> fieldErrors;
+
+  /// 409: o'zgarishga to'sib turgan yozuvlar (`details.blockers`).
+  final List<Map<String, dynamic>> blockers;
 
   bool get isNetwork => kind == FailureKind.network;
 
@@ -93,6 +97,7 @@ class ApiFailure implements Exception {
     String? code;
     String? message;
     final fields = <String, String>{};
+    final blockers = <Map<String, dynamic>>[];
     final data = response?.data;
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
@@ -108,6 +113,9 @@ class ApiFailure implements Exception {
             }
           }
         }
+        for (final b in (details['blockers'] as List?) ?? const []) {
+          if (b is Map) blockers.add(b.cast<String, dynamic>());
+        }
         final single = details['field'];
         if (single is String && message != null) {
           fields.putIfAbsent(single, () => message!);
@@ -120,6 +128,7 @@ class ApiFailure implements Exception {
       code: code,
       message: message,
       fieldErrors: fields,
+      blockers: blockers,
     );
   }
 

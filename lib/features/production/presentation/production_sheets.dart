@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/idempotency.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
@@ -9,6 +10,7 @@ import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
+import '../../../core/widgets/ios_kit.dart' show ValueLine, unbroken;
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/save_button.dart';
@@ -57,12 +59,7 @@ Future<bool> showStartSheet(
   int? modelId,
 }) => _sheet(
   context,
-  _ProdSheet(
-    mode: _Mode.start,
-    stage: stage,
-    worker: worker,
-    modelId: modelId,
-  ),
+  _ProdSheet(mode: _Mode.start, stage: stage, worker: worker, modelId: modelId),
 );
 
 /// "Bajarildi": hodim tugatgan ish va keyingi bo'lim.
@@ -76,7 +73,19 @@ Future<bool> showFinishSheet(
   _ProdSheet(mode: _Mode.done, stage: stage, worker: worker, modelId: modelId),
 );
 
-enum _Mode { give, start, done }
+/// "Ish qo'shish": bajarilgan ishni bitta oynada yozish. Hodim qo'lida yetmagan
+/// dona bo'limda kutayotgan ishdan o'zi olinadi (berish + bajarildi).
+Future<bool> showAddWorkSheet(
+  BuildContext context, {
+  required Stage stage,
+  required WorkerRow worker,
+  int? modelId,
+}) => _sheet(
+  context,
+  _ProdSheet(mode: _Mode.add, stage: stage, worker: worker, modelId: modelId),
+);
+
+enum _Mode { give, start, done, add }
 
 class _ProdSheet extends ConsumerStatefulWidget {
   const _ProdSheet({
@@ -105,6 +114,47 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
   Stage? _next;
   bool _nextTouched = false;
 
+  /// "Ish qo'shish"da sana va keyingi bo'lim yopiq turadi: ko'pincha kerakmas.
+  bool _more = false;
+
+  /// Shu oynada allaqachon berilgan dona (model bo'yicha): "bajarildi" o'tmay
+  /// qolsa, qayta bosilganda ish ikkinchi marta berilmaydi.
+  final _given = <int, int>{};
+  String? _giveKey;
+  (int, int, int, String)? _giveFor;
+
+  bool get _finishes => widget.mode == _Mode.done || widget.mode == _Mode.add;
+
+  int _held(int modelId) =>
+      (widget.worker?.heldByModel ?? const <ModelQty>[])
+          .where((m) => m.modelId == modelId)
+          .fold(0, (a, m) => a + m.qty) +
+      (_given[modelId] ?? 0);
+
+  /// Yetmagan donani berib, keyin bajarildi deb yozadi.
+  Future<void> _giveMissing(int workerId, int modelId, int qty) async {
+    final missing = qty - _held(modelId);
+    if (missing <= 0) return;
+    // Javob kelmay qolsa, o'sha so'rov o'sha kalit bilan qaytadi.
+    final what = (workerId, modelId, missing, apiDate(_date));
+    if (_giveFor != what) {
+      _giveFor = what;
+      _giveKey = newIdempotencyKey();
+    }
+    await ref
+        .read(productionRepositoryProvider)
+        .give(
+          stage: widget.stage,
+          workerId: workerId,
+          modelId: modelId,
+          qty: missing,
+          date: _date,
+          key: _giveKey!,
+        );
+    _given[modelId] = (_given[modelId] ?? 0) + missing;
+    _giveFor = null;
+  }
+
   @override
   void dispose() {
     _qty.dispose();
@@ -115,12 +165,14 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     _Mode.give => 'Ish berish',
     _Mode.start => 'Ishni boshladi',
     _Mode.done => 'Bajarildi',
+    _Mode.add => 'Ish qo\'shish',
   };
 
   String get _button => switch (widget.mode) {
     _Mode.give => 'Berish',
     _Mode.start => 'Jarayonga o\'tkazish',
     _Mode.done => 'Bajarildi',
+    _Mode.add => 'Saqlash',
   };
 
   /// Tanlash mumkin bo'lgan modellar va ularning chegarasi.
@@ -128,7 +180,22 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     _Mode.give => waiting,
     _Mode.start => widget.worker?.givenByModel ?? const [],
     _Mode.done => widget.worker?.heldByModel ?? const [],
+    _Mode.add => _merge(widget.worker?.heldByModel ?? const [], waiting),
   };
+
+  /// Hodim qo'lidagi va bo'limda kutayotgan dona, model bo'yicha birga.
+  static List<ModelQty> _merge(List<ModelQty> a, List<ModelQty> b) {
+    final map = <int, ModelQty>{};
+    for (final m in [...a, ...b]) {
+      map[m.modelId] = ModelQty(
+        modelId: m.modelId,
+        modelName: m.modelName,
+        color: m.color,
+        qty: (map[m.modelId]?.qty ?? 0) + m.qty,
+      );
+    }
+    return map.values.where((m) => m.qty > 0).toList();
+  }
 
   /// Model narxlari bo'yicha keyingi yoqilgan bo'limlar.
   List<Stage> _nextStages(GarmentModel? m) {
@@ -145,7 +212,9 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     setState(() {
       _modelId = id;
       final o = opts.where((e) => e.modelId == id).firstOrNull;
-      if (o != null && widget.mode != _Mode.give) _qty.text = '${o.qty}';
+      if (o != null && widget.mode != _Mode.give && widget.mode != _Mode.add) {
+        _qty.text = '${o.qty}';
+      }
       _nextTouched = false;
     });
   }
@@ -186,16 +255,32 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
           next: next,
           key: key,
         ),
+        _Mode.add => _giveMissing(workerId, modelId, qty).then(
+          (_) => repo.done(
+            stage: widget.stage,
+            workerId: workerId,
+            modelId: modelId,
+            qty: qty,
+            date: _date,
+            next: next,
+            key: key,
+          ),
+        ),
       },
       codeToField: const {
         'STAGE_QTY_EXCEEDED': 'qty',
         'STAGE_DISABLED': 'next_stage',
       },
     );
-    if (!ok || !mounted) return;
+    if (!ok) {
+      // Ish berilib, bajarildi o'tmagan bo'lsa, ro'yxat yangilansin.
+      if (mounted && _given.isNotEmpty) refreshProduction(ref);
+      return;
+    }
+    if (!mounted) return;
     showSnack(
       context,
-      widget.mode == _Mode.done && widget.stage == Stage.upakovka
+      _finishes && widget.stage == Stage.upakovka
           ? 'Omborga tushdi: ${groupDigits(qty)} dona'
           : 'Saqlandi',
     );
@@ -206,7 +291,7 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final stage = widget.stage;
-    final waiting = widget.mode == _Mode.give
+    final waiting = widget.mode == _Mode.give || widget.mode == _Mode.add
         ? ref.watch(stageWaitingProvider(stage))
         : null;
     final board = widget.mode == _Mode.give && widget.worker == null
@@ -216,7 +301,9 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     final opts = _options(waiting?.value ?? const []);
     if (_modelId == null && opts.length == 1) {
       _modelId = opts.first.modelId;
-      if (widget.mode != _Mode.give) _qty.text = '${opts.first.qty}';
+      if (widget.mode != _Mode.give && widget.mode != _Mode.add) {
+        _qty.text = '${opts.first.qty}';
+      }
     }
     final chosen = opts.where((e) => e.modelId == _modelId).firstOrNull;
     final max = chosen?.qty;
@@ -224,10 +311,13 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
     final over = max != null && qty > max;
     final model = models.where((m) => m.id == _modelId).firstOrNull;
     final rate = model?.stageOf(stage)?.rateUzs ?? 0;
-    final nextList = widget.mode == _Mode.done && stage != Stage.upakovka
+    final nextList = _finishes && stage != Stage.upakovka
         ? _nextStages(model)
         : const <Stage>[];
     if (!_nextTouched) _next = nextList.isEmpty ? null : nextList.first;
+    final adding = widget.mode == _Mode.add;
+    final more =
+        !adding || _more || err('next_stage') != null || err('date') != null;
     final workers = board?.value ?? const <WorkerRow>[];
 
     return Form(
@@ -285,17 +375,34 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                     'bo\'limda "Bajarildi" kiriting.',
                     color: theme.colorScheme.error,
                   ),
-                AppDropdown<int>(
-                  label: 'Model',
-                  required: true,
-                  value: _modelId,
-                  items: [for (final o in opts) o.modelId],
-                  itemLabel: (id) {
-                    final o = opts.firstWhere((e) => e.modelId == id);
-                    return '${o.label} — ${groupDigits(o.qty)} dona';
-                  },
-                  onChanged: (v) => _pickModel(v, opts),
-                ),
+                if (waiting != null && waiting.hasError && !waiting.hasValue)
+                  ErrorState(
+                    error: waiting.error!,
+                    onRetry: () => ref.invalidate(stageWaitingProvider(stage)),
+                  ),
+                if (adding) ...[
+                  for (final o in opts)
+                    _ModelChoice(
+                      model: o,
+                      color: stage.color,
+                      selected: o.modelId == _modelId,
+                      onTap: () => _pickModel(o.modelId, opts),
+                    ),
+                  const SizedBox(height: 10),
+                ] else
+                  AppDropdown<int>(
+                    label: 'Model',
+                    required: true,
+                    value: _modelId,
+                    items: [for (final o in opts) o.modelId],
+                    itemLabel: (id) {
+                      final o = opts.firstWhere((e) => e.modelId == id);
+                      return unbroken(
+                        '${o.label} — ${groupDigits(o.qty)} dona',
+                      );
+                    },
+                    onChanged: (v) => _pickModel(v, opts),
+                  ),
                 BigQtyField(
                   controller: _qty,
                   label: 'Dona',
@@ -306,7 +413,15 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                       : null,
                   serverError: err('qty'),
                 ),
-                if (nextList.isNotEmpty) ...[
+                if (!more)
+                  _MoreRow(
+                    text: [
+                      dayHeading(_date),
+                      if (_next != null) 'keyin ${_next!.title}',
+                    ].join(', '),
+                    onTap: () => setState(() => _more = true),
+                  ),
+                if (more && nextList.isNotEmpty) ...[
                   Text('Keyingi bo\'lim', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Wrap(
@@ -340,35 +455,29 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                     _Note(err('next_stage')!, color: theme.colorScheme.error),
                   const SizedBox(height: 14),
                 ],
-                if (widget.mode == _Mode.done && stage == Stage.upakovka)
+                if (_finishes && stage == Stage.upakovka)
                   const _Note(
                     'Bajarilgan dona tayyor mahsulot omboriga tushadi.',
                   ),
-                DateField(
-                  label: 'Sana',
-                  value: _date,
-                  onChanged: (d) => setState(() => _date = d),
-                  serverError: err('date'),
-                ),
+                if (more)
+                  DateField(
+                    label: 'Sana',
+                    value: _date,
+                    onChanged: (d) => setState(() => _date = d),
+                    serverError: err('date'),
+                  ),
                 if (rate > 0 && qty > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 16),
-                    child: Text.rich(
-                      TextSpan(
-                        text:
-                            '${groupDigits(qty)} × ${groupDigits(rate)} = '
-                            '${formatSum(qty * rate)}',
-                        style: theme.textTheme.titleMedium,
-                        children: [
-                          if (widget.mode != _Mode.done)
-                            TextSpan(
-                              text: '  bajarilganda hisoblanadi',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
+                    child: Column(
+                      children: [
+                        ValueLine('1 dona narxi', formatSum(rate)),
+                        ValueLine(
+                          _finishes ? 'Ish haqi' : 'Bajarilsa',
+                          formatSum(qty * rate),
+                          strong: true,
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -376,13 +485,111 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
           ),
           SaveButton(
             label: _button,
-            onPressed: over || opts.isEmpty ? null : () => _save(_next),
+            onPressed: over || opts.isEmpty || (adding && qty <= 0)
+                ? null
+                : () => _save(_next),
             saving: saving,
           ),
         ],
       ),
     );
   }
+}
+
+/// "Ish qo'shish"da model qatori: nomi, rangi va mavjud dona. Bir bosishda.
+class _ModelChoice extends StatelessWidget {
+  const _ModelChoice({
+    required this.model,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ModelQty model;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected
+            ? color.withValues(alpha: 0.16)
+            : scheme.surfaceContainerHighest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: selected ? BorderSide(color: color, width: 2) : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.circle,
+                  color: selected ? color : scheme.onSurfaceVariant,
+                  size: 26,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    model.label,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  unbroken('${groupDigits(model.qty)} dona bor'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sana va keyingi bo'lim bitta qatorda; bosilsa ochiladi.
+class _MoreRow extends StatelessWidget {
+  const _MoreRow({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 18))),
+          Text(
+            "O'zgartirish",
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Note extends StatelessWidget {
@@ -512,7 +719,7 @@ class _UndoSheetState extends ConsumerState<_UndoSheet> {
                   child: ListTile(
                     minTileHeight: 64,
                     title: Text(
-                      '${t.modelName} · ${groupDigits(t.qty)} dona',
+                      unbroken('${t.modelName} · ${groupDigits(t.qty)} dona'),
                       style: theme.textTheme.titleMedium,
                     ),
                     subtitle: Text(

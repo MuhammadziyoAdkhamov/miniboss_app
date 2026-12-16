@@ -20,6 +20,7 @@ import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/tokens.dart';
 import '../../reference/reference_data.dart';
 import '../domain/expense.dart';
 import '../domain/expense_meta.dart';
@@ -38,6 +39,7 @@ class _MonthHeader {
   const _MonthHeader(this.month, this.totalUzs, this.marketUzs, this.otherUzs);
 
   final DateTime month;
+
   /// `null` — hamma yozuv hali yuklanmagan, jami noma'lum.
   final int? totalUzs;
   final int marketUzs;
@@ -191,9 +193,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     ];
     // Hammasi yuklangan bo'lsa qo'shimcha so'rov kerak emas.
     final complete = (value.value?.hasMore ?? false)
-        ? ref.watch(_allExpensesProvider(query)).value?.map(
-            (e) => _Row(e, parseExpenseMeta(e.name, e.note)),
-          )
+        ? ref
+              .watch(_allExpensesProvider(query))
+              .value
+              ?.map((e) => _Row(e, parseExpenseMeta(e.name, e.note)))
         : allRows;
     // Tanlangan tur kategoriyalari: ma'lumotnoma + ro'yxatda uchraganlari.
     final kind = _kind;
@@ -363,7 +366,7 @@ class _FilterChips extends StatelessWidget {
   );
 }
 
-/// Oy sarlavhasi: oy, jami va "Bozor xaridlari: … · Boshqa: … so'm".
+/// Oy sarlavhasi: oy, katta jami, ostida bozor xaridlari va boshqasi.
 class _MonthHeaderTile extends StatelessWidget {
   const _MonthHeaderTile({required this.header, required this.showParts});
 
@@ -372,38 +375,43 @@ class _MonthHeaderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bold = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final p = context.appPalette;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.sm,
+        AppSpace.xl,
+        AppSpace.md,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(monthYear(header.month), style: bold)),
-              Text(
-                header.totalUzs == null ? '…' : formatSum(header.totalUzs!),
-                style: bold,
-              ),
-            ],
+          Text(
+            monthYear(header.month),
+            style: TextStyle(
+              fontSize: AppFont.title,
+              fontWeight: FontWeight.w600,
+              color: p.text,
+            ),
           ),
-          if (showParts && header.totalUzs != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '${ExpensesStrings.marketPart}: ${groupDigits(header.marketUzs)}'
-                ' · ${ExpensesStrings.otherPart}: '
-                '${formatSum(header.otherUzs)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: context.appPalette.muted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              header.totalUzs == null ? '…' : formatSum(header.totalUzs!),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: AppFont.headlineLarge,
+                fontWeight: FontWeight.w800,
+                color: p.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+          ),
+          if (showParts && header.totalUzs != null) ...[
+            ValueLine(ExpensesStrings.marketPart, formatSum(header.marketUzs)),
+            ValueLine(ExpensesStrings.otherPart, formatSum(header.otherUzs)),
+          ],
         ],
       ),
     );
@@ -425,47 +433,44 @@ class _ExpenseTile extends StatelessWidget {
     final d = parseApiDate(e.date);
     final qty = m.qty;
     final price = m.unitPrice;
+    final p = context.appPalette;
+    final usd = e.currency.toUpperCase() == 'USD';
     final sub = [
       if (d != null) formatDate(d),
+      if (m.hasQty && qty != null && price != null)
+        _qtyLine(qty, m.unit, price, e.currency),
+      if (usd) '= ${formatSum(e.amountUzs)}',
       if ((m.note ?? '').isNotEmpty) m.note!,
     ].join(' · ');
-    return ListTile(
-      minTileHeight: 60,
-      title: Text(m.title.isEmpty ? e.name : m.title),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Pill(m.category, color: _kindColor(context, m.kind)),
-              if (m.hasQty && qty != null && price != null)
-                Text(
-                  _qtyLine(qty, m.unit, price, e.currency),
-                  style: const TextStyle(
-                    fontFeatures: [FontFeature.tabularFigures()],
+    return RecordTile(
+      title: m.title.isEmpty ? e.name : m.title,
+      subtitle: sub.isEmpty ? null : sub,
+      lines: [
+        Row(
+          children: [
+            Flexible(
+              child: Pill(m.category, color: _kindColor(context, m.kind)),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  formatMoney(e.amount, e.currency),
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: AppFont.titleLarge,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-            ],
-          ),
-          if (sub.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+              ),
             ),
-        ],
-      ),
-      trailing: Text(
-        _amountText(e),
-        style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontFeatures: [FontFeature.tabularFigures()],
+          ],
         ),
-      ),
+      ],
       onTap: onTap,
       onLongPress: onLongPress,
     );
@@ -680,7 +685,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
                     padding: const EdgeInsets.only(top: 6, left: 4),
                     child: Text(
                       field.errorText!,
-                      style: TextStyle(color: palette.danger, fontSize: 13),
+                      style: TextStyle(
+                        color: palette.danger,
+                        fontSize: AppFont.caption,
+                      ),
                     ),
                   ),
                 if (market)
@@ -699,7 +707,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
                           child: Text(
                             ExpensesStrings.fabricNote,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: AppFont.caption,
                               color: palette.muted,
                             ),
                           ),

@@ -8,6 +8,7 @@ import '../../../core/auth/role.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/paged_query.dart';
+import '../../../core/widgets/ios_kit.dart' show unbroken;
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -182,21 +183,23 @@ class _ActivityTile extends ConsumerWidget {
       }
     }
     final at = DateTime.tryParse(entry.at);
-    final meta = [
+    // Kim (1-qator) va qachon (2-qator) alohida.
+    final who = [
       entry.userName,
       roleText,
       filialText,
-      at == null ? entry.at : formatDateTime(at),
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+    final when = at == null ? entry.at : formatDateTime(at);
+    final meta = [who, when].where((s) => s.isNotEmpty).join('\n');
 
     final hasDiff =
         (entry.before?.isNotEmpty ?? false) ||
         (entry.after?.isNotEmpty ?? false);
     return ListTile(
-      title: Text(entry.text),
+      title: Text(unbroken(entry.text)),
       subtitle: Text(
-        meta,
-        style: theme.textTheme.bodySmall?.copyWith(
+        unbroken(meta),
+        style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),

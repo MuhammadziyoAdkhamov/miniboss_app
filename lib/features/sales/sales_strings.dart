@@ -1,3 +1,5 @@
+import '../../core/format/money.dart';
+
 /// Sotuv, ombor va mijozlar bo'limlari matnlari (o'zbek lotin).
 class SalesStrings {
   const SalesStrings._();
@@ -18,6 +20,7 @@ class SalesStrings {
   static const statusActive = 'Faol';
   static const cost = 'Tannarx';
   static const profit = 'Foyda';
+  static const loss = 'Zarar';
   static const total = 'Jami';
   static const items = 'Mahsulotlar';
   static const client = 'Mijoz';
@@ -38,8 +41,8 @@ class SalesStrings {
   static const currency = 'Valyuta';
   static const filialAuto = 'Avtomatik';
   static const addRow = "+ Yana model qo'shish";
-  static String available(int n) => 'Zaxirada: $n dona';
-  static String overStock(int n) => 'Zaxiradan oshdi (bor: $n dona)';
+  static String available(int n) => 'Zaxirada: ${pcs(n)}';
+  static String overStock(int n) => 'Zaxiradan oshdi (bor: ${pcs(n)})';
   static const noPriceCannotSell =
       "Narx qo'yilmagan — avval \"Zaxiram\"da narx qo'ying";
   static const noStock = "Zaxirada sotiladigan mahsulot yo'q";
@@ -78,5 +81,5 @@ class SalesStrings {
     _ => r,
   };
 
-  static String pcs(int n) => '$n dona';
+  static String pcs(int n) => '${groupDigits(n)} dona';
 }

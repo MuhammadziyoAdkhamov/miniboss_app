@@ -124,6 +124,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, s) => fade(const WarehouseScreen(), s),
           ),
           GoRoute(
+            path: '/money',
+            pageBuilder: (_, s) => fade(const MoneyScreen(), s),
+          ),
+          GoRoute(
             path: '/raw-materials',
             pageBuilder: (_, s) => fade(const RawMaterialsScreen(), s),
           ),

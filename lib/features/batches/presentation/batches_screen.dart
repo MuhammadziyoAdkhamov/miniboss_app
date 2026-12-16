@@ -3,20 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/model_label.dart';
 import '../../production/presentation/stage_tiles.dart';
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/ios_kit.dart' show unbroken;
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../core/widgets/search_row.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/tokens.dart';
+import '../../home/presentation/boss_dashboard.dart' show FilialsToday;
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
 import 'batch_where_chips.dart';
@@ -61,7 +67,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
     final filial = ref.watch(selectedFilialProvider);
     return SectionScaffold(
       section: AppSection.production,
-      title: l.sectionProduction,
+      title: 'Ishlar',
       fab: FloatingActionButton.extended(
         onPressed: _newBatch,
         icon: const Icon(Icons.add),
@@ -90,7 +96,14 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
             ),
           ),
           if (_boards)
-            const Expanded(child: StageTilesGrid())
+            Expanded(
+              child: StageTilesGrid(
+                footer: [
+                  if (ref.watch(currentUserProvider)?.role == Role.boss)
+                    const FilialsToday(),
+                ],
+              ),
+            )
           else ...[
             SearchBarRow(
               hint: l.batchSearch,
@@ -130,9 +143,12 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
                       empty: EmptyState(text: l.batchEmptyDone),
                       itemBuilder: (context, b) => BatchTile(
                         createdAt: b.createdAt,
-                        modelName: b.modelName,
+                        modelName: batchModel(ref, b.modelId, b.modelName),
                         cutQty: b.cutQty,
-                        subtitle: formatKg(b.totalKg),
+                        subtitle: [
+                          ?clothColors(b.materials),
+                          formatKg(b.totalKg),
+                        ].join(' · '),
                         onTap: () => context.push('/batches/${b.id}'),
                       ),
                     ),
@@ -194,23 +210,39 @@ class _OpenList extends ConsumerWidget {
                 )
               : ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 96),
-                  itemCount: list.length,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
+                  itemCount: list.length + 1,
                   separatorBuilder: (_, _) =>
-                      const Divider(height: 1, indent: 16),
+                      const SizedBox(height: AppSpace.sm),
                   itemBuilder: (context, i) {
-                    final b = list[i];
+                    if (i == 0) {
+                      final pcs = list.fold(0, (a, b) => a + (b.cutQty ?? 0));
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          unbroken(
+                            'Jami: ${list.length} bichuv · '
+                            '${groupDigits(pcs)} dona',
+                          ),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      );
+                    }
+                    final b = list[i - 1];
+                    final name = batchModel(ref, b.modelId, b.modelName);
                     return BatchTile(
+                      card: true,
                       createdAt: b.createdAt,
-                      modelName: b.modelName,
+                      modelName: name,
                       cutQty: b.cutQty,
+                      subtitle: clothColors(b.materials),
                       progress: BatchWhereChips(batch: b),
                       onTap: () => context.push('/batches/${b.id}'),
                       onLongPress: readOnly
                           ? null
                           : () => showActionsSheet(
                               context,
-                              title: batchLabel(l, b.modelName, b.createdAt),
+                              title: batchLabel(l, name, b.createdAt),
                               actions: [
                                 LongPressAction(
                                   label: l.commonDelete,
@@ -220,7 +252,7 @@ class _OpenList extends ConsumerWidget {
                                     if (!await confirmDelete(
                                       context,
                                       l.batchWhat(
-                                        batchLabel(l, b.modelName, b.createdAt),
+                                        batchLabel(l, name, b.createdAt),
                                       ),
                                     )) {
                                       return;
@@ -259,7 +291,11 @@ class BatchTile extends StatelessWidget {
     this.onLongPress,
     this.progress,
     this.subtitle,
+    this.card = false,
   });
+
+  /// Alohida oq karta (guruh ro'yxatidan tashqarida).
+  final bool card;
 
   final String createdAt;
   final String? modelName;
@@ -273,7 +309,8 @@ class BatchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final theme = Theme.of(context);
-    return InkWell(
+    final d = parseApiDate(createdAt)?.toLocal() ?? DateTime.now();
+    final tile = InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
@@ -286,28 +323,57 @@ class BatchTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    batchLabel(l, modelName, createdAt),
+                    modelName ?? l.batchNewCut,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: modelName == null ? theme.colorScheme.error : null,
                     ),
                   ),
                 ),
-                if (cutQty != null)
+                if (cutQty != null) ...[
+                  const SizedBox(width: AppSpace.md),
                   Text(
                     l.qtyPcs(groupDigits(cutQty!)),
-                    style: theme.textTheme.titleSmall,
+                    style: theme.textTheme.titleLarge,
                   ),
+                ],
               ],
             ),
-            if (subtitle != null)
-              Text(subtitle!, style: theme.textTheme.bodySmall),
+            Text(
+              unbroken(
+                ['${d.day}-${monthName(d.month)}', ?subtitle].join(' · '),
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             if (progress != null) ...[const SizedBox(height: 8), progress!],
           ],
         ),
       ),
     );
+    if (!card) return tile;
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: tile,
+    );
   }
+}
+
+/// Bichuv modeli rangi bilan: "1103, ko'k". Model tanlanmagan — `null`.
+String? batchModel(WidgetRef ref, int? modelId, String? name) =>
+    name == null ? null : ref.watch(modelLabelProvider)(modelId, name);
+
+/// Ishlatilgan mato ranglari: "Mato: oq, qizil". Yozilmagan bo'lsa `null`.
+String? clothColors(List<BatchMaterial> materials) {
+  final colors = {
+    for (final m in materials)
+      if ((m.color ?? '').trim().isNotEmpty) m.color!.trim(),
+  };
+  return colors.isEmpty ? null : 'Mato: ${colors.join(', ')}';
 }
 
 /// Ishning nomi: "Kofta qizil · 14-dekabr" (model tanlanmagan bo'lsa

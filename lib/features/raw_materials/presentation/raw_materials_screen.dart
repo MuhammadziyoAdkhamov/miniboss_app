@@ -113,15 +113,22 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
                 onAction: readOnly ? null : () => _open(),
               ),
               itemBuilder: (context, r) {
-                return GroupRow(
-                  icon: sectionIcon(AppSection.rawMaterials),
-                  iconColor: sectionColor(AppSection.rawMaterials),
+                return RecordTile(
+                  leading: IconBadge(
+                    icon: sectionIcon(AppSection.rawMaterials),
+                    color: sectionColor(AppSection.rawMaterials),
+                    size: 38,
+                  ),
                   title: r.color == null ? r.name : '${r.name}, ${r.color}',
-                  subtitle:
-                      '${formatMoney(r.pricePerKg, r.currency)} / kg · '
-                      '${formatDate(DateTime.parse(r.date))} · '
-                      'jami ${formatKg(r.weightKg)}',
-                  value: formatKg(r.remainingKg),
+                  subtitle: formatDate(DateTime.parse(r.date)),
+                  lines: [
+                    ValueLine('Qoldiq', formatKg(r.remainingKg), strong: true),
+                    ValueLine('Olingan', formatKg(r.weightKg)),
+                    ValueLine(
+                      '1 kg narxi',
+                      formatMoney(r.pricePerKg, r.currency),
+                    ),
+                  ],
                   onTap: readOnly ? null : () => _open(r),
                   onLongPress: readOnly
                       ? null

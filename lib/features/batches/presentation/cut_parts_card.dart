@@ -11,6 +11,7 @@ import '../../../core/shared/shared_docs.dart';
 import '../../../core/widgets/color_picker.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
+import '../../../core/widgets/ios_kit.dart' show ValueLine;
 import '../../../core/widgets/paged_list.dart';
 import '../../models/domain/garment_model.dart';
 import '../data/batch_providers.dart';
@@ -117,15 +118,7 @@ class CutPartsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'MODEL: ${(batch.modelName ?? '—').toUpperCase()}',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Bichuv: qism va rang bo\'yicha',
-              style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-            ),
+            Text('Qism va rang bo\'yicha', style: theme.textTheme.titleLarge),
             const SizedBox(height: 14),
             Wrap(
               spacing: 6,
@@ -153,7 +146,7 @@ class CutPartsCard extends ConsumerWidget {
                             final p = pieces[i];
                             if (await confirmDelete(
                               context,
-                              '${p.part}, ${p.color}, ${p.qty} ta',
+                              '${p.part}, ${p.color}, ${groupDigits(p.qty)} dona',
                             )) {
                               if (!context.mounted) return;
                               await runAction(
@@ -194,34 +187,8 @@ class CutPartsCard extends ConsumerWidget {
               const Divider(height: 1),
               const SizedBox(height: 10),
               for (final e in byPart.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          e.key,
-                          style: TextStyle(fontSize: 20, color: muted),
-                        ),
-                      ),
-                      Text(
-                        '${groupDigits(e.value)} ta',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 10),
-              Text(
-                'JAMI: ${groupDigits(total)} ta',
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+                ValueLine(e.key, '${groupDigits(e.value)} dona'),
+              ValueLine('Jami', '${groupDigits(total)} dona', strong: true),
             ],
           ],
         ),

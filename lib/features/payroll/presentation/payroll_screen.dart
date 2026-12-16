@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,18 +11,23 @@ import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/detail_sheet.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/ios_kit.dart' show AppCard, ValueLine;
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../data/payroll_providers.dart';
+import '../domain/pay_half.dart';
 import '../domain/payroll.dart';
 import '../payroll_strings.dart';
 import 'payroll_detail_screen.dart';
 import 'payroll_forms.dart';
 import 'widgets/payroll_widgets.dart';
 
-/// Oylik va avans (TZ 6.10): oy, lavozim chiplari, hodimlar hisobi.
+/// Oylik va avans (TZ 6.10): oy, 15 kunlik davr, lavozim chiplari,
+/// hodimlar hisobi.
 class PayrollScreen extends ConsumerStatefulWidget {
   const PayrollScreen({super.key});
 
@@ -31,6 +37,7 @@ class PayrollScreen extends ConsumerStatefulWidget {
 
 class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   DateTime _month = DateTime(today().year, today().month);
+  late PayHalf _half = PayHalf.forMonth(_month);
   Stage? _position;
 
   Future<void> _openForm(Widget form) async {
@@ -39,17 +46,40 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     if (saved == true) invalidatePayroll(ref);
   }
 
-  /// "Ishladi" bosilganda: oy ishlari (Jami = ishladi).
+  void _openWorker(PayrollRow r) {
+    // Tafsilot ro'yxatdagi bilan bir xil, yangi son ko'rsatsin.
+    ref.invalidate(workerPayrollProvider((r.workerId, apiMonth(_month))));
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PayrollDetailScreen(
+            workerId: r.workerId,
+            name: r.fullName,
+            month: _month,
+            half: _half,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Ishladi" bosilganda: davr ishlari (Jami = ishladi).
   void _showEarned(PayrollRow r) {
     final repo = ref.read(payrollRepositoryProvider);
     final month = apiMonth(_month);
+    final half = _half;
     unawaited(
       showDetailSheet(
         context,
-        title: '${r.fullName} · ishladi ${formatSum(r.earnedUzs)}',
+        title: '${r.fullName} · ${half.title(_month)}',
         load: () async {
           final w = await repo.worker(r.workerId, month);
-          return [for (final x in w.works) _workRow(x)];
+          return [
+            for (final x in w.works)
+              if (half == PayHalf.full ||
+                  inFirstHalf(x.date) == (half == PayHalf.first))
+                _workRow(x),
+          ];
         },
         formatTotal: (t) => formatSum(t.toInt()),
       ),
@@ -67,7 +97,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       LongPressAction(
         label: PayrollStrings.giveSalary,
         icon: Icons.account_balance_wallet_outlined,
-        onTap: () => _openForm(PaymentFormScreen(month: _month)),
+        onTap: () => _openForm(PaymentFormScreen(month: _month, half: _half)),
       ),
     ],
   );
@@ -78,8 +108,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final filial = ref.watch(selectedFilialProvider);
     final readOnly = ref.watch(readOnlyProvider(AppSection.payroll));
     final key = (apiMonth(_month), filial);
-    final value = ref.watch(payrollMonthProvider(key));
-    Future<void> refresh() => ref.refresh(payrollMonthProvider(key).future);
+    final value = ref.watch(halvedPayrollProvider(key));
+    Future<void> refresh() => ref.refresh(halvedPayrollProvider(key).future);
 
     return SectionScaffold(
       section: AppSection.payroll,
@@ -88,7 +118,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _showActions,
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.payments_outlined),
               label: const Text(PayrollStrings.actions),
             ),
       body: Column(
@@ -97,8 +127,17 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             month: _month,
             onChanged: (m) => setState(() => _month = m),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: HalfSwitcher(
+              month: _month,
+              value: _half,
+              onChanged: (h) => setState(() => _half = h),
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
           SizedBox(
-            height: 44,
+            height: 52,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -108,6 +147,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                   child: ChoiceChip(
                     label: Text(l.commonAll),
                     selected: _position == null,
+                    showCheckmark: false,
                     onSelected: (_) => setState(() => _position = null),
                   ),
                 ),
@@ -135,13 +175,22 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             ),
           ),
           Expanded(
-            child: AsyncBody<Payroll>(
+            child: AsyncBody<HalvedPayroll>(
               value: value,
               onRetry: refresh,
-              data: (p) {
-                final rows = _position == null
-                    ? p.rows
-                    : p.rows.where((r) => r.stage == _position).toList();
+              data: (data) {
+                final first = data.first;
+                if (first == null && _half != PayHalf.full) {
+                  return ErrorState(
+                    error: data.firstError ?? 'error',
+                    onRetry: refresh,
+                  );
+                }
+                final rows = [
+                  for (final r in data.payroll.rows)
+                    if (_position == null || r.stage == _position)
+                      payView(r, first?[r.workerId], _half),
+                ];
                 return RefreshIndicator(
                   onRefresh: refresh,
                   child: rows.isEmpty
@@ -158,31 +207,29 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                         )
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 96),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.lg,
+                            AppSpace.sm,
+                            AppSpace.lg,
+                            112,
+                          ),
                           itemCount: rows.length + 1,
                           separatorBuilder: (_, _) =>
-                              const Divider(height: 1, indent: 16),
+                              const SizedBox(height: AppSpace.md),
                           itemBuilder: (context, i) {
                             if (i == 0) {
                               return _TotalsCard(
-                                totals: _position == null && p.totals.isNotEmpty
-                                    ? p.totals
-                                    : _sum(rows),
+                                rows: rows,
+                                half: _half,
+                                month: _month,
                               );
                             }
-                            final r = rows[i - 1];
+                            final v = rows[i - 1];
                             return _PayrollRowTile(
-                              row: r,
-                              onEarnedTap: () => _showEarned(r),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => PayrollDetailScreen(
-                                    workerId: r.workerId,
-                                    name: r.fullName,
-                                    month: _month,
-                                  ),
-                                ),
-                              ),
+                              view: v,
+                              half: _half,
+                              onEarnedTap: () => _showEarned(v.row),
+                              onTap: () => _openWorker(v.row),
                             );
                           },
                         ),
@@ -194,29 +241,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       ),
     );
   }
-
-  static Map<String, dynamic> _sum(List<PayrollRow> rows) {
-    var o = 0, q = 0, e = 0, a = 0, pd = 0, c = 0;
-    for (final r in rows) {
-      o += r.openingUzs;
-      q += r.qty;
-      e += r.earnedUzs;
-      a += r.advancesUzs;
-      pd += r.paidUzs;
-      c += r.closingUzs;
-    }
-    return {
-      'opening_uzs': o,
-      'qty': q,
-      'earned_uzs': e,
-      'advances_uzs': a,
-      'paid_uzs': pd,
-      'closing_uzs': c,
-    };
-  }
 }
-
-int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
 /// Ish qatori → Tafsilot yozuvi: sana, model, bosqich, dona × stavka = summa.
 DetailRow _workRow(WorkLine w) {
@@ -232,164 +257,149 @@ DetailRow _workRow(WorkLine w) {
   );
 }
 
+/// Jami: eng katta son — qolgan pul, ostida u nimadan chiqqani.
 class _TotalsCard extends StatelessWidget {
-  const _TotalsCard({required this.totals});
-
-  final Map<String, dynamic> totals;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppL10n.of(context);
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              [
-                PayrollStrings.total,
-                if (totals.containsKey('qty'))
-                  l.qtyPcs('${_int(totals['qty'])}'),
-              ].join(' · '),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _Cells(
-              opening: _int(totals['opening_uzs']),
-              earned: _int(totals['earned_uzs']),
-              advances: _int(totals['advances_uzs']),
-              paid: _int(totals['paid_uzs']),
-              closing: _int(totals['closing_uzs']),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Besh ustun: o'tgan oydan, ishladi, avans, berildi, qoldiq.
-class _Cells extends StatelessWidget {
-  const _Cells({
-    required this.opening,
-    required this.earned,
-    required this.advances,
-    required this.paid,
-    required this.closing,
-    this.onEarnedTap,
+  const _TotalsCard({
+    required this.rows,
+    required this.half,
+    required this.month,
   });
 
-  final int opening, earned, advances, paid, closing;
-
-  /// Berilsa, "ishladi" summasi bosiladigan bo'ladi (Tafsilot).
-  final VoidCallback? onEarnedTap;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 18,
-    runSpacing: 6,
-    children: [
-      MoneyCell(PayrollStrings.opening, opening),
-      if (onEarnedTap case final onTap?)
-        _EarnedCell(value: earned, onTap: onTap)
-      else
-        MoneyCell(PayrollStrings.earned, earned),
-      MoneyCell(PayrollStrings.advances, advances),
-      MoneyCell(PayrollStrings.paid, paid),
-      MoneyCell(PayrollStrings.closing, closing, highlight: true),
-    ],
-  );
-}
-
-/// [MoneyCell] ko'rinishidagi "ishladi" ustuni, summasi bosiladi.
-class _EarnedCell extends StatelessWidget {
-  const _EarnedCell({required this.value, required this.onTap});
-
-  final int value;
-  final VoidCallback onTap;
+  final List<PayView> rows;
+  final PayHalf half;
+  final DateTime month;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          PayrollStrings.earned,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+    final p = context.appPalette;
+    int sum(int Function(PayView v) of) => rows.fold(0, (a, v) => a + of(v));
+    final left = sum((v) => v.left);
+    final debts = sum((v) => v.left < 0 ? -v.left : 0);
+    final opening = sum((v) => v.row.openingUzs);
+    final later = sum((v) => v.laterPaid);
+    String minus(int v) => v == 0 ? formatSum(0) : '− ${formatSum(v)}';
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${PayrollStrings.total} · ${half.title(month)}',
+            style: TextStyle(fontSize: AppFont.body, color: p.muted),
           ),
-        ),
-        TappableNumber(
-          text: formatSum(value),
-          semanticLabel: '${PayrollStrings.earned}: ${formatSum(value)}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: value < 0 ? theme.colorScheme.error : null,
-            fontWeight: FontWeight.w500,
-            fontFeatures: const [FontFeature.tabularFigures()],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatSum(left),
+              style: TextStyle(
+                fontSize: AppFont.headlineLarge,
+                fontWeight: FontWeight.w800,
+                color: left < 0 ? p.danger : p.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
-          onTap: onTap,
-        ),
-      ],
+          Text(
+            PayrollStrings.closing,
+            style: TextStyle(fontSize: AppFont.body, color: p.muted),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+            child: Divider(height: 1),
+          ),
+          if (opening != 0)
+            ValueLine(
+              half == PayHalf.second
+                  ? PayrollStrings.openingHalf
+                  : PayrollStrings.opening,
+              formatSum(opening),
+              color: opening < 0 ? p.danger : null,
+            ),
+          ValueLine(
+            PayrollStrings.earned,
+            '+ ${formatSum(sum((v) => v.row.earnedUzs))}',
+          ),
+          ValueLine(
+            PayrollStrings.advances,
+            minus(sum((v) => v.row.advancesUzs)),
+          ),
+          ValueLine(PayrollStrings.paid, minus(sum((v) => v.row.paidUzs))),
+          if (later != 0) ValueLine(PayrollStrings.laterPaid, minus(later)),
+          // Qarzdor bor: beriladigan pul qoldiqdan ko'p bo'ladi.
+          if (debts > 0) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Divider(height: 1),
+            ),
+            ValueLine(PayrollStrings.toPay, formatSum(left + debts)),
+            ValueLine(PayrollStrings.debts, formatSum(debts), color: p.danger),
+          ],
+        ],
+      ),
     );
   }
 }
 
 class _PayrollRowTile extends StatelessWidget {
   const _PayrollRowTile({
-    required this.row,
+    required this.view,
+    required this.half,
     required this.onTap,
     required this.onEarnedTap,
   });
 
-  final PayrollRow row;
+  final PayView view;
+  final PayHalf half;
   final VoidCallback onTap;
   final VoidCallback onEarnedTap;
 
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
-    final theme = Theme.of(context);
-    return InkWell(
+    final p = context.appPalette;
+    final row = view.row;
+    return AppCard(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            StageBadge(row.stage, size: 40, enabled: row.isActive),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.fullName, style: theme.textTheme.titleMedium),
-                  Text(
-                    '${row.stage.position} · ${l.qtyPcs('${row.qty}')}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              StageBadge(row.stage, size: 40, enabled: row.isActive),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.fullName,
+                      style: TextStyle(
+                        fontSize: AppFont.title,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  _Cells(
-                    opening: row.openingUzs,
-                    earned: row.earnedUzs,
-                    advances: row.advancesUzs,
-                    paid: row.paidUzs,
-                    closing: row.closingUzs,
-                    onEarnedTap: onEarnedTap,
-                  ),
-                ],
+                    Text(
+                      [
+                        row.stage.position,
+                        l.qtyPcs(groupDigits(row.qty)),
+                        if (!row.isActive) l.workerFired,
+                      ].join(' · '),
+                      style: TextStyle(fontSize: AppFont.label, color: p.muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+              Icon(
+                CupertinoIcons.chevron_forward,
+                size: AppIcon.sm,
+                color: p.chevron,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          PayLines(view: view, half: half, onEarnedTap: onEarnedTap),
+        ],
       ),
     );
   }

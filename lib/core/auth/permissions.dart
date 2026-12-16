@@ -30,6 +30,7 @@ enum AppSection {
   users('/users'),
   activity('/activity'),
   cash('/cash'),
+  money('/money'),
   profile('/profile');
 
   const AppSection(this.path);
@@ -38,6 +39,9 @@ enum AppSection {
 
   /// Ombor ichidagi bo'limlar.
   static const warehouseChildren = [rawMaterials, expenses, stock];
+
+  /// Pul ichidagi bo'limlar.
+  static const moneyChildren = [cash, sales, payroll, expenses];
 }
 
 /// Rol menyusi (TZ 4-bo'lim): telefonda pastki menyu va "Yana".
@@ -58,15 +62,13 @@ RoleMenu menuFor(Role role) => switch (role) {
     primary: [
       AppSection.home,
       AppSection.production,
-      AppSection.sales,
-      AppSection.stats,
+      AppSection.money,
+      AppSection.warehouse,
     ],
     more: [
-      AppSection.warehouse,
+      AppSection.stats,
       AppSection.workers,
       AppSection.models,
-      AppSection.payroll,
-      AppSection.cash,
       AppSection.users,
       AppSection.activity,
     ],
@@ -123,15 +125,35 @@ RoleMenu menuFor(Role role) => switch (role) {
 /// ko'rsatkichlar paneli).
 AppSection homeFor(Role role) => AppSection.home;
 
+/// Bo'lim menyuda o'zi bo'lmasa, qaysi umumiy tugma ichida turibdi:
+/// Pul yoki Ombor. Menyuda o'zi bo'lsa yoki yopiq bo'lsa — `null`.
+AppSection? parentOf(Role role, AppSection section) {
+  final menu = menuFor(role).all;
+  if (menu.contains(section)) return null;
+  if (menu.contains(AppSection.money) &&
+      AppSection.moneyChildren.contains(section)) {
+    return AppSection.money;
+  }
+  if (menu.contains(AppSection.warehouse) &&
+      AppSection.warehouseChildren.contains(section)) {
+    return AppSection.warehouse;
+  }
+  return null;
+}
+
+/// Pul yoki Ombor tugmasi ichidagi bo'limlar (shu rol uchun).
+List<AppSection> childrenOf(Role role, AppSection parent) => [
+  for (final s
+      in parent == AppSection.money
+          ? AppSection.moneyChildren
+          : AppSection.warehouseChildren)
+    if (parentOf(role, s) == parent) s,
+];
+
 /// Rol shu bo'limga kira oladimi.
 bool canAccess(Role role, AppSection section) {
   if (section == AppSection.profile) return true;
-  final menu = menuFor(role).all;
-  if (menu.contains(section)) return true;
-  if (AppSection.warehouseChildren.contains(section)) {
-    return menu.contains(AppSection.warehouse);
-  }
-  return false;
+  return menuFor(role).all.contains(section) || parentOf(role, section) != null;
 }
 
 /// Marshrut manzilidan bo'lim: `/users/5` → [AppSection.users].

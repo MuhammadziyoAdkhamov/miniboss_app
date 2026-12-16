@@ -126,10 +126,13 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     : kSkippedStageColor,
                 title: u.fullName,
                 subtitle: [
-                  roleLabel(l, u.role),
-                  if (u.filialName != null) u.filialName!,
+                  [
+                    roleLabel(l, u.role),
+                    if (u.filialName != null) u.filialName!,
+                  ].join(' · '),
+                  // Telefon alohida qatorda: uzun bo'lsa o'rtasidan bo'linmaydi.
                   formatPhone(u.phone),
-                ].where((e) => e.isNotEmpty).join(' · '),
+                ].where((e) => e.isNotEmpty).join('\n'),
                 value: u.isActive ? null : l.usersBlocked,
                 valueColor: u.isActive
                     ? null

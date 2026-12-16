@@ -188,7 +188,13 @@ class OverviewData {
   final List<ModelLine> models;
   final DateTime loadedAt;
 
-  num? get inProcess => stages?.fold<num>(0, (s, e) => s + e.inProcess);
+  /// Dona hisobidagi bo'limlar: Bichuvda dona emas, bichuvlar soni turadi,
+  /// donaga qo'shilmaydi.
+  Iterable<StageLoad>? get _pieces =>
+      stages?.where((s) => s.stage != Stage.bichuv);
+
+  num? get inProcess => _pieces?.fold<num>(0, (s, e) => s + e.inProcess);
+  num? get waiting => _pieces?.fold<num>(0, (s, e) => s + e.waiting);
   num? get inStock => stock?.fold<num>(0, (s, e) => s + e.qty);
 }
 
@@ -505,6 +511,9 @@ class _OverviewContent extends ConsumerWidget {
         title: StatsStrings.kpiInProcess,
         value: data.inProcess,
         unit: StatsStrings.pcs,
+        secondary: data.waiting == null
+            ? null
+            : '${StatsStrings.waiting}: ${groupDigits(data.waiting!.round())}',
         badge: StatsStrings.now,
         onTap: () => open(_Kpi.inProcess),
       ),
@@ -539,13 +548,13 @@ class _OverviewContent extends ConsumerWidget {
       // Foyda faqat Boshliqqa.
       if (isBoss)
         _KpiCard(
-        title: StatsStrings.kpiProfit,
-        value: c.profit,
-        unit: StatsStrings.sum,
-        caption: StatsStrings.simpleProfitCaption,
-        delta: delta((n) => n.profit, up: true),
-        onTap: () => open(_Kpi.profit),
-      ),
+          title: StatsStrings.kpiProfit,
+          value: c.profit,
+          unit: StatsStrings.sum,
+          caption: StatsStrings.simpleProfitCaption,
+          delta: delta((n) => n.profit, up: true),
+          onTap: () => open(_Kpi.profit),
+        ),
     ];
 
     final stages = data.stages;
@@ -560,7 +569,13 @@ class _OverviewContent extends ConsumerWidget {
           const SizedBox(height: AppSpace.lg),
           SectionCard(
             title: StatsStrings.stageMap,
-            child: _StageMapChart(stages: stages),
+            child: _StageMapChart(
+              // Bichuv donada emas: bitta grafikda solishtirib bo'lmaydi.
+              stages: [
+                for (final s in stages)
+                  if (s.stage != Stage.bichuv) s,
+              ],
+            ),
           ),
         ],
         const SizedBox(height: AppSpace.lg),
@@ -700,18 +715,25 @@ class _KpiCard extends StatelessWidget {
               ),
             ),
           ),
-          Text(unit, style: TextStyle(fontSize: 14, color: p.muted)),
+          Text(
+            unit,
+            style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+          ),
           if (secondary != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Text(
-                secondary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: AppFont.caption,
-                  fontWeight: FontWeight.w600,
-                  color: p.text,
+              // Son kesilmaydi: sig'masa biroz kichrayadi.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  secondary,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: AppFont.caption,
+                    fontWeight: FontWeight.w600,
+                    color: p.text,
+                  ),
                 ),
               ),
             ),
@@ -719,7 +741,7 @@ class _KpiCard extends StatelessWidget {
             Text(
               caption,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: AppFont.caption,
                 fontStyle: FontStyle.italic,
                 color: p.muted,
               ),
@@ -756,7 +778,7 @@ class _Badge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppFont.caption,
           fontWeight: FontWeight.w700,
           color: p.accent,
         ),
@@ -794,7 +816,7 @@ class _Delta extends StatelessWidget {
         style: TextStyle(
           fontSize: AppFont.label,
           fontWeight: FontWeight.w700,
-          color: color,
+          color: context.inkOf(color),
         ),
       ),
     );
@@ -842,7 +864,7 @@ class _StageMapChart extends StatelessWidget {
         child = Text(
           groupDigits(s.queue.round()),
           style: TextStyle(
-            fontSize: 14,
+            fontSize: AppFont.caption,
             fontWeight: i == maxIdx ? FontWeight.w800 : FontWeight.w600,
             color: i == maxIdx ? p.text : p.muted,
           ),
@@ -858,7 +880,7 @@ class _StageMapChart extends StatelessWidget {
             Text(
               s.title,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppFont.caption,
                 fontWeight: i == maxIdx ? FontWeight.w700 : FontWeight.w500,
                 color: p.text,
               ),
@@ -874,7 +896,7 @@ class _StageMapChart extends StatelessWidget {
       children: [
         Text(
           StatsStrings.stageMapHint,
-          style: TextStyle(fontSize: 13, color: p.muted),
+          style: TextStyle(fontSize: AppFont.caption, color: p.muted),
         ),
         const SizedBox(height: AppSpace.sm),
         SizedBox(
@@ -1061,7 +1083,7 @@ class _TopModelsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.appPalette;
     final head = TextStyle(
-      fontSize: 13,
+      fontSize: AppFont.caption,
       fontWeight: FontWeight.w700,
       color: p.muted,
     );
@@ -1248,7 +1270,7 @@ class _DetailSheet extends StatelessWidget {
         stages == null
             ? [Text(StatsStrings.loadFailed, style: muted)]
             : [
-                for (final s in stages)
+                for (final s in stages.where((s) => s.stage != Stage.bichuv))
                   _DetailRow(
                     s.title,
                     _qty(s.inProcess),
@@ -1363,7 +1385,10 @@ class _DetailRow extends StatelessWidget {
                   ),
                 ),
                 if (sub != null)
-                  Text(sub, style: TextStyle(fontSize: 13, color: p.muted)),
+                  Text(
+                    sub,
+                    style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+                  ),
               ],
             ),
           ),

@@ -15,6 +15,8 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
     onPrimary: palette.onAccent,
     secondary: palette.accent,
     onSecondary: palette.onAccent,
+    secondaryContainer: palette.fill,
+    onSecondaryContainer: palette.text,
     error: palette.danger,
     onError: palette.onAccent,
     surface: palette.surface,
@@ -331,6 +333,10 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: palette.accent),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: palette.accent,
+      // Yo'lakcha kulrang: to'lmagan qism to'lgandek ko'rinmasin.
+      linearTrackColor: palette.fill,
+    ),
   );
 }

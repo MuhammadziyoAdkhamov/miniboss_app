@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/api/idempotency.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
@@ -13,9 +14,12 @@ import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/banners.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../data/repositories.dart';
-import '../../../theme/stage_style.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/stage_style.dart' hide Avatar;
+import '../../../theme/tokens.dart';
 import '../../batches/data/batch_providers.dart';
 import '../../batches/presentation/stage_sheets.dart';
 import '../data/production_repository.dart';
@@ -46,6 +50,10 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
   DateTime _day = today();
 
   Stage get stage => widget.stage;
+
+  /// Model nomi rangi bilan.
+  String _name(WorkerWork w) =>
+      ref.read(modelLabelProvider)(w.modelId, w.modelName);
 
   (DateTime, DateTime) get _month {
     final t = today();
@@ -113,7 +121,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
       context,
       title: "Yozuv o'chirilsinmi?",
       body:
-          '${w.modelName}, ${groupDigits(w.work.qty)} dona. '
+          '${_name(w)}, ${groupDigits(w.work.qty)} dona. '
           'Ish haqidan ${formatSum(w.work.amountUzs)} ayiriladi.',
       confirmLabel: "O'chirish",
       destructive: true,
@@ -129,7 +137,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
 
   void _workActions(WorkerWork w) => showActionsSheet(
     context,
-    title: '${w.modelName} · ${groupDigits(w.work.qty)} dona',
+    title: '${_name(w)} · ${groupDigits(w.work.qty)} dona',
     actions: [
       LongPressAction(
         label: 'Tahrirlash',
@@ -158,19 +166,28 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
         title: Text(worker?.fullName ?? 'Hodim'),
         actions: const [WorkHelpButton()],
       ),
-      floatingActionButton: readOnly || isCut || worker == null
+      // Asosiy ish bitta: katta tugma doim ko'rinib turadi.
+      bottomNavigationBar: readOnly || isCut || worker == null
           ? null
-          : FloatingActionButton.extended(
-              heroTag: 'worker_${widget.workerId}',
-              backgroundColor: stage.color,
-              foregroundColor: Colors.white,
-              icon: const Icon(CupertinoIcons.add),
-              label: const Text(
-                'Ish berish',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-              onPressed: () => _after(
-                showGiveSheet(context, stage: stage, workerId: widget.workerId),
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                    backgroundColor: stage.color,
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: const Icon(CupertinoIcons.add),
+                  label: const Text("Ish qo'shish"),
+                  onPressed: () => _after(
+                    showAddWorkSheet(context, stage: stage, worker: worker),
+                  ),
+                ),
               ),
             ),
       body: Column(
@@ -207,24 +224,30 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
   }
 
   List<Widget> _header(bool wide) => [
-    _Header(
-      stage: stage,
-      workerId: widget.workerId,
-      month: _month,
-      onToday: () => _show(_Range.today),
-      onMonth: () => _show(_Range.month),
-    ),
-    const SizedBox(height: 14),
+    if (stage == Stage.bichuv) ...[
+      _Header(
+        stage: stage,
+        workerId: widget.workerId,
+        month: _month,
+        onToday: () => _show(_Range.today),
+        onMonth: () => _show(_Range.month),
+      ),
+      const SizedBox(height: 14),
+    ],
     if (!wide) ...[
       SizedBox(
         width: double.infinity,
         child: CupertinoSlidingSegmentedControl<bool>(
           groupValue: _done,
-          onValueChanged: (v) => setState(() => _done = v ?? false),
+          onValueChanged: (v) => setState(() {
+            _done = v ?? false;
+            // Bugungisi birinchi oynada turibdi: tarix oydan boshlanadi.
+            if (_done && stage != Stage.bichuv) _range = _Range.month;
+          }),
           children: {
-            for (final (v, t) in const [
-              (false, 'Jarayonda'),
-              (true, 'Bajarilgan'),
+            for (final (v, t) in [
+              (false, stage == Stage.bichuv ? 'Jarayonda' : 'Bugun'),
+              (true, stage == Stage.bichuv ? 'Bajarilgan' : 'Tarix'),
             ])
               v: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -263,11 +286,19 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
     final empty = isCut ? w.cutJobs.isEmpty : w.heldByModel.isEmpty;
     return _scroll('held', [
       ..._header(wide),
-      if (wide) ...[
+      if (wide && isCut) ...[
         Text('Jarayonda', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
       ],
-      if (empty)
+      if (!isCut) ...[
+        ..._today(w, readOnly),
+        if (!empty) ...[
+          const SizedBox(height: 8),
+          Text("Qo'lidagi ish", style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+        ],
+      ],
+      if (empty && isCut)
         _Nothing(
           icon: stage.icon,
           color: stage.color,
@@ -319,6 +350,15 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
                     ),
                   ),
           ),
+      if (!readOnly && !isCut)
+        TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(CupertinoIcons.arrow_right_circle, size: 22),
+          label: const Text('Ish berish, keyin bajaradi'),
+          onPressed: () => _after(
+            showGiveSheet(context, stage: stage, workerId: widget.workerId),
+          ),
+        ),
       if (!readOnly && !isCut && !empty)
         TextButton.icon(
           style: TextButton.styleFrom(
@@ -331,6 +371,81 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
               _after(showUndoSheet(context, stage: stage, worker: w)),
         ),
     ]);
+  }
+
+  /// Bugun bajargani: jami, keyin har model bitta kartochkada.
+  List<Widget> _today(WorkerRow w, bool readOnly) {
+    final t = today();
+    final value = ref.watch(workerWorksProvider((widget.workerId, t, t)));
+    final works = value.value;
+    return [
+      Row(
+        children: [
+          Avatar(name: w.fullName, radius: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Bugun, ${formatDate(t)}',
+                  style: TextStyle(
+                    fontSize: AppFont.body,
+                    color: context.appPalette.muted,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    works == null ? '…' : _totals(works),
+                    style: const TextStyle(
+                      fontSize: AppFont.headline,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      if (value.hasError && works == null)
+        ErrorState(error: value.error!, onRetry: _refresh)
+      else if (works != null && works.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28),
+          child: Text(
+            'Hali ish yozilmagan',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: AppFont.title,
+              color: context.appPalette.muted,
+            ),
+          ),
+        ),
+      for (final g in groupByModel(works ?? const []))
+        _TodayCard(
+          works: g,
+          stage: stage,
+          title: ref.watch(modelLabelProvider)(
+            g.first.modelId,
+            g.first.modelName,
+          ),
+          onEdit: readOnly ? null : _workActions,
+          onAdd: readOnly
+              ? null
+              : () => _after(
+                  showAddWorkSheet(
+                    context,
+                    stage: stage,
+                    worker: w,
+                    modelId: g.first.modelId,
+                  ),
+                ),
+        ),
+    ];
   }
 
   /// O'ng: hodim bajargan ish, kun bo'yicha.
@@ -360,7 +475,6 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
               showCheckmark: false,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
               selected: _range == r,
-              selectedColor: stage.color.withValues(alpha: 0.2),
               onSelected: (_) =>
                   r == _Range.day ? _pickDay() : setState(() => _range = r),
             ),
@@ -380,7 +494,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
           style: theme.textTheme.bodyLarge,
         ),
         Text(
-          'Jami: ${_totals(value.requireValue)}',
+          unbroken('Jami: ${_totals(value.requireValue)}'),
           style: theme.textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
@@ -392,6 +506,10 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
           ),
         for (final g in groupByModel(value.requireValue))
           _DoneCard(
+            title: ref.watch(modelLabelProvider)(
+              g.first.modelId,
+              g.first.modelName,
+            ),
             works: g,
             stage: stage,
             showDate: isMonth,
@@ -487,17 +605,17 @@ class _HeaderTile extends StatelessWidget {
               const SizedBox(height: 4),
               FittedBox(
                 child: Text(
-                  list == null ? '—' : '${groupDigits(_qty(list))} dona',
+                  list == null ? '…' : '${groupDigits(_qty(list))} dona',
                   style: TextStyle(
-                    fontSize: 26,
+                    fontSize: AppFont.headline,
                     fontWeight: FontWeight.w800,
-                    color: color,
+                    color: context.inkOf(color),
                   ),
                 ),
               ),
               FittedBox(
                 child: Text(
-                  list == null ? '—' : formatSum(_sum(list)),
+                  list == null ? '…' : formatSum(_sum(list)),
                   style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w700,
@@ -565,30 +683,23 @@ class _HeldCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Model: $label', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 6),
+            Text(label, style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpace.xs),
             Text(
-              '${groupDigits(total)} dona',
+              unbroken('${groupDigits(total)} dona'),
               style: TextStyle(
-                fontSize: 30,
+                fontSize: AppFont.headlineLarge,
                 fontWeight: FontWeight.w800,
-                color: stage.color,
+                color: context.inkOf(stage.color),
               ),
             ),
-            if (given > 0)
-              Text(
-                inProcess > 0
-                    ? '${groupDigits(inProcess)} ta boshlagan, '
-                          '${groupDigits(given)} ta hali boshlamagan'
-                    : 'Hali boshlamagan',
-                style: theme.textTheme.bodyLarge,
-              ),
-            if (r != null)
-              Text(
-                'Tugatsa: ${groupDigits(total)} × ${groupDigits(r)} = '
-                '${formatSum(total * r)}',
-                style: theme.textTheme.bodyLarge,
-              ),
+            const SizedBox(height: AppSpace.sm),
+            ValueLine('Boshlagan', '${groupDigits(inProcess)} dona'),
+            ValueLine('Boshlamagan', '${groupDigits(given)} dona'),
+            if (r != null) ...[
+              ValueLine('1 dona narxi', formatSum(r)),
+              ValueLine('Tugatsa', formatSum(total * r)),
+            ],
             if (onDone != null) ...[
               const SizedBox(height: 14),
               Row(
@@ -653,22 +764,22 @@ class _CutCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Model: ${job.modelName ?? 'tanlanmagan'}',
+              job.modelName ?? 'Model tanlanmagan',
               style: theme.textTheme.titleLarge,
             ),
-            const SizedBox(height: 4),
             Text(
-              [
-                job.code,
-                formatKg(job.kg),
-                job.cutQty > 0
-                    ? '${groupDigits(job.cutQty)} dona bichildi'
-                    : job.started
-                    ? 'jarayonda'
-                    : 'boshlanmagan',
-              ].join(' · '),
-              style: theme.textTheme.bodyLarge,
+              job.code,
+              style: TextStyle(
+                fontSize: AppFont.label,
+                color: context.appPalette.muted,
+              ),
             ),
+            const SizedBox(height: AppSpace.sm),
+            ValueLine('Mato', formatKg(job.kg)),
+            if (job.cutQty > 0)
+              ValueLine('Bichildi', '${groupDigits(job.cutQty)} dona')
+            else
+              ValueLine('Holati', job.started ? 'Jarayonda' : 'Boshlanmagan'),
             const SizedBox(height: 14),
             Row(
               children: [
@@ -707,9 +818,118 @@ class _CutCard extends StatelessWidget {
   }
 }
 
+/// Bugungi ish: model nomi, har yozuvning soni va puli, pastda jami.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({
+    required this.works,
+    required this.stage,
+    required this.title,
+    required this.onEdit,
+    required this.onAdd,
+  });
+
+  final List<WorkerWork> works;
+  final Stage stage;
+
+  /// Model nomi va rangi.
+  final String title;
+  final void Function(WorkerWork)? onEdit;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final edit = onEdit;
+    return _Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Model: $title',
+                    style: const TextStyle(
+                      fontSize: AppFont.titleLarge,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (onAdd != null)
+                  IconButton(
+                    tooltip: "Shu modeldan yana qo'shish",
+                    iconSize: 30,
+                    color: context.inkOf(stage.color),
+                    icon: const Icon(CupertinoIcons.add_circled_solid),
+                    onPressed: onAdd,
+                  )
+                else
+                  const SizedBox(height: 48),
+              ],
+            ),
+            for (final w in works)
+              InkWell(
+                onTap: edit == null ? null : () => edit(w),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
+                  child: Row(
+                    children: [
+                      Text(
+                        unbroken('${groupDigits(w.work.qty)} dona'),
+                        style: TextStyle(
+                          fontSize: AppFont.titleLarge,
+                          fontWeight: FontWeight.w800,
+                          color: context.inkOf(stage.color),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            formatSum(w.work.amountUzs),
+                            style: const TextStyle(fontSize: AppFont.bodyLarge),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 48,
+                        child: edit == null
+                            ? null
+                            : Icon(
+                                CupertinoIcons.pencil,
+                                size: 24,
+                                color: p.muted,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (works.length > 1) ...[
+              const Divider(height: 16),
+              Text(
+                unbroken('Jami: ${_totals(works)}'),
+                style: const TextStyle(
+                  fontSize: AppFont.bodyLarge,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Bitta model: jami va har yozuv (soat, dona, pul, qayerga o'tdi).
 class _DoneCard extends StatelessWidget {
   const _DoneCard({
+    required this.title,
     required this.works,
     required this.stage,
     required this.showDate,
@@ -717,6 +937,7 @@ class _DoneCard extends StatelessWidget {
     required this.onActions,
   });
 
+  final String title;
   final List<WorkerWork> works;
   final Stage stage;
   final bool showDate;
@@ -747,16 +968,13 @@ class _DoneCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(title, style: theme.textTheme.titleLarge),
                 Text(
-                  'Model: ${works.first.modelName}',
-                  style: theme.textTheme.titleLarge,
-                ),
-                Text(
-                  _totals(works),
+                  unbroken(_totals(works)),
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: AppFont.title,
                     fontWeight: FontWeight.w800,
-                    color: stage.color,
+                    color: context.inkOf(stage.color),
                   ),
                 ),
               ],
@@ -767,17 +985,19 @@ class _DoneCard extends StatelessWidget {
             ListTile(
               minTileHeight: 60,
               title: Text(
-                '${groupDigits(w.work.qty)} × '
-                '${groupDigits(w.work.rateUzs)} = '
-                '${formatSum(w.work.amountUzs)}',
+                unbroken(
+                  '${groupDigits(w.work.qty)} dona · '
+                  '${formatSum(w.work.amountUzs)}',
+                ),
                 style: const TextStyle(
-                  fontSize: 18,
+                  fontSize: AppFont.bodyLarge,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
                 [
                   _when(w),
+                  '1 dona ${unbroken(formatSum(w.work.rateUzs))}',
                   if (w.work.kind != stage) w.work.kind.title,
                   if (w.next != null) '→ ${w.next!.title}',
                 ].join(' · '),

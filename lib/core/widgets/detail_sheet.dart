@@ -15,6 +15,7 @@ class DetailRow {
     this.subtitle,
     required this.value,
     required this.amount,
+    this.onTap,
   });
 
   /// Ko'rinadigan sana (`dd.MM.yyyy`); bo'sh bo'lsa ko'rsatilmaydi.
@@ -31,6 +32,9 @@ class DetailRow {
 
   /// "Jami" uchun son ([value] ning ishorali qiymati).
   final num amount;
+
+  /// Manba yozuvga o'tish; oyna yopilgandan keyin chaqiriladi.
+  final VoidCallback? onTap;
 }
 
 /// "Tafsilot" oynasi: bosilgan sonni tashkil qilgan yozuvlar va oxirida
@@ -225,7 +229,15 @@ class _RowTile extends StatelessWidget {
     final theme = Theme.of(context);
     final caption = theme.textTheme.bodySmall?.copyWith(color: palette.muted);
     final sub = row.subtitle;
-    return Padding(
+    final tap = row.onTap;
+    return InkWell(
+      onTap: tap == null
+          ? null
+          : () {
+              Navigator.of(context).pop();
+              tap();
+            },
+      child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
@@ -256,6 +268,7 @@ class _RowTile extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

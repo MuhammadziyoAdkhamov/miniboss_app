@@ -2,15 +2,19 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/tokens.dart';
 import '../../models/presentation/models_screen.dart';
 import '../domain/sale.dart';
 import '../sales_providers.dart';
@@ -65,9 +69,9 @@ class SellerStockScreen extends ConsumerWidget {
           onRefresh: refresh,
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             itemCount: rows.length,
-            separatorBuilder: (_, _) => const Divider(height: 1, indent: 84),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
             itemBuilder: (context, i) => _StockTile(
               row: rows[i],
               filials: filials,
@@ -80,7 +84,7 @@ class SellerStockScreen extends ConsumerWidget {
   }
 }
 
-class _StockTile extends StatelessWidget {
+class _StockTile extends ConsumerWidget {
   const _StockTile({required this.row, required this.filials, this.onTap});
 
   final SellerStockRow row;
@@ -88,51 +92,36 @@ class _StockTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = row;
-    final byFilial = [
-      for (final f in r.byFilial)
-        if (f.qty != 0) '${filials[f.filialId] ?? '#${f.filialId}'}: ${f.qty}',
-    ].join(' · ');
-    return ListTile(
-      minTileHeight: 72,
-      onTap: onTap,
-      leading: ModelThumb(url: r.thumbUrl),
-      title: Text(r.modelName),
-      subtitle: byFilial.isEmpty ? null : Text(byFilial),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(SalesStrings.pcs(r.qty), style: theme.textTheme.titleMedium),
-          const SizedBox(height: 2),
-          if (r.price != null)
-            Text(formatMoney(r.price!, r.currency ?? 'UZS'))
-          else
-            const NoPriceBadge(),
+    final places = r.byFilial.where((f) => f.qty != 0).toList();
+    final price = r.price;
+    return Material(
+      color: context.appPalette.surface,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: RecordTile(
+        leading: ModelThumb(url: r.thumbUrl),
+        title: ref.watch(modelLabelProvider)(r.modelId, r.modelName),
+        onTap: onTap,
+        lines: [
+          ValueLine('Qoldiq', SalesStrings.pcs(r.qty), strong: true),
+          for (final f in places)
+            ValueLine(
+              unbroken(filials[f.filialId] ?? '#${f.filialId}'),
+              SalesStrings.pcs(f.qty),
+            ),
+          ValueLine(
+            SalesStrings.price,
+            price == null
+                ? SalesStrings.noPrice
+                : formatMoney(price, r.currency ?? 'UZS'),
+            color: price == null
+                ? context.inkOf(context.appPalette.danger)
+                : null,
+            onTap: onTap,
+          ),
         ],
-      ),
-    );
-  }
-}
-
-/// "Narx qo'yilmagan" belgisi.
-class NoPriceBadge extends StatelessWidget {
-  const NoPriceBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        SalesStrings.noPrice,
-        style: TextStyle(color: scheme.onErrorContainer, fontSize: 15),
       ),
     );
   }

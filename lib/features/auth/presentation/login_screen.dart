@@ -322,7 +322,8 @@ class _ThemeSample extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               SizedBox(
-                height: 44,
+                // Ikki qator joy: yozuv kattalashsa, balandlik ham o'sadi.
+                height: MediaQuery.textScalerOf(context).scale(15) * 2.5,
                 child: Center(
                   child: Text(
                     themeLabel(mode),

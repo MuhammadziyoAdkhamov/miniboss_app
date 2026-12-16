@@ -2,12 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/tokens.dart';
 import '../../batches/data/batch_providers.dart';
 import '../../models/domain/garment_model.dart';
 import '../domain/sale.dart';
@@ -68,12 +73,12 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     final readOnly = ref.watch(readOnlyProvider(AppSection.stock));
     final value = ref.watch(finishedStockProvider);
     final filials = ref.watch(filialNamesProvider);
+    final label = ref.watch(modelLabelProvider);
     final modelColors = {
       for (final GarmentModel g
           in ref.watch(activeModelsProvider).value ?? const <GarmentModel>[])
         g.id: g.color,
     };
-    final theme = Theme.of(context);
     Future<void> refresh() => ref.refresh(finishedStockProvider.future);
     return SectionScaffold(
       section: AppSection.stock,
@@ -96,13 +101,16 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 children: const {
                   false: Padding(
                     padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text('Omborda', style: TextStyle(fontSize: 17)),
+                    child: Text(
+                      'Omborda',
+                      style: TextStyle(fontSize: AppFont.body),
+                    ),
                   ),
                   true: Padding(
                     padding: EdgeInsets.symmetric(vertical: 10),
                     child: Text(
                       'Sotuvchilarda',
-                      style: TextStyle(fontSize: 17),
+                      style: TextStyle(fontSize: AppFont.body),
                     ),
                   ),
                 },
@@ -141,103 +149,128 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         onRefresh: refresh,
                         child: ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 32),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                           itemCount: models.length + 1,
                           separatorBuilder: (_, _) =>
-                              const Divider(height: 1, indent: 16),
+                              const SizedBox(height: AppSpace.md),
                           itemBuilder: (context, i) {
+                            final p = context.appPalette;
                             if (i == 0) {
-                              return Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  12,
-                                  16,
-                                  16,
-                                ),
-                                child: Text(
-                                  'Omborda: $total · ${models.length} model',
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w700,
+                              return SectionCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Jami: ${SalesStrings.pcs(total)}',
+                                      style: TextStyle(
+                                        fontSize: AppFont.headlineLarge,
+                                        fontWeight: FontWeight.w800,
+                                        color: p.text,
                                       ),
+                                    ),
+                                    Text(
+                                      '${models.length} xil model',
+                                      style: TextStyle(
+                                        fontSize: AppFont.body,
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               );
                             }
                             final m = models[i - 1];
-                            final sub = m.byFilial.entries
+                            final places = m.byFilial.entries
                                 .where((e) => e.value != 0)
-                                .map(
-                                  (e) =>
-                                      '${filials[e.key] ?? '#${e.key}'}: ${e.value}',
-                                )
-                                .join(' · ');
+                                .toList();
+                            String nameOf(int id) =>
+                                unbroken(filials[id] ?? '#$id');
                             // Bosilganda ochiladi: ranglar va harakatlar.
-                            return ExpansionTile(
-                              key: PageStorageKey('stock_model_${m.modelId}'),
-                              minTileHeight: 64,
-                              shape: const Border(),
-                              collapsedShape: const Border(),
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.checkroom_outlined),
-                              ),
-                              title: Text(
-                                m.modelName,
-                                style: const TextStyle(fontSize: 17),
-                              ),
-                              subtitle: sub.isEmpty
-                                  ? null
-                                  : Text(
-                                      sub,
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                              trailing: Text(
-                                '${m.qty}',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              children: [
-                                StockColorsSection(
-                                  modelId: m.modelId,
-                                  modelName: m.modelName,
-                                  qty: m.qty,
-                                  filialIds: m.byFilial.keys.toList(),
-                                  readOnly: readOnly,
-                                  color: modelColors[m.modelId],
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    64,
-                                    0,
-                                    16,
-                                    8,
+                            return Material(
+                              color: p.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              clipBehavior: Clip.antiAlias,
+                              child: ExpansionTile(
+                                key: PageStorageKey('stock_model_${m.modelId}'),
+                                // Ranglar yashirinmasin: ochiq turadi.
+                                initiallyExpanded: true,
+                                minTileHeight: 64,
+                                shape: const Border(),
+                                collapsedShape: const Border(),
+                                title: Text(
+                                  'Model: ${label(m.modelId, m.modelName)}',
+                                  style: const TextStyle(
+                                    fontSize: AppFont.title,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton.icon(
-                                      style: TextButton.styleFrom(
-                                        minimumSize: const Size(48, 48),
-                                        textStyle: const TextStyle(
-                                          fontSize: 15,
-                                        ),
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      SalesStrings.pcs(m.qty),
+                                      style: TextStyle(
+                                        fontSize: AppFont.headline,
+                                        fontWeight: FontWeight.w800,
+                                        color: p.text,
                                       ),
-                                      onPressed: () =>
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute<void>(
-                                              builder: (_) => StockMovesScreen(
-                                                modelId: m.modelId,
-                                                modelName: m.modelName,
+                                    ),
+                                    if (places.length == 1)
+                                      Text(nameOf(places.single.key))
+                                    else
+                                      for (final e in places)
+                                        ValueLine(
+                                          nameOf(e.key),
+                                          SalesStrings.pcs(e.value),
+                                        ),
+                                  ],
+                                ),
+                                children: [
+                                  StockColorsSection(
+                                    modelId: m.modelId,
+                                    modelName: label(m.modelId, m.modelName),
+                                    qty: m.qty,
+                                    filialIds: m.byFilial.keys.toList(),
+                                    readOnly: readOnly,
+                                    color: modelColors[m.modelId],
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      0,
+                                      16,
+                                      8,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          textStyle: const TextStyle(
+                                            fontSize: AppFont.body,
+                                          ),
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.of(context).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    StockMovesScreen(
+                                                      modelId: m.modelId,
+                                                      modelName: label(
+                                                        m.modelId,
+                                                        m.modelName,
+                                                      ),
+                                                    ),
                                               ),
                                             ),
-                                          ),
-                                      icon: const Icon(Icons.swap_vert),
-                                      label: const Text('Harakatlar'),
+                                        icon: const Icon(Icons.swap_vert),
+                                        label: const Text('Harakatlar'),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             );
                           },
                         ),
@@ -266,7 +299,7 @@ class StockMovesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filial = ref.watch(selectedFilialProvider);
     final filials = ref.watch(filialNamesProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.appPalette;
     return Scaffold(
       appBar: AppBar(title: Text(modelName)),
       body: QueryList<StockMove>(
@@ -281,10 +314,11 @@ class StockMovesScreen extends ConsumerWidget {
         itemBuilder: (context, m) {
           final d = parseApiDate(m.date);
           final plus = m.qtyDelta > 0;
+          final tone = context.inkOf(plus ? p.success : p.danger);
           return ListTile(
             leading: Icon(
               plus ? Icons.south_west : Icons.north_east,
-              color: plus ? Colors.green : scheme.error,
+              color: tone,
             ),
             title: Text(SalesStrings.reason(m.reason)),
             subtitle: Text(
@@ -294,11 +328,11 @@ class StockMovesScreen extends ConsumerWidget {
               ].join(' · '),
             ),
             trailing: Text(
-              '${plus ? '+' : ''}${m.qtyDelta} dona',
+              '${plus ? '+' : '−'}${groupDigits(m.qtyDelta.abs())} dona',
               style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: plus ? Colors.green : scheme.error,
+                fontSize: AppFont.title,
+                fontWeight: FontWeight.w700,
+                color: tone,
               ),
             ),
           );

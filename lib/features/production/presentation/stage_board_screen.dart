@@ -10,7 +10,10 @@ import '../../../core/domain/stage.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/banners.dart';
+import '../../../core/widgets/ios_kit.dart' show AppCard, unbroken;
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../../batches/presentation/new_batch_screen.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
@@ -165,44 +168,61 @@ class _Summary extends StatelessWidget {
       ('Kutmoqda', s?.waiting, scheme.onSurface),
       ('Berildi', s?.given, AppStatColors.given),
       ('Jarayonda', s?.inProcess, stage.color),
-      ('Bugun', s?.doneToday, AppStatColors.done),
+      ('Bugun tayyor', s?.doneToday, AppStatColors.done),
     ];
-    return Row(
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  FittedBox(
-                    child: Text(
-                      items[i].$2 == null ? '—' : groupDigits(items[i].$2!),
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        color: items[i].$3,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    child: Text(
-                      items[i].$1,
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(fontSize: 16),
-                    ),
-                  ),
-                ],
+    // 2×2: to'rtta son bir xil kattalikda, yorlig'i yonida.
+    Widget cell((String, int?, Color) e) => Expanded(
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md,
+          vertical: AppSpace.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              e.$1,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFont.body,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
               ),
             ),
-          ),
-        ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                e.$2 == null ? '…' : groupDigits(e.$2!),
+                style: TextStyle(
+                  fontSize: AppFont.headlineLarge,
+                  fontWeight: FontWeight.w800,
+                  color: context.inkOf(e.$3),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        Row(
+          children: [
+            cell(items[0]),
+            const SizedBox(width: AppSpace.sm),
+            cell(items[1]),
+          ],
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Row(
+          children: [
+            cell(items[2]),
+            const SizedBox(width: AppSpace.sm),
+            cell(items[3]),
+          ],
+        ),
       ],
     );
   }
@@ -265,7 +285,7 @@ class _WaitingCard extends ConsumerWidget {
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: stage.color,
-                              minimumSize: const Size(0, 44),
+                              minimumSize: const Size(0, kMinTap),
                             ),
                             onPressed: () async {
                               if (await showGiveSheet(
@@ -334,8 +354,10 @@ class _WorkerTile extends StatelessWidget {
       ),
       subtitle: Text(
         w.done > 0
-            ? 'Bugun ${groupDigits(w.done)} dona'
-                  '${earned > 0 ? ' · ${formatSum(earned)}' : ''}'
+            ? unbroken(
+                'Bugun ${groupDigits(w.done)} dona'
+                '${earned > 0 ? '\n${formatSum(earned)}' : ''}',
+              )
             : 'Bugun ish yozilmagan',
         style: const TextStyle(fontSize: 16),
       ),

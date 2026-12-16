@@ -4,6 +4,7 @@ import '../../../core/domain/stage.dart';
 import '../../../core/format/money.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../domain/batch.dart';
 
 /// Bitta "hozir qayerda" bo'lagi: nomi va shu joydagi dona.
@@ -82,8 +83,8 @@ class _WhereChip extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: part.color,
-          fontSize: 15,
+          color: context.inkOf(part.color),
+          fontSize: AppFont.label,
           fontWeight: FontWeight.w600,
         ),
       ),

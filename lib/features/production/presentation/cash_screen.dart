@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../../routing/app_shell.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/tokens.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
 
@@ -60,30 +64,23 @@ class CashScreen extends ConsumerWidget {
           value: value,
           onRetry: refresh,
           data: (c) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            // Pastki tugma oxirgi qatorni yopmasin.
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _Balance(
-                      label: 'Dollar',
-                      value: _usd(c.balanceUsd),
-                      color: const Color(0xFF34C759),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Balance(
-                      label: "So'm",
-                      value: _uzs(c.balanceUzs),
-                      color: const Color(0xFF007AFF),
-                    ),
-                  ),
-                ],
+              _Balance(
+                label: "So'm",
+                value: _uzs(c.balanceUzs),
+                color: AppColors.deepBlue,
               ),
-              const SizedBox(height: 18),
-              _SideCard(title: 'Dollar', side: c.usd, fmt: _usd),
+              const SizedBox(height: AppSpace.md),
+              _Balance(
+                label: 'Dollar',
+                value: _usd(c.balanceUsd),
+                color: AppColors.deepGreen,
+              ),
+              const SizedBox(height: AppSpace.xl),
               _SideCard(title: "So'm", side: c.uzs, fmt: _uzs),
+              _SideCard(title: 'Dollar', side: c.usd, fmt: _usd),
               const _Exchanges(),
             ],
           ),
@@ -106,28 +103,30 @@ class _Balance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(AppSpace.lg),
     decoration: BoxDecoration(
       color: color,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadius.md),
     ),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           '$label qoldig\'i',
-          style: const TextStyle(color: Colors.white, fontSize: 17),
+          style: const TextStyle(color: Colors.white, fontSize: AppFont.body),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
             value,
+            maxLines: 1,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 28,
+              fontSize: AppFont.headlineLarge,
               fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
         ),
@@ -145,42 +144,42 @@ class _SideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final green = const Color(0xFF34C759);
-    final red = theme.colorScheme.error;
+    final p = context.appPalette;
     final rows = [
-      ('Sotuvdan tushum', side.salesIn, green),
-      ('Ayirboshlashdan kirdi', side.exchangeIn, green),
-      ('Xomashyo', -side.rawOut, red),
-      ('Xarajatlar', -side.expenseOut, red),
-      ('Ish haqi', -side.wagesOut, red),
-      ('Ayirboshlashga chiqdi', -side.exchangeOut, red),
+      ('Sotuvdan tushum', side.salesIn),
+      ('Ayirboshlashdan kirdi', side.exchangeIn),
+      ('Xomashyo', -side.rawOut),
+      ('Xarajatlar', -side.expenseOut),
+      ('Ish haqi', -side.wagesOut),
+      ('Ayirboshlashga chiqdi', -side.exchangeOut),
     ].where((r) => r.$2 != 0).toList();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+    String signed(double v) =>
+        '${v > 0 ? '+' : (v < 0 ? '−' : '')}${fmt(v.abs())}';
+    Color? tone(double v) =>
+        v == 0 ? null : context.inkOf(v > 0 ? p.success : p.danger);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: SectionCard(
+        title: title,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              title: Text(title, style: theme.textTheme.titleLarge),
-              trailing: Text(
-                fmt(side.net),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: side.net < 0 ? red : null,
-                ),
+            if (rows.isEmpty)
+              Text(
+                'Harakat yo\'q',
+                style: TextStyle(fontSize: AppFont.body, color: p.muted),
               ),
-            ),
-            if (rows.isEmpty) const ListTile(title: Text('Harakat yo\'q')),
             for (final r in rows)
-              ListTile(
-                minTileHeight: 48,
-                title: Text(r.$1, style: theme.textTheme.bodyLarge),
-                trailing: Text(
-                  '${r.$2 > 0 ? '+' : '−'}${fmt(r.$2.abs())}',
-                  style: theme.textTheme.titleMedium?.copyWith(color: r.$3),
-                ),
+              ValueLine(r.$1, signed(r.$2), color: tone(r.$2)),
+            if (rows.isNotEmpty) ...[
+              const Divider(height: AppSpace.lg),
+              ValueLine(
+                'Kirim − chiqim',
+                signed(side.net),
+                color: tone(side.net),
+                strong: true,
               ),
+            ],
           ],
         ),
       ),
@@ -196,57 +195,39 @@ class _Exchanges extends ConsumerWidget {
     final list = ref.watch(exchangesProvider).value ?? const [];
     final readOnly = ref.watch(readOnlyProvider(AppSection.cash));
     if (list.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return GroupSection(
+      title: 'Ayirboshlashlar',
       children: [
-        const SizedBox(height: 6),
-        Text('Ayirboshlashlar', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            children: [
-              for (final x in list)
-                ListTile(
-                  minTileHeight: 60,
-                  leading: Icon(
-                    x.toUzs
-                        ? CupertinoIcons.arrow_right_circle_fill
-                        : CupertinoIcons.arrow_left_circle_fill,
-                    size: 30,
-                  ),
-                  title: Text(
-                    '${_usd(x.usd)} → ${formatSum(x.uzs)}',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  subtitle: Text(
-                    '${x.toUzs ? "Dollardan so'mga" : "So'mdan dollarga"}'
-                    ' · kurs ${x.rate.toStringAsFixed(2)} · '
-                    '${formatDate(parseApiDate(x.date) ?? today())}',
-                  ),
-                  onLongPress: readOnly
-                      ? null
-                      : () async {
-                          if (!await confirmDelete(
-                            context,
-                            '${_usd(x.usd)} ayirboshlash',
-                          )) {
-                            return;
-                          }
-                          try {
-                            await ref
-                                .read(productionRepositoryProvider)
-                                .deleteExchange(x.id);
-                            ref.invalidate(cashProvider);
-                            ref.invalidate(exchangesProvider);
-                          } catch (e) {
-                            if (context.mounted) showFailure(context, e);
-                          }
-                        },
-                ),
+        for (final x in list)
+          RecordTile(
+            title: x.toUzs ? "Dollardan so'mga" : "So'mdan dollarga",
+            subtitle:
+                '${formatDate(parseApiDate(x.date) ?? today())} · '
+                '1 \$ = ${formatDecimal(x.rate)} so\'m',
+            lines: [
+              ValueLine('Berildi', x.toUzs ? _usd(x.usd) : formatSum(x.uzs)),
+              ValueLine('Olindi', x.toUzs ? formatSum(x.uzs) : _usd(x.usd)),
             ],
+            onLongPress: readOnly
+                ? null
+                : () async {
+                    if (!await confirmDelete(
+                      context,
+                      '${_usd(x.usd)} ayirboshlash',
+                    )) {
+                      return;
+                    }
+                    try {
+                      await ref
+                          .read(productionRepositoryProvider)
+                          .deleteExchange(x.id);
+                      ref.invalidate(cashProvider);
+                      ref.invalidate(exchangesProvider);
+                    } catch (e) {
+                      if (context.mounted) showFailure(context, e);
+                    }
+                  },
           ),
-        ),
       ],
     );
   }

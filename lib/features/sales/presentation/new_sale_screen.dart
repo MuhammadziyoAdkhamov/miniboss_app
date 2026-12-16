@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
@@ -337,8 +338,8 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
                     itemLabel: (id) {
                       final x = models.firstWhere((e) => e.modelId == id);
                       return x.price == null
-                          ? '${x.modelName} — ${SalesStrings.noPrice}'
-                          : '${x.modelName} (${x.qty})';
+                          ? '${ref.watch(modelLabelProvider)(x.modelId, x.modelName)} — ${SalesStrings.noPrice}'
+                          : '${ref.watch(modelLabelProvider)(x.modelId, x.modelName)} — ${SalesStrings.pcs(x.qty)}';
                     },
                     onChanged: (id) => _pickModel(
                       r,
@@ -431,7 +432,14 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
         for (var i = 0; i < _rows.length; i++)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(_rows[i].model?.modelName ?? ''),
+            title: Text(
+              _rows[i].model == null
+                  ? ''
+                  : ref.watch(modelLabelProvider)(
+                      _rows[i].model!.modelId,
+                      _rows[i].model!.modelName,
+                    ),
+            ),
             subtitle: Text(
               '${SalesStrings.pcs(_rows[i].qtyValue)} × '
               '${formatMoney(_rows[i].priceValue ?? Decimal.zero, _rows[i].currency.api)}',

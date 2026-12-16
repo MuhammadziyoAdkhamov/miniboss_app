@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
@@ -10,11 +11,14 @@ import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/save_button.dart';
+import '../../../theme/tokens.dart';
 import '../../production/data/production_repository.dart';
 import '../../production/domain/production.dart';
 import '../domain/sale.dart';
 import '../sales_providers.dart';
+import '../sales_strings.dart';
 
 final sellersProvider = FutureProvider.autoDispose<List<SellerRef>>(
   (ref) => ref.watch(productionRepositoryProvider).sellers(),
@@ -99,7 +103,10 @@ class _HandoverSheetState extends ConsumerState<_HandoverSheet>
       for (final r in stock) {
         if (filial != null && r.filialId != filial) continue;
         final old = out[r.modelId];
-        out[r.modelId] = (r.modelName, (old?.$2 ?? 0) + r.qty);
+        out[r.modelId] = (
+          ref.watch(modelLabelProvider)(r.modelId, r.modelName),
+          (old?.$2 ?? 0) + r.qty,
+        );
       }
     } else {
       for (final r in held) {
@@ -342,27 +349,27 @@ class HeldList extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ListTile(
-                          title: Text(
-                            e.value.first.sellerName,
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          trailing: Text(
-                            '${groupDigits(e.value.fold(0, (a, r) => a + r.qty))} dona',
-                            style: theme.textTheme.titleLarge,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                e.value.first.sellerName,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                              ValueLine(
+                                'Jami',
+                                SalesStrings.pcs(
+                                  e.value.fold(0, (a, r) => a + r.qty),
+                                ),
+                                strong: true,
+                              ),
+                            ],
                           ),
                         ),
                         for (final r in e.value)
-                          ListTile(
-                            minTileHeight: 52,
-                            title: Text(
-                              r.label,
-                              style: theme.textTheme.bodyLarge,
-                            ),
-                            trailing: Text(
-                              groupDigits(r.qty),
-                              style: theme.textTheme.titleMedium,
-                            ),
+                          InkWell(
                             onLongPress: readOnly
                                 ? null
                                 : () async {
@@ -375,6 +382,19 @@ class HeldList extends ConsumerWidget {
                                       ref.invalidate(finishedStockProvider);
                                     }
                                   },
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minHeight: kMinTap,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              alignment: Alignment.center,
+                              child: ValueLine(
+                                r.label,
+                                SalesStrings.pcs(r.qty),
+                              ),
+                            ),
                           ),
                         if (!readOnly)
                           Padding(

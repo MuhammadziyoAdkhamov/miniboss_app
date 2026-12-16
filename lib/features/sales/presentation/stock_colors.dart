@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/shared/shared_docs.dart';
 import '../../../core/widgets/color_picker.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/paged_list.dart';
+import '../../../theme/tokens.dart';
+import '../sales_strings.dart';
 
 /// Bitta rang qatori: nomi va soni.
 class StockColorLine {
@@ -71,11 +74,8 @@ class StockColorsSection extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _ColorsSheet(
-        modelName: modelName,
-        maxQty: qty,
-        initial: lines,
-      ),
+      builder: (_) =>
+          _ColorsSheet(modelName: modelName, maxQty: qty, initial: lines),
     );
     if (result == null || !context.mounted) return;
     await runAction(
@@ -117,51 +117,32 @@ class StockColorsSection extends ConsumerWidget {
       ...lines,
       if (rest > 0 || lines.isEmpty)
         StockColorLine(
-          (color ?? '').trim().isEmpty
-              ? 'Rangsiz'
-              : color!.trim(),
+          (color ?? '').trim().isEmpty ? 'Rangi yozilmagan' : color!.trim(),
           rest,
         ),
     ];
     return Container(
       width: double.infinity,
       color: theme.colorScheme.surfaceContainerLow,
-      padding: const EdgeInsets.fromLTRB(72, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Ranglar',
-            style: theme.textTheme.titleSmall?.copyWith(fontSize: 15),
-          ),
+          Text('Ranglar', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          for (final c in shown)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(c.name, style: const TextStyle(fontSize: 17)),
-                  ),
-                  Text(
-                    '${c.qty}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          for (final c in shown) ValueLine(c.name, SalesStrings.pcs(c.qty)),
           if (failed)
-            const Text("Ranglar o'qilmadi", style: TextStyle(fontSize: 15)),
+            const Text(
+              "Ranglar o'qilmadi",
+              style: TextStyle(fontSize: AppFont.body),
+            ),
           if (!readOnly && !failed && docs.length == 1)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 style: TextButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  textStyle: const TextStyle(fontSize: 15),
+                  textStyle: const TextStyle(fontSize: AppFont.body),
                 ),
                 onPressed: () => _edit(context, ref, docs.single, lines),
                 icon: const Icon(Icons.palette_outlined),
@@ -313,7 +294,7 @@ class _ColorsSheetState extends State<_ColorsSheet> {
             Text(
               over
                   ? "Jami sondan ${sum - widget.maxQty} dona ko'p"
-                  : 'Rangsiz: $rest',
+                  : 'Rangi yozilmagan: $rest dona',
               style: TextStyle(
                 fontSize: 17,
                 color: over ? scheme.error : null,

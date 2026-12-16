@@ -17,6 +17,7 @@ import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../core/widgets/search_row.dart';
+import '../../../core/widgets/ios_kit.dart' show unbroken;
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -177,8 +178,8 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                   [
                     if (m.parts.isNotEmpty)
                       m.parts.map((p) => p.name).join(' + '),
-                    l.modelUnitWage(formatSum(m.unitWage)),
-                  ].join(' · '),
+                    unbroken(l.modelUnitWage(formatSum(m.unitWage))),
+                  ].join('\n'),
                 ),
                 onTap: readOnly ? null : () => _open(m),
                 onLongPress: readOnly ? null : () => _actions(m),
@@ -575,7 +576,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                           l.stageSkipped,
                           style: const TextStyle(color: kSkippedStageColor),
                         ),
-                      Switch(
+                      Switch.adaptive(
                         value: r.enabled,
                         onChanged: r.stage.alwaysOn
                             ? null
@@ -644,7 +645,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
           ),
         ),
         if (widget.model != null)
-          SwitchListTile(
+          SwitchListTile.adaptive(
             title: Text(l.modelActive),
             value: _active,
             onChanged: (v) => setState(() {

@@ -103,7 +103,9 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
       title: l.batchNew,
       formKey: formKey,
       saving: saving,
-      onSave: blocked || filialId == null ? null : () => _save(filialId, workerId),
+      onSave: blocked || filialId == null
+          ? null
+          : () => _save(filialId, workerId),
       children: [
         FilialFormField(
           value: _filialPick,

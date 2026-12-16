@@ -37,7 +37,7 @@ class StageTilesGrid extends ConsumerWidget {
             final w = (c.maxWidth - 32 - (cols - 1) * gap) / cols;
             final byStage = {for (final s in list) s.stage: s};
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
               children: [
                 Wrap(
                   spacing: gap,
@@ -64,8 +64,15 @@ class StageTilesGrid extends ConsumerWidget {
     return StageTile(
       stage: st,
       value: groupDigits(busy),
-      caption: 'ishda · kutmoqda ${groupDigits(s?.waiting ?? 0)}',
-      today: 'bugun: ${groupDigits(s?.doneToday ?? 0)}',
+      // Bichuvda dona emas, ochiq bichuvlar soni.
+      unit: st == Stage.bichuv ? 'bichuv' : 'ishda',
+      lines: [
+        if (st == Stage.bichuv)
+          ('Boshlanmagan', groupDigits(s?.given ?? 0))
+        else
+          ('Kutmoqda', groupDigits(s?.waiting ?? 0)),
+        ('Bugun tayyor', groupDigits(s?.doneToday ?? 0)),
+      ],
       onTap: () => context.push('/batches/stage/${st.api}'),
     );
   }

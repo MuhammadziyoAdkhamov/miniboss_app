@@ -4,7 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories.dart';
-import '../../production/presentation/stage_tiles.dart';
+import '../../payroll/data/payroll_providers.dart';
+import '../../raw_materials/data/raw_materials_repository.dart';
+import '../../production/presentation/cash_screen.dart' show cashProvider;
+import '../../sales/sales_providers.dart';
+import '../../../theme/app_colors.dart';
 import 'boss_dashboard.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/auth/permissions.dart';
@@ -118,7 +122,7 @@ class HomeScreen extends ConsumerWidget {
     if (user?.role == Role.boss) {
       return SectionScaffold(
         section: AppSection.home,
-        title: dayHeading(today()),
+        title: '${today().day}-${monthName(today().month)}',
         body: const BossDashboard(),
       );
     }
@@ -127,7 +131,7 @@ class HomeScreen extends ConsumerWidget {
         section: AppSection.home,
         // Tepada filial tugmasi bor — sarlavha qisqa, lekin katta qoladi.
         title: '${today().day}-${monthName(today().month)}',
-        body: const ManagerHome(),
+        body: const BossDashboard(showRevenue: false),
       );
     }
     final metrics = ref.watch(homeMetricsProvider(l));
@@ -228,30 +232,173 @@ class MoreScreen extends ConsumerWidget {
   }
 }
 
-/// Ombor: Xomashyo, Xarajatlar, Tayyor mahsulot.
+/// Shu oy xarajatlari jami (tanlangan filial), hamma sahifasi bilan.
+final _monthExpensesProvider = FutureProvider.autoDispose<int>((ref) async {
+  final repo = ref.watch(expensesRepositoryProvider);
+  final filial = ref.watch(selectedFilialProvider);
+  final now = today();
+  const limit = 500;
+  var sum = 0;
+  var seen = 0;
+  for (var page = 1; ; page++) {
+    final p = await repo.list({
+      'filial_id': filial,
+      'from': apiDate(DateTime(now.year, now.month)),
+      'to': apiDate(now),
+      'page': page,
+      'limit': limit,
+    });
+    sum += p.items.fold(0, (a, e) => a + e.amountUzs);
+    seen += p.items.length;
+    if (p.items.length < limit || seen >= p.total) return sum;
+  }
+});
+
+/// Ombordagi xomashyo qoldig'i, kg (tanlangan filial).
+final _rawLeftProvider = FutureProvider.autoDispose<Decimal>((ref) async {
+  final repo = ref.watch(rawMaterialsRepositoryProvider);
+  final filial = ref.watch(selectedFilialProvider);
+  const limit = 500;
+  var kg = Decimal.zero;
+  var seen = 0;
+  for (var page = 1; ; page++) {
+    final p = await repo.list(
+      filialId: filial,
+      inStock: true,
+      page: page,
+      limit: limit,
+    );
+    for (final r in p.items) {
+      kg += Decimal.parse(r.remainingKg);
+    }
+    seen += p.items.length;
+    if (p.items.length < limit || seen >= p.total) return kg;
+  }
+});
+
+/// Yuklanayotgan son "…", olinmagani "—": 0 bilan adashtirilmasin.
+String _shown<T>(AsyncValue<T> v, String Function(T) text) => v.hasValue
+    ? text(v.requireValue)
+    : v.hasError
+    ? '—'
+    : '…';
+
+/// Pul: Kassa, Sotuv, Oylik, Xarajatlar. Har qatorda asosiy soni.
+class MoneyScreen extends ConsumerWidget {
+  const MoneyScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(currentUserProvider)?.role;
+    final filial = ref.watch(selectedFilialProvider);
+    final cash = ref.watch(cashProvider);
+    return SectionScaffold(
+      section: AppSection.money,
+      title: 'Pul',
+      body: SectionLinks(
+        items: role == null ? const [] : childrenOf(role, AppSection.money),
+        onRefresh: () {
+          ref.invalidate(cashProvider);
+          ref.invalidate(todayOverviewProvider);
+          ref.invalidate(payrollMonthProvider);
+          ref.invalidate(_monthExpensesProvider);
+        },
+        values: {
+          AppSection.cash: (
+            // Kassa hamma filial uchun bitta.
+            filial == null ? "So'm qoldig'i" : "So'm qoldig'i, hamma filial",
+            _shown(cash, (c) => formatSum(c.balanceUzs.round())),
+          ),
+          AppSection.sales: (
+            'Bugun',
+            _shown(
+              ref.watch(todayOverviewProvider),
+              (o) => formatSum(
+                (num.tryParse('${o['revenue_uzs'] ?? 0}') ?? 0).round(),
+              ),
+            ),
+          ),
+          AppSection.payroll: (
+            'Berilmagan ish haqi',
+            _shown(
+              ref.watch(payrollMonthProvider((apiMonth(today()), filial))),
+              (p) => formatSum(p.rows.fold(0, (a, r) => a + r.closingUzs)),
+            ),
+          ),
+          AppSection.expenses: (
+            'Shu oyda',
+            _shown(ref.watch(_monthExpensesProvider), formatSum),
+          ),
+        },
+      ),
+    );
+  }
+}
+
+/// Ombor: Xomashyo, Tayyor mahsulot (Xarajatlar "Pul" yo'q rollarda).
 class WarehouseScreen extends ConsumerWidget {
   const WarehouseScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
+    final role = ref.watch(currentUserProvider)?.role;
     return SectionScaffold(
       section: AppSection.warehouse,
       title: l.sectionWarehouse,
-      body: const SectionLinks(items: AppSection.warehouseChildren),
+      body: SectionLinks(
+        items: role == null ? const [] : childrenOf(role, AppSection.warehouse),
+        onRefresh: () {
+          ref.invalidate(_rawLeftProvider);
+          ref.invalidate(finishedStockProvider);
+        },
+        values: {
+          AppSection.rawMaterials: (
+            'Qoldiq',
+            _shown(ref.watch(_rawLeftProvider), formatKg),
+          ),
+          AppSection.stock: (
+            'Omborda',
+            _shown(
+              ref.watch(finishedStockProvider),
+              (rows) =>
+                  '${groupDigits(rows.fold(0, (a, r) => a + r.qty))} dona',
+            ),
+          ),
+          if (role != null &&
+              childrenOf(
+                role,
+                AppSection.warehouse,
+              ).contains(AppSection.expenses))
+            AppSection.expenses: (
+              'Shu oyda',
+              _shown(ref.watch(_monthExpensesProvider), formatSum),
+            ),
+        },
+      ),
     );
   }
 }
 
 class SectionLinks extends StatelessWidget {
-  const SectionLinks({super.key, required this.items});
+  const SectionLinks({
+    super.key,
+    required this.items,
+    this.values = const {},
+    this.onRefresh,
+  });
 
   final List<AppSection> items;
+
+  /// Bo'lim → (son nimaniki ekani, son).
+  final Map<AppSection, (String, String)> values;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     return PageList(
+      onRefresh: onRefresh,
       children: [
         GroupSection(
           children: [
@@ -260,43 +407,14 @@ class SectionLinks extends StatelessWidget {
                 icon: sectionIcon(s),
                 iconColor: sectionColor(s),
                 title: sectionLabel(l, s),
+                subtitle: values[s]?.$1,
+                value: values[s]?.$2,
+                valueColor: (values[s]?.$2.startsWith(RegExp('[-−]')) ?? false)
+                    ? context.appPalette.danger
+                    : null,
                 onTap: () => context.go(s.path),
               ),
           ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Manager bosh ekrani: 8 ta rangli bosqich plitkasi (2 ustun).
-/// Katta raqam — shu bosqichda kutayotgan dona, pastida bugun bajarilgani.
-/// Ochiq partiyalar soni (bosh ekran kartasi uchun, yengil so'rov).
-final openBatchCountProvider = FutureProvider.autoDispose<int>((ref) async {
-  final page = await ref.watch(batchesRepositoryProvider).list({
-    'status': 'open',
-    'filial_id': ref.watch(selectedFilialProvider),
-    'limit': 1,
-  });
-  return page.total;
-});
-
-class ManagerHome extends ConsumerWidget {
-  const ManagerHome({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = AppL10n.of(context);
-    final open = ref.watch(openBatchCountProvider).value;
-    return StageTilesGrid(
-      footer: [
-        const SizedBox(height: 16),
-        MetricCard(
-          metric: HomeMetric(
-            l.homeOpenBatches,
-            open == null ? '…' : '$open',
-            section: AppSection.production,
-          ),
         ),
       ],
     );

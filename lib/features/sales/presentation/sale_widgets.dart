@@ -1,4 +1,7 @@
+import '../../models/model_label.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../../../routing/menu.dart';
 import '../../../core/widgets/ios_kit.dart';
 
@@ -106,34 +109,57 @@ class SaleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final s = sale;
-    final muted = s.isCancelled ? theme.colorScheme.outline : null;
-    final sub = [
-      _date(s.date),
-      if (s.totalQty > 0) SalesStrings.pcs(s.totalQty),
-      if (s.isCancelled) SalesStrings.saleCancelled,
-    ].join(' · ');
-    final money = [
-      if (s.costUzs != null) '${SalesStrings.cost}: ${formatSum(s.costUzs!)}',
-      if (s.profitUzs != null)
-        '${SalesStrings.profit}: ${formatSum(s.profitUzs!)}',
-    ].join(' · ');
-    return GroupRow(
-      icon: CupertinoIcons.bag_fill,
-      iconColor: s.isCancelled
-          ? kSkippedStageColor
-          : sectionColor(AppSection.sales),
+    return RecordTile(
+      leading: IconBadge(
+        icon: CupertinoIcons.bag_fill,
+        size: 38,
+        color: s.isCancelled
+            ? kSkippedStageColor
+            : sectionColor(AppSection.sales),
+      ),
       title: s.clientName ?? SalesStrings.noClient,
-      subtitle: money.isEmpty ? sub : '$sub\n$money',
-      value: formatSum(s.totalUzs),
-      valueColor: s.isCancelled
-          ? muted
-          : ((s.profitUzs ?? 0) < 0 ? theme.colorScheme.error : null),
+      subtitle: [
+        _date(s.date),
+        if (s.totalQty > 0) SalesStrings.pcs(s.totalQty),
+      ].join(' · '),
+      badge: s.isCancelled ? const _CancelledPill() : null,
+      muted: s.isCancelled,
+      lines: _sums(context, s),
       onTap: onTap,
       onLongPress: onLongPress,
     );
   }
+}
+
+class _CancelledPill extends StatelessWidget {
+  const _CancelledPill();
+
+  @override
+  Widget build(BuildContext context) =>
+      Pill(SalesStrings.saleCancelled, color: context.appPalette.danger);
+}
+
+/// Jami va (Boshliqqa) tannarx, foyda. Bekor qilingan sotuvda kulrang.
+List<Widget> _sums(BuildContext context, Sale s) {
+  final p = context.appPalette;
+  final off = s.isCancelled ? p.muted : null;
+  return [
+    ValueLine(
+      SalesStrings.total,
+      formatSum(s.totalUzs),
+      strong: true,
+      color: off,
+    ),
+    if (s.costUzs != null)
+      ValueLine(SalesStrings.cost, formatSum(s.costUzs!), color: off),
+    if (s.profitUzs != null)
+      ValueLine(
+        s.profitUzs! < 0 ? SalesStrings.loss : SalesStrings.profit,
+        formatSum(s.profitUzs!.abs()),
+        color: off ?? context.inkOf(s.profitUzs! < 0 ? p.danger : p.success),
+      ),
+  ];
 }
 
 /// Sotuv tafsiloti: mahsulotlar, jami, (Boshliqqa) tannarx va foyda.
@@ -177,85 +203,88 @@ class SaleDetailScreen extends ConsumerWidget {
           onRefresh: () => ref.refresh(saleDetailProvider(saleId).future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              ListTile(
-                title: Text(
-                  s.clientName ?? SalesStrings.noClient,
-                  style: theme.textTheme.titleLarge,
-                ),
-                subtitle: Text(
-                  [
-                    _date(s.date),
-                    if (s.isCancelled) SalesStrings.saleCancelled,
-                    if ((s.note ?? '').isNotEmpty) s.note!,
-                  ].join(' · '),
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      s.clientName ?? SalesStrings.noClient,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    if (s.isCancelled)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _CancelledPill(),
+                        ),
+                      ),
+                    ValueLine('Sana', _date(s.date)),
+                    if ((s.note ?? '').isNotEmpty)
+                      Text(
+                        '${SalesStrings.note}: ${s.note}',
+                        style: TextStyle(
+                          fontSize: AppFont.body,
+                          color: context.appPalette.muted,
+                        ),
+                      ),
+                    const Divider(height: AppSpace.xl),
+                    ..._sums(context, s),
+                  ],
                 ),
               ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(
-                  SalesStrings.items,
-                  style: theme.textTheme.titleSmall,
-                ),
+              const SizedBox(height: AppSpace.xl),
+              GroupSection(
+                title: SalesStrings.items,
+                children: [
+                  for (final i in s.items)
+                    RecordTile(
+                      title: ref.watch(modelLabelProvider)(
+                        i.modelId,
+                        i.modelName ?? '#${i.modelId}',
+                      ),
+                      subtitle: _itemNote(i, filials),
+                      lines: [
+                        ValueLine(
+                          unbroken(
+                            '${SalesStrings.pcs(i.qty)} × '
+                            '${formatMoney(i.price, i.currency)}',
+                          ),
+                          formatSum(i.amountUzs),
+                        ),
+                        if (i.profitUzs != null)
+                          ValueLine(
+                            i.profitUzs! < 0
+                                ? SalesStrings.loss
+                                : SalesStrings.profit,
+                            formatSum(i.profitUzs!.abs()),
+                            color: context.inkOf(
+                              i.profitUzs! < 0
+                                  ? context.appPalette.danger
+                                  : context.appPalette.success,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
               ),
-              for (final i in s.items)
-                ListTile(
-                  title: Text(i.modelName ?? '#${i.modelId}'),
-                  subtitle: Text(
-                    [
-                      '${SalesStrings.pcs(i.qty)} × ${formatMoney(i.price, i.currency)}',
-                      if (filials[i.filialId] != null) filials[i.filialId]!,
-                      if (i.currency.toUpperCase() == 'USD' && i.rate != null)
-                        '${SalesStrings.rate}: ${formatMoney(i.rate!, 'UZS')}',
-                      if (i.profitUzs != null)
-                        '${SalesStrings.profit}: ${formatSum(i.profitUzs!)}',
-                    ].join(' · '),
-                  ),
-                  trailing: Text(formatSum(i.amountUzs)),
-                ),
-              const Divider(height: 1),
-              _SumRow(label: SalesStrings.total, value: s.totalUzs, bold: true),
-              if (s.costUzs != null)
-                _SumRow(label: SalesStrings.cost, value: s.costUzs!),
-              if (s.profitUzs != null)
-                _SumRow(label: SalesStrings.profit, value: s.profitUzs!),
             ],
           ),
         ),
       ),
     );
   }
-}
 
-class _SumRow extends StatelessWidget {
-  const _SumRow({required this.label, required this.value, this.bold = false});
-
-  final String label;
-  final int value;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = bold
-        ? theme.textTheme.titleMedium
-        : theme.textTheme.bodyLarge;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          Text(
-            formatSum(value),
-            style: style?.copyWith(
-              color: value < 0 ? theme.colorScheme.error : null,
-            ),
-          ),
-        ],
-      ),
-    );
+  /// "1-filial · Kurs: 12 650 so'm"; aytadigan gap bo'lmasa `null`.
+  String? _itemNote(SaleItem i, Map<int, String> filials) {
+    final text = [
+      if (filials[i.filialId] != null) filials[i.filialId]!,
+      if (i.currency.toUpperCase() == 'USD' && i.rate != null)
+        '${SalesStrings.rate}: ${formatMoney(i.rate!, 'UZS')}',
+    ].join(' · ');
+    return text.isEmpty ? null : text;
   }
 }
 

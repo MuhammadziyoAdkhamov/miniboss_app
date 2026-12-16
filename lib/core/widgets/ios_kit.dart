@@ -9,6 +9,188 @@ import '../../theme/tokens.dart';
 
 bool isWide(BuildContext c) => MediaQuery.sizeOf(c).width >= 720;
 
+final _digitGap = RegExp(r'(?<=\d) (?=\d)');
+final _unitGap = RegExp(r"(?<=\d) (?=(so'm|dona|kg|ta|mln)\b)");
+
+/// Son va birligi qator oxirida bo'linmasin: "51 650 / 000 so'm" emas,
+/// butunicha keyingi qatorga o'tadi.
+String unbroken(String s) => s
+    .replaceAll(_digitGap, '\u00A0')
+    .replaceAll(_unitGap, '\u00A0')
+    .replaceAll('-filial', '\u2011filial');
+
+/// Yorliq chapda, qiymat o'ngda: summa va dona qatorlari uchun yagona
+/// ko'rinish. Sig'masa qiymat kichrayadi, yorliq so'z bo'yicha ko'chadi.
+class ValueLine extends StatelessWidget {
+  const ValueLine(
+    this.label,
+    this.value, {
+    super.key,
+    this.color,
+    this.strong = false,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  /// Natija qatori: katta va qalin.
+  final bool strong;
+
+  /// Berilsa qiymat bosiladi (ko'k va strelka bilan).
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final row = LayoutBuilder(
+      builder: (context, c) => Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: strong ? AppFont.bodyLarge : AppFont.body,
+                fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
+                color: strong ? p.text : p.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: c.maxWidth * 0.62),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: strong ? AppFont.titleLarge : AppFont.bodyLarge,
+                  fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+                  color: color ?? (onTap == null ? p.text : p.accent),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          if (onTap != null)
+            Icon(
+              CupertinoIcons.chevron_forward,
+              size: AppIcon.sm,
+              color: p.accent,
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        child: row,
+      );
+    }
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTap),
+        child: Align(child: row),
+      ),
+    );
+  }
+}
+
+/// Bitta yozuv (sotuv, xomashyo, zaxira): nom, izoh va ostida yorliqli
+/// qiymatlar.
+class RecordTile extends StatelessWidget {
+  const RecordTile({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.leading,
+    this.badge,
+    this.lines = const [],
+    this.onTap,
+    this.onLongPress,
+    this.muted = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? leading;
+
+  /// Holat belgisi (masalan, "Bekor qilingan").
+  final Widget? badge;
+  final List<Widget> lines;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// Kuchini yo'qotgan yozuv: nom ham kulrang.
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final badge = this.badge;
+    final leading = this.leading;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress == null
+          ? null
+          : () {
+              HapticFeedback.mediumImpact();
+              onLongPress!();
+            },
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (leading != null) ...[
+                  leading,
+                  const SizedBox(width: AppSpace.md),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        unbroken(title),
+                        style: TextStyle(
+                          fontSize: AppFont.title,
+                          fontWeight: FontWeight.w600,
+                          color: muted ? p.muted : p.text,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          unbroken(subtitle!),
+                          style: TextStyle(
+                            fontSize: AppFont.label,
+                            color: p.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (badge != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: Align(alignment: Alignment.centerLeft, child: badge),
+              ),
+            if (lines.isNotEmpty) const SizedBox(height: AppSpace.sm),
+            ...lines,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 enum AppButtonKind { primary, secondary, text, danger }
 
 /// Yagona tugma: asosiy (to'q), ikkilamchi (oq), matnli va qizil (o'chirish).
@@ -399,7 +581,7 @@ class Pill extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                color: color,
+                color: context.inkOf(color),
                 fontWeight: FontWeight.w600,
                 fontSize: AppFont.label,
               ),
@@ -418,11 +600,11 @@ class ProgressLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(AppRadius.xs),
+    borderRadius: BorderRadius.circular(AppRadius.sm),
     child: LinearProgressIndicator(
       value: (percent / 100).clamp(0, 1),
-      minHeight: 6,
-      backgroundColor: context.appPalette.surface2,
+      minHeight: 10,
+      backgroundColor: context.appPalette.fill,
       color: color ?? context.appPalette.accent,
     ),
   );
@@ -1034,6 +1216,27 @@ class GroupRow extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
+  static const _valueStyle = TextStyle(
+    fontSize: AppFont.titleLarge,
+    fontWeight: FontWeight.w700,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  double _valueWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: DefaultTextStyle.of(context).style.merge(_valueStyle),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final iconColor = this.iconColor ?? context.appPalette.accent;
@@ -1055,93 +1258,106 @@ class GroupRow extends StatelessWidget {
             AppSpace.md,
             AppSpace.md,
           ),
-          // Qiymat qator kengligining ko'pi bilan 55% ini oladi: katta son va
-          // katta shriftda kichrayadi (toshib ketmaydi), nom ustuvor qoladi.
+          // Nom ustuvor: qiymat qisqa bo'lsa o'ngda, uzun bo'lsa nom ostida.
           child: LayoutBuilder(
-            builder: (context, box) => Row(
-              children: [
-                if (icon != null) ...[
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      IconBadge(icon: icon!, color: iconColor, size: 38),
-                      if (badge > 0)
-                        Positioned(
-                          top: -6,
-                          right: -6,
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 22),
-                            height: 22,
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: context.appPalette.danger,
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: Text(
-                              '$badge',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: AppFont.caption,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: AppSpace.lg),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: AppFont.title,
-                          fontWeight: FontWeight.w500,
-                          color: context.appPalette.text,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.xxs),
-                          child: Text(
-                            subtitle!,
-                            style: TextStyle(
-                              fontSize: AppFont.label,
-                              color: context.appPalette.muted,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (value != null) ...[
-                  const SizedBox(width: AppSpace.md),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
-                    child: FittedBox(
+            builder: (context, box) {
+              // Uzun summa nomni siqib qo'ymasin: sig'masa nom ostiga tushadi.
+              final below =
+                  value != null && _valueWidth(context) > box.maxWidth * 0.42;
+              final valueText = value == null
+                  ? null
+                  : FittedBox(
                       fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
+                      alignment: below
+                          ? Alignment.centerLeft
+                          : Alignment.centerRight,
                       child: Text(
                         value!,
                         maxLines: 1,
-                        style: TextStyle(
-                          fontSize: AppFont.titleLarge,
-                          fontWeight: FontWeight.w700,
-                          color: valueColor,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                        style: _valueStyle.copyWith(color: valueColor),
                       ),
+                    );
+              return Row(
+                children: [
+                  if (icon != null) ...[
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconBadge(icon: icon!, color: iconColor, size: 38),
+                        if (badge > 0)
+                          Positioned(
+                            top: -6,
+                            right: -6,
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 22),
+                              height: 22,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: context.appPalette.danger,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
+                              ),
+                              child: Text(
+                                '$badge',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: AppFont.caption,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: AppSpace.lg),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          unbroken(title),
+                          style: TextStyle(
+                            fontSize: AppFont.title,
+                            fontWeight: FontWeight.w500,
+                            color: context.appPalette.text,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.xxs),
+                            child: Text(
+                              unbroken(subtitle!),
+                              style: TextStyle(
+                                fontSize: AppFont.label,
+                                color: context.appPalette.muted,
+                              ),
+                            ),
+                          ),
+                        if (below && valueText != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.xs),
+                            child: valueText,
+                          ),
+                      ],
                     ),
                   ),
+                  if (!below && valueText != null) ...[
+                    const SizedBox(width: AppSpace.md),
+                    valueText,
+                  ],
+                  const SizedBox(width: AppSpace.xs),
                 ],
-                const SizedBox(width: AppSpace.xs),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

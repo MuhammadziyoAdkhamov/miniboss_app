@@ -22,7 +22,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "uz.miniboss.app"
+        applicationId = "uz.miniboss.app.yangi"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
@@ -12,10 +13,13 @@ import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/banners.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
+import '../../../core/widgets/ios_kit.dart' show Pill, ValueLine, unbroken;
 import '../../../core/widgets/paged_list.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../../models/domain/garment_model.dart';
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
@@ -49,10 +53,16 @@ class BatchDetailScreen extends ConsumerWidget {
     final b = value.value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          b == null
-              ? l.sectionProduction
-              : batchLabel(l, b.modelName, b.createdAt),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            b == null
+                ? l.sectionProduction
+                : b.modelName == null
+                ? l.batchNewCut
+                : ref.watch(modelLabelProvider)(b.modelId, b.modelName!),
+          ),
         ),
         actions: [
           if (b != null && !readOnly)
@@ -303,54 +313,56 @@ class _Header extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    b.modelName ?? l.batchNoModel,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: b.modelName == null
-                          ? theme.colorScheme.error
-                          : null,
-                    ),
+            // Model nomi ekran sarlavhasida turibdi, bu yerda takrorlanmaydi.
+            if (b.modelName == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: Text(
+                  l.batchNoModel,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: theme.colorScheme.error,
                   ),
                 ),
-                Chip(
-                  label: Text(
-                    b.isDone
-                        ? l.batchStatusDone
-                        : ((b.cutQty ?? 0) == 0
-                              ? l.batchStatusCutting
-                              : l.batchStatusProgress),
-                  ),
-                ),
-              ],
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Pill(
+                b.isDone
+                    ? l.batchStatusDone
+                    : ((b.cutQty ?? 0) == 0
+                          ? l.batchStatusCutting
+                          : l.batchStatusProgress),
+                color: b.isDone
+                    ? context.appPalette.success
+                    : context.appPalette.accent,
+              ),
             ),
-            const SizedBox(height: 8),
-            _kv(
-              theme,
+            const SizedBox(height: AppSpace.sm),
+            ValueLine(
               l.batchCut,
               b.cutQty == null ? '—' : l.qtyPcs(groupDigits(b.cutQty!)),
+              strong: true,
             ),
-            _kv(theme, l.batchKg, formatKg(b.totalKg)),
-            _kv(
-              theme,
+            ValueLine(l.batchKg, formatKg(b.totalKg)),
+            ValueLine(
               l.commonDate,
               formatDate(
                 parseApiDate(b.createdAt)?.toLocal() ?? DateTime.now(),
               ),
             ),
             for (final m in b.materials)
-              _kv(
-                theme,
+              ValueLine(
                 '${m.name}${m.color == null ? '' : ', ${m.color}'}',
                 formatKg(m.kg),
               ),
             if ((b.note ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(b.note!, style: theme.textTheme.bodyMedium),
+              Text(
+                '${l.commonNote}: ${b.note}',
+                style: theme.textTheme.bodyLarge,
+              ),
             ],
           ],
         ),
@@ -358,16 +370,6 @@ class _Header extends StatelessWidget {
     );
   }
 }
-
-Widget _kv(ThemeData theme, String k, String v) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 4),
-  child: Row(
-    children: [
-      Expanded(child: Text(k, style: theme.textTheme.bodyLarge)),
-      Text(v, style: theme.textTheme.titleMedium),
-    ],
-  ),
-);
 
 class _StageCard extends ConsumerWidget {
   const _StageCard({
@@ -443,7 +445,12 @@ class _StageCard extends ConsumerWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  _num(theme, l.stageDone, st?.done ?? 0, stage.color),
+                  _num(
+                    theme,
+                    l.stageDone,
+                    st?.done ?? 0,
+                    context.inkOf(stage.color),
+                  ),
                   if (stage != Stage.bichuv)
                     _num(
                       theme,
@@ -532,12 +539,17 @@ class _StageCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: theme.textTheme.bodyMedium),
-        Text(
-          groupDigits(v),
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w700,
-            color: color,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            groupDigits(v),
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: AppFont.headlineLarge,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ),
       ],
@@ -563,18 +575,17 @@ class _CostCard extends StatelessWidget {
           children: [
             Text(l.costTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            _kv(theme, l.costMaterialUnit, formatSum(cost.materialUnitUzs)),
+            ValueLine(l.costMaterialUnit, formatSum(cost.materialUnitUzs)),
             for (final s in cost.stages)
-              _kv(theme, s.name, formatSum(s.unitUzs)),
-            _kv(theme, l.costWagesUnit, formatSum(cost.wagesUnitUzs)),
-            _kv(theme, l.costOverheadUnit, formatSum(cost.overheadUnitUzs)),
+              ValueLine(s.name, formatSum(s.unitUzs)),
+            ValueLine(l.costWagesUnit, formatSum(cost.wagesUnitUzs)),
+            ValueLine(l.costOverheadUnit, formatSum(cost.overheadUnitUzs)),
             const Divider(),
-            _kv(theme, l.costUnit, formatSum(cost.unitCostUzs)),
-            const SizedBox(height: 4),
-            _kv(theme, l.costProduced, l.qtyPcs(groupDigits(cost.producedQty))),
-            _kv(theme, l.costSold, l.qtyPcs(groupDigits(cost.soldQty))),
-            _kv(
-              theme,
+            ValueLine(l.costUnit, formatSum(cost.unitCostUzs), strong: true),
+            const Divider(),
+            ValueLine(l.costProduced, l.qtyPcs(groupDigits(cost.producedQty))),
+            ValueLine(l.costSold, l.qtyPcs(groupDigits(cost.soldQty))),
+            ValueLine(
               l.costAvailable,
               l.qtyPcs(groupDigits(cost.availableQty)),
             ),
@@ -616,11 +627,16 @@ class _History extends ConsumerWidget {
         tile: ListTile(
           leading: StageBadge(w.kind, size: 32),
           title: Text(
-            '${w.workerName ?? '#${w.workerId}'} · ${l.qtyPcs(groupDigits(w.qty))}',
+            unbroken(
+              '${w.workerName ?? '#${w.workerId}'} · '
+              '${l.qtyPcs(groupDigits(w.qty))}',
+            ),
           ),
           subtitle: Text(
-            '${w.kind.title} · ${formatDate(DateTime.parse(w.date))} · '
-            '${groupDigits(w.qty)} × ${groupDigits(w.rateUzs)} = ${formatSum(w.amountUzs)}',
+            unbroken(
+              '${w.kind.title} · ${formatDate(DateTime.parse(w.date))}\n'
+              '${formatSum(w.amountUzs)}',
+            ),
           ),
           onLongPress: readOnly
               ? null

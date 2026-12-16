@@ -7,11 +7,16 @@ import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
+import '../../../core/widgets/ios_kit.dart'
+    show AppCard, GroupRow, GroupSection;
 import '../../../core/widgets/paged_list.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
+import '../../../theme/tokens.dart';
 import '../data/payroll_providers.dart';
+import '../domain/pay_half.dart';
 import '../domain/payroll.dart';
 import '../payroll_strings.dart';
 import 'payroll_forms.dart';
@@ -29,11 +34,15 @@ class PayrollDetailScreen extends ConsumerStatefulWidget {
     required this.workerId,
     required this.name,
     required this.month,
+    this.half,
   });
 
   final int workerId;
   final String name;
   final DateTime month;
+
+  /// Berilmasa — bugungi 15 kunlik davr (o'tgan oyda butun oy).
+  final PayHalf? half;
 
   @override
   ConsumerState<PayrollDetailScreen> createState() =>
@@ -42,6 +51,7 @@ class PayrollDetailScreen extends ConsumerStatefulWidget {
 
 class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
   late DateTime _month = widget.month;
+  late PayHalf _half = widget.half ?? PayHalf.forMonth(_month);
 
   Future<void> _openForm(Widget form) async {
     final saved = await Navigator.of(context)
@@ -88,11 +98,17 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
     Future<void> refresh() => ref.refresh(workerPayrollProvider(key).future);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+      appBar: AppBar(
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(widget.name),
+        ),
+      ),
       floatingActionButton: readOnly
           ? null
           : FloatingActionButton.extended(
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.payments_outlined),
               label: const Text(PayrollStrings.actions),
               onPressed: () => showActionsSheet(
                 context,
@@ -109,6 +125,7 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
                     onTap: () => _openForm(
                       PaymentFormScreen(
                         month: _month,
+                        half: _half,
                         workerId: widget.workerId,
                       ),
                     ),
@@ -122,143 +139,154 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
             month: _month,
             onChanged: (m) => setState(() => _month = m),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+            child: HalfSwitcher(
+              month: _month,
+              value: _half,
+              onChanged: (h) => setState(() => _half = h),
+            ),
+          ),
           Expanded(
             child: AsyncBody<WorkerPayroll>(
               value: value,
               onRetry: refresh,
               data: (w) {
                 final s = w.summary;
-                final scheme = Theme.of(context).colorScheme;
+                final p = context.appPalette;
+                final month = apiMonth(_month);
+                bool shown(bool isFirst) =>
+                    _half == PayHalf.full ||
+                    isFirst == (_half == PayHalf.first);
+                final view = payView(s, firstHalfOf(w), _half);
+                final works = [
+                  for (final x in w.works)
+                    if (shown(inFirstHalf(x.date))) x,
+                ];
+                final advances = [
+                  for (final a in w.advances)
+                    if (shown(inFirstHalf(a.date))) a,
+                ];
+                final payments = [
+                  for (final x in w.payments)
+                    if (shown(paidInFirstHalf(x.period, x.date, month))) x,
+                ];
                 return RefreshIndicator(
                   onRefresh: refresh,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 96),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.lg,
+                      AppSpace.md,
+                      AppSpace.lg,
+                      112,
+                    ),
                     children: [
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  StageBadge(s.stage, size: 32),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      '${s.stage.position} · ${l.qtyPcs('${s.qty}')}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
+                      AppCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                StageBadge(s.stage, size: 40),
+                                const SizedBox(width: AppSpace.md),
+                                Expanded(
+                                  child: Text(
+                                    '${s.stage.position} · '
+                                    '${l.qtyPcs(groupDigits(view.row.qty))}',
+                                    style: TextStyle(
+                                      fontSize: AppFont.bodyLarge,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.text,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 18,
-                                runSpacing: 6,
-                                children: [
-                                  MoneyCell(
-                                    PayrollStrings.opening,
-                                    s.openingUzs,
-                                  ),
-                                  MoneyCell(PayrollStrings.earned, s.earnedUzs),
-                                  MoneyCell(
-                                    PayrollStrings.advances,
-                                    s.advancesUzs,
-                                  ),
-                                  MoneyCell(PayrollStrings.paid, s.paidUzs),
-                                  MoneyCell(
-                                    PayrollStrings.closing,
-                                    s.closingUzs,
-                                    highlight: true,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpace.sm),
+                            PayLines(view: view, half: _half),
+                          ],
                         ),
                       ),
-                      const SectionHeader(PayrollStrings.works),
-                      if (w.works.isEmpty)
-                        const _EmptyLine(PayrollStrings.noWorks)
-                      else
-                        for (final x in w.works) _WorkTile(x),
-                      const SectionHeader(PayrollStrings.advancesList),
-                      if (w.advances.isEmpty)
-                        const _EmptyLine(PayrollStrings.noAdvances)
-                      else
-                        for (final a in w.advances)
-                          ListTile(
-                            leading: Icon(
-                              Icons.payments_outlined,
-                              color: scheme.primary,
-                            ),
-                            title: Text(formatSum(a.amountUzs)),
-                            subtitle: Text(
-                              [
-                                _date(a.date),
-                                if ((a.note ?? '').isNotEmpty) a.note!,
+                      const SizedBox(height: AppSpace.xl),
+                      GroupSection(
+                        title: PayrollStrings.paymentsList,
+                        children: [
+                          if (payments.isEmpty)
+                            const _EmptyLine(PayrollStrings.noPayments),
+                          for (final x in payments)
+                            GroupRow(
+                              icon: Icons.account_balance_wallet_outlined,
+                              iconColor: AppColors.green,
+                              title: _date(x.date),
+                              subtitle: [
+                                '${_period(x.period)} uchun',
+                                if ((x.note ?? '').isNotEmpty) x.note!,
                               ].join(' · '),
-                            ),
-                            onLongPress: readOnly
-                                ? null
-                                : () => showActionsSheet(
-                                    context,
-                                    title: formatSum(a.amountUzs),
-                                    actions: [
-                                      LongPressAction(
-                                        label: l.commonEdit,
-                                        icon: Icons.edit_outlined,
-                                        onTap: () => _openForm(
-                                          AdvanceFormScreen(advance: a),
+                              value: formatSum(x.amountUzs),
+                              onLongPress: readOnly
+                                  ? null
+                                  : () => showActionsSheet(
+                                      context,
+                                      title: formatSum(x.amountUzs),
+                                      actions: [
+                                        LongPressAction(
+                                          label: l.commonDelete,
+                                          icon: Icons.delete_outline,
+                                          destructive: true,
+                                          onTap: () => _deletePayment(x),
                                         ),
-                                      ),
-                                      LongPressAction(
-                                        label: l.commonDelete,
-                                        icon: Icons.delete_outline,
-                                        destructive: true,
-                                        onTap: () => _deleteAdvance(a),
-                                      ),
-                                    ],
-                                  ),
-                          ),
-                      const SectionHeader(PayrollStrings.paymentsList),
-                      if (w.payments.isEmpty)
-                        const _EmptyLine(PayrollStrings.noPayments)
-                      else
-                        for (final p in w.payments)
-                          ListTile(
-                            leading: Icon(
-                              Icons.account_balance_wallet_outlined,
-                              color: scheme.primary,
+                                      ],
+                                    ),
                             ),
-                            title: Text(formatSum(p.amountUzs)),
-                            subtitle: Text(
-                              [
-                                _date(p.date),
-                                '${PayrollStrings.month}: ${_period(p.period)}',
-                                if ((p.note ?? '').isNotEmpty) p.note!,
-                              ].join(' · '),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.xl),
+                      GroupSection(
+                        title: PayrollStrings.advancesList,
+                        children: [
+                          if (advances.isEmpty)
+                            const _EmptyLine(PayrollStrings.noAdvances),
+                          for (final a in advances)
+                            GroupRow(
+                              icon: Icons.payments_outlined,
+                              iconColor: AppColors.orange,
+                              title: _date(a.date),
+                              subtitle: (a.note ?? '').isEmpty ? null : a.note,
+                              value: formatSum(a.amountUzs),
+                              onLongPress: readOnly
+                                  ? null
+                                  : () => showActionsSheet(
+                                      context,
+                                      title: formatSum(a.amountUzs),
+                                      actions: [
+                                        LongPressAction(
+                                          label: l.commonEdit,
+                                          icon: Icons.edit_outlined,
+                                          onTap: () => _openForm(
+                                            AdvanceFormScreen(advance: a),
+                                          ),
+                                        ),
+                                        LongPressAction(
+                                          label: l.commonDelete,
+                                          icon: Icons.delete_outline,
+                                          destructive: true,
+                                          onTap: () => _deleteAdvance(a),
+                                        ),
+                                      ],
+                                    ),
                             ),
-                            onLongPress: readOnly
-                                ? null
-                                : () => showActionsSheet(
-                                    context,
-                                    title: formatSum(p.amountUzs),
-                                    actions: [
-                                      LongPressAction(
-                                        label: l.commonDelete,
-                                        icon: Icons.delete_outline,
-                                        destructive: true,
-                                        onTap: () => _deletePayment(p),
-                                      ),
-                                    ],
-                                  ),
-                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.xl),
+                      GroupSection(
+                        title: PayrollStrings.works,
+                        children: [
+                          if (works.isEmpty)
+                            const _EmptyLine(PayrollStrings.noWorks),
+                          for (final x in works) _workRow(x, s.stage),
+                        ],
+                      ),
                     ],
                   ),
                 );
@@ -283,41 +311,32 @@ class _EmptyLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-    child: Text(
-      text,
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    padding: const EdgeInsets.all(AppSpace.lg),
+    child: SizedBox(
+      width: double.infinity,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: AppFont.body,
+          color: context.appPalette.muted,
+        ),
+      ),
     ),
   );
 }
 
-/// Ish qatori: sana, model, bosqich, dona × stavka, summa.
-class _WorkTile extends StatelessWidget {
-  const _WorkTile(this.w);
-
-  final WorkLine w;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppL10n.of(context);
-    final stage = Stage.parse(w.stage);
-    return ListTile(
-      leading: StageBadge(stage, size: 36),
-      title: Text((w.modelName ?? '').isEmpty ? '—' : w.modelName!),
-      subtitle: Text(
-        [
-          _date(w.date),
-          w.stageName.isEmpty ? stage.title : w.stageName,
-          '${l.qtyPcs('${w.qty}')} × ${formatSum(w.rateUzs)}',
-        ].join(' · '),
-      ),
-      trailing: Text(
-        formatSum(w.amountUzs),
-        style: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
+/// Ish qatori: model, sana, dona × stavka, summa. Bo'lim nomi faqat
+/// hodimning o'z bo'limidan boshqa bo'lsa yoziladi.
+Widget _workRow(WorkLine w, Stage own) {
+  final stage = Stage.parse(w.stage);
+  return GroupRow(
+    icon: stage.icon,
+    iconColor: stage.color,
+    title: (w.modelName ?? '').isEmpty ? '—' : w.modelName!,
+    subtitle: [
+      [_date(w.date), if (stage != own) stage.title].join(' · '),
+      '${groupDigits(w.qty)} dona × ${formatSum(w.rateUzs)}',
+    ].join('\n'),
+    value: formatSum(w.amountUzs),
+  );
 }

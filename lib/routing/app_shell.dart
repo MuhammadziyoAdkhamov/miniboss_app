@@ -43,13 +43,13 @@ class AppShell extends ConsumerWidget {
             cur != null &&
             menuFor(user.role).more.contains(cur) &&
             location == cur.path;
-        final fromWarehouse =
-            cur != null &&
-            AppSection.warehouseChildren.contains(cur) &&
-            location == cur.path;
+        // Pul yoki Ombor ichidan — avval o'sha ro'yxatga.
+        final parent = cur == null || location != cur.path
+            ? null
+            : parentOf(user.role, cur);
         context.go(
-          fromWarehouse
-              ? AppSection.warehouse.path
+          parent != null
+              ? parent.path
               : fromMore
               ? '/more'
               : home,
@@ -63,16 +63,13 @@ class AppShell extends ConsumerWidget {
     final l = AppL10n.of(context);
     final menu = menuFor(user.role);
     final current = sectionForLocation(location);
+    final parent = current == null ? null : parentOf(user.role, current);
     final isMore = location.startsWith('/more');
 
     if (isWide(context)) {
       final items = [...menu.all, AppSection.profile];
       var index = current == null ? -1 : items.indexOf(current);
-      if (index < 0 &&
-          current != null &&
-          AppSection.warehouseChildren.contains(current)) {
-        index = items.indexOf(AppSection.warehouse);
-      }
+      if (index < 0 && parent != null) index = items.indexOf(parent);
       return Scaffold(
         body: Row(
           children: [
@@ -111,11 +108,7 @@ class AppShell extends ConsumerWidget {
     final hasMore = menu.more.isNotEmpty;
     final primary = menu.primary;
     var index = current == null ? -1 : primary.indexOf(current);
-    if (index < 0 &&
-        current != null &&
-        AppSection.warehouseChildren.contains(current)) {
-      index = primary.indexOf(AppSection.warehouse);
-    }
+    if (index < 0 && parent != null) index = primary.indexOf(parent);
     if (index < 0 && hasMore && (isMore || current != null)) {
       index = primary.length;
     }
@@ -192,8 +185,8 @@ class SectionScaffold extends ConsumerWidget {
             !isWide(context) &&
             !menu.primary.contains(section) &&
             section != homeFor(user!.role)
-        ? (AppSection.warehouseChildren.contains(section)
-              ? AppSection.warehouse.path
+        ? (parentOf(user.role, section) != null
+              ? parentOf(user.role, section)!.path
               : menu.more.contains(section)
               ? '/more'
               : homeFor(user.role).path)
@@ -208,6 +201,7 @@ class SectionScaffold extends ConsumerWidget {
                 onPressed: () => context.go(back),
               ),
         automaticallyImplyLeading: back == null,
+        titleSpacing: back == null ? null : 0,
         title: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -217,7 +211,8 @@ class SectionScaffold extends ConsumerWidget {
         actions: [
           ...actions,
           if (pick) const FilialPicker(),
-          if (section != AppSection.profile)
+          // Ichki bo'limda joy sarlavhaga: profil "Yana" ro'yxatida bor.
+          if (section != AppSection.profile && back == null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Semantics(

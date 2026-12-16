@@ -42,7 +42,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     outline: Color(0xFFD1D1D6),
     accent: Color(0xFF007AFF),
     text: Color(0xFF000000),
-    muted: Color(0xFF8A8A8E),
+    muted: Color(0xFF6C6C70),
     chevron: Color(0xFFC4C4C7),
     danger: Color(0xFFFF3B30),
     success: Color(0xFF34C759),
@@ -143,6 +143,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
 extension AppPaletteContext on BuildContext {
   AppPalette get appPalette =>
       Theme.of(this).extension<AppPalette>() ?? AppPalette.light;
+
+  /// Rangli yozuv uchun tus: yorug' fonda to'qroq (yashil, sariq ham
+  /// o'qiladi), qorong'i fonda ochroq.
+  Color inkOf(Color color) => Theme.of(this).brightness == Brightness.light
+      ? Color.lerp(color, const Color(0xFF000000), 0.34)!
+      : Color.lerp(color, const Color(0xFFFFFFFF), 0.22)!;
 }
 
 /// iOS tizim ranglari (yorug' rejim).
@@ -154,7 +160,7 @@ abstract final class AppColors {
   static const outline = Color(0xFFD1D1D6);
   static const accent = Color(0xFF007AFF);
   static const text = Color(0xFF000000);
-  static const muted = Color(0xFF8A8A8E);
+  static const muted = Color(0xFF6C6C70);
   static const chevron = Color(0xFFC4C4C7);
   static const danger = Color(0xFFFF3B30);
   static const success = Color(0xFF34C759);
@@ -181,6 +187,9 @@ abstract final class AppColors {
 
   /// Hammasi o'tgan rang plitasi.
   static const deepGreen = Color(0xFF1B6B3A);
+
+  /// So'm qoldig'i kartasi: oq yozuv o'qiladi.
+  static const deepBlue = Color(0xFF0B57B7);
 
   /// Avatar gradienti.
   static const avatarTop = Color(0xFFA5A9B1);
