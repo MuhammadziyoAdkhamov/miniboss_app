@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/money.dart';
+import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
@@ -169,6 +171,9 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
   final _note = TextEditingController();
   int _loadToken = 0;
 
+  /// Tanlangan hodim va oy uchun qoldiq (yuklanmagan bo'lsa null).
+  int? _closing;
+
   @override
   void initState() {
     super.initState();
@@ -193,7 +198,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
           .worker(id, apiMonth(_month));
       if (!mounted || token != _loadToken) return;
       final c = w.summary.closingUzs;
-      setState(() => _amount.text = c > 0 ? '$c' : '');
+      setState(() {
+        _closing = c;
+        _amount.text = c > 0 ? '$c' : '';
+      });
     } catch (_) {
       // Standart summa shart emas: foydalanuvchi o'zi kiritadi.
     }
@@ -202,6 +210,22 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
   Future<void> _save() async {
     final repo = ref.read(payrollRepositoryProvider).payments;
     final note = _note.text.trim();
+    // Qoldiqdan ko'p berilsa — xato bosilgan bo'lishi mumkin, so'raymiz.
+    final amount = parseIntInput(_amount.text) ?? 0;
+    final closing = _closing;
+    if (closing != null && amount > closing && amount > 0) {
+      final go = await confirmAction(
+        context,
+        title: "Qoldiqdan ko'p",
+        body:
+            'Qoldiq: ${formatSum(closing)}.\n'
+            'Berilmoqda: ${formatSum(amount)}.\n'
+            'Ortig\'i qarz bo\'lib qoladi. Davom etilsinmi?',
+        confirmLabel: 'Berish',
+        destructive: true,
+      );
+      if (!go || !mounted) return;
+    }
     SalaryPayment? saved;
     final ok = await runSave(
       (key) async => saved = await repo.create({
@@ -232,7 +256,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
           fixed: widget.workerId != null,
           serverError: err('worker_id'),
           onChanged: (v) {
-            setState(() => _worker = v);
+            setState(() {
+              _worker = v;
+              _closing = null;
+            });
             _loadDefault();
           },
         ),
@@ -248,7 +275,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen>
               month: _month,
               card: false,
               onChanged: (m) {
-                setState(() => _month = m);
+                setState(() {
+                  _month = m;
+                  _closing = null;
+                });
                 _loadDefault();
               },
             ),

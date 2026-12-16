@@ -138,6 +138,10 @@ Kerak: `head_manager` o'z filiali (1) uchun xomashyo, xarajat, ombor yozuvlari v
 
 Ruxsat berilgach ilovada `lib/core/auth/permissions.dart` ichidagi `kManagersWideAccess` ni `true` qilish yetadi.
 
+## 10. Sotuv va sotuvchidagi tovar
+
+`POST /sales` tovarni filial omboridan ayiradi, sotuvchiga berilgan (handover) tovardan emas. Sotuvchiga berib, keyin sotilsa, bir mahsulot ikki marta ayiriladi. Sotuv sotuvchi zaxirasidan ayirilishi kerak.
+
 ---
 
 Savollar bo'lsa, ilova tomonidagi kod joylari yuqorida ko'rsatilgan fayllarda.
