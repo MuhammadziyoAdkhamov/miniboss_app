@@ -49,12 +49,13 @@ class RoleMenu {
 RoleMenu menuFor(Role role) => switch (role) {
   Role.boss => const RoleMenu(
     primary: [
-      AppSection.stats,
+      AppSection.home,
       AppSection.production,
-      AppSection.warehouse,
       AppSection.sales,
+      AppSection.stats,
     ],
     more: [
+      AppSection.warehouse,
       AppSection.workers,
       AppSection.models,
       AppSection.payroll,
@@ -105,9 +106,9 @@ RoleMenu menuFor(Role role) => switch (role) {
   ),
 };
 
-/// Rolning bosh sahifasi: Boshliq uchun Statistika.
-AppSection homeFor(Role role) =>
-    role == Role.boss ? AppSection.stats : AppSection.home;
+/// Rolning bosh sahifasi: hamma rol uchun "Asosiy" (Boshliqda — umumiy
+/// ko'rsatkichlar paneli).
+AppSection homeFor(Role role) => AppSection.home;
 
 /// Rol shu bo'limga kira oladimi.
 bool canAccess(Role role, AppSection section) {

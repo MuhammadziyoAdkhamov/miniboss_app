@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/repositories.dart';
 import '../../production/presentation/stage_tiles.dart';
+import 'boss_dashboard.dart';
 import '../../../core/api/dio_client.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
@@ -114,6 +115,13 @@ class HomeScreen extends ConsumerWidget {
     final isManager =
         user != null &&
         (user.role == Role.headManager || user.role == Role.assistantManager);
+    if (user?.role == Role.boss) {
+      return SectionScaffold(
+        section: AppSection.home,
+        title: dayHeading(today()),
+        body: const BossDashboard(),
+      );
+    }
     if (isManager) {
       return SectionScaffold(
         section: AppSection.home,

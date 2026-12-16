@@ -12,8 +12,8 @@ void main() {
       }
     });
 
-    test('Boshliq bosh ekrani — Statistika, qolganlar — Bosh ekran', () {
-      expect(homeFor(Role.boss), AppSection.stats);
+    test('Hamma rolning bosh ekrani — Asosiy', () {
+      expect(homeFor(Role.boss), AppSection.home);
       for (final r in Role.values.where((r) => r != Role.boss)) {
         expect(homeFor(r), AppSection.home);
       }

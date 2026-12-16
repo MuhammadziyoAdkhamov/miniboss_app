@@ -47,7 +47,7 @@ void main() {
       for (final r in Role.values) {
         expect(canAccess(r, AppSection.profile), isTrue);
       }
-      expect(homeFor(Role.boss), AppSection.stats);
+      expect(homeFor(Role.boss), AppSection.home);
       expect(homeFor(Role.seller), AppSection.home);
     });
 
@@ -141,7 +141,7 @@ void main() {
       );
       expect(
         redirectFor(session: AsyncData(user(Role.boss)), location: '/login'),
-        '/stats',
+        '/home',
       );
       expect(
         redirectFor(session: AsyncData(user(Role.boss)), location: '/users/5'),
