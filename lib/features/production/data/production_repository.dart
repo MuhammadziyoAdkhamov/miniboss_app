@@ -4,6 +4,7 @@ import '../../../core/api/dio_client.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
+import '../../batches/domain/batch.dart';
 import '../domain/production.dart';
 
 final productionRepositoryProvider = Provider<ProductionRepository>(
@@ -134,6 +135,78 @@ class ProductionRepository {
     return out..sort((a, b) => b.id.compareTo(a.id));
   }
 
+  /// `GET /stage-works`: hamma sahifalar (bittada 500 tadan).
+  Future<List<Map<String, dynamic>>> _works(Map<String, dynamic> q) async {
+    final out = <Map<String, dynamic>>[];
+    for (var page = 1; ; page++) {
+      final json = await api.get<Map<String, dynamic>>(
+        '/stage-works',
+        query: {...q, 'page': page, 'limit': 500},
+      );
+      final items = _list(json['items']);
+      out.addAll(items);
+      final total = (json['total'] as num?)?.toInt() ?? 0;
+      if (items.isEmpty || out.length >= total) return out;
+    }
+  }
+
+  /// Hodimning [from]–[to] kunlarida bajargan ishlari, yangisi birinchi.
+  Future<List<WorkerWork>> workerWorks(
+    int workerId, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final works = await _works({
+      'worker_id': workerId,
+      'from': apiDate(from),
+      'to': apiDate(to),
+    });
+    // Ish yozuvida model nomi yo'q: u bichuvdan olinadi.
+    final ids = {for (final w in works) w['batch_id'] as int}.toList();
+    final batches = <int, Map<String, dynamic>>{};
+    for (var i = 0; i < ids.length; i += 8) {
+      final chunk = await Future.wait([
+        for (final id in ids.skip(i).take(8))
+          api.get<Map<String, dynamic>>('/batches/$id'),
+      ]);
+      for (final b in chunk) {
+        batches[b['id'] as int] = b;
+      }
+    }
+    return [
+      for (final w in works)
+        WorkerWork(
+          work: StageWork.fromJson(w),
+          modelId: batches[w['batch_id']]?['model_id'] as int?,
+          modelName:
+              batches[w['batch_id']]?['model_name'] as String? ??
+              'Model tanlanmagan',
+          next: Stage.tryParse(w['next_stage'] as String?),
+          createdAt: DateTime.tryParse('${w['created_at'] ?? ''}'),
+        ),
+    ];
+  }
+
+  /// Bo'limda shu kuni hisoblangan ish haqi: hodim → so'm.
+  Future<Map<int, int>> stageEarnings(
+    Stage stage, {
+    int? filialId,
+    required DateTime date,
+  }) async {
+    final works = await _works({
+      'stage': stage.api,
+      'filial_id': filialId,
+      'from': apiDate(date),
+      'to': apiDate(date),
+    });
+    final map = <int, int>{};
+    for (final w in works) {
+      final id = w['worker_id'] as int;
+      map[id] = (map[id] ?? 0) + ((w['amount_uzs'] as num?)?.toInt() ?? 0);
+    }
+    return map;
+  }
+
   Future<void> deleteTake(int id) => api.delete<dynamic>('/takes/$id');
 
   // ---- Ombor → sotuvchi ----
@@ -234,9 +307,31 @@ final stageWaitingProvider = FutureProvider.autoDispose
           .waiting(stage, filialId: ref.watch(selectedFilialProvider)),
     );
 
+/// Bo'lim hodimlarining bugungi ish haqi (hodim → so'm).
+final stageEarningsProvider = FutureProvider.autoDispose
+    .family<Map<int, int>, Stage>(
+      (ref, stage) => ref
+          .watch(productionRepositoryProvider)
+          .stageEarnings(
+            stage,
+            filialId: ref.watch(selectedFilialProvider),
+            date: today(),
+          ),
+    );
+
+/// Hodim bajargan ishlar: (hodim, dan, gacha).
+final workerWorksProvider = FutureProvider.autoDispose
+    .family<List<WorkerWork>, (int, DateTime, DateTime)>(
+      (ref, k) => ref
+          .watch(productionRepositoryProvider)
+          .workerWorks(k.$1, from: k.$2, to: k.$3),
+    );
+
 /// Bo'lim o'zgargandan keyin hamma ko'rsatkichlarni yangilash.
 void refreshProduction(WidgetRef ref) {
   ref.invalidate(stageSummariesProvider);
   ref.invalidate(stageBoardProvider);
   ref.invalidate(stageWaitingProvider);
+  ref.invalidate(stageEarningsProvider);
+  ref.invalidate(workerWorksProvider);
 }

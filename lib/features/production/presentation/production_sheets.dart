@@ -54,9 +54,15 @@ Future<bool> showStartSheet(
   BuildContext context, {
   required Stage stage,
   required WorkerRow worker,
+  int? modelId,
 }) => _sheet(
   context,
-  _ProdSheet(mode: _Mode.start, stage: stage, worker: worker),
+  _ProdSheet(
+    mode: _Mode.start,
+    stage: stage,
+    worker: worker,
+    modelId: modelId,
+  ),
 );
 
 /// "Bajarildi": hodim tugatgan ish va keyingi bo'lim.

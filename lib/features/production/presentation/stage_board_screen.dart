@@ -5,15 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/api/idempotency.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
-import '../../../core/format/date.dart';
-import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/banners.dart';
-import '../../../core/widgets/failure_text.dart';
 import '../../../theme/stage_style.dart';
 import '../../batches/presentation/new_batch_screen.dart';
 import '../data/production_repository.dart';
@@ -32,8 +28,6 @@ class StageBoardScreen extends ConsumerStatefulWidget {
 }
 
 class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
-  bool _all = false;
-
   Stage get stage => widget.stage;
 
   Future<void> _refresh() async {
@@ -52,25 +46,6 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
     if (id != null && mounted) unawaited(context.push('/batches/$id'));
   }
 
-  Future<void> _startCut(WorkerRow w, CutJob j) async {
-    try {
-      await ref
-          .read(productionRepositoryProvider)
-          .start(
-            stage: Stage.bichuv,
-            workerId: w.workerId,
-            batchId: j.batchId,
-            date: today(),
-            key: newIdempotencyKey(),
-          );
-      if (!mounted) return;
-      showSnack(context, 'Jarayonga o\'tdi');
-      refreshProduction(ref);
-    } catch (e) {
-      if (mounted) showFailure(context, e);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final readOnly = ref.watch(readOnlyProvider(AppSection.production));
@@ -80,6 +55,7 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
         .value
         ?.where((s) => s.stage == stage)
         .firstOrNull;
+    final earned = ref.watch(stageEarningsProvider(stage)).value;
     final isCut = stage == Stage.bichuv;
     return Scaffold(
       appBar: AppBar(
@@ -90,6 +66,7 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
             Flexible(child: Text(stage.title)),
           ],
         ),
+        actions: const [WorkHelpButton()],
       ),
       floatingActionButton: readOnly
           ? null
@@ -122,8 +99,11 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                 value: board,
                 onRetry: _refresh,
                 data: (rows) {
-                  final busy = rows.where((r) => r.hasWork).toList();
-                  final shown = _all ? rows : busy;
+                  // Ishi borlar tepada, ichida ism bo'yicha (server tartibi).
+                  final shown = [
+                    ...rows.where((r) => r.hasWork),
+                    ...rows.where((r) => !r.hasWork),
+                  ];
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
                     children: [
@@ -131,63 +111,34 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                       const SizedBox(height: 16),
                       if (!isCut)
                         _WaitingCard(stage: stage, readOnly: readOnly),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Hodimlar',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                          Text(
-                            'Hammasi',
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
-                          const SizedBox(width: 6),
-                          CupertinoSwitch(
-                            value: _all,
-                            activeTrackColor: stage.color,
-                            onChanged: (v) => setState(() => _all = v),
-                          ),
-                        ],
+                      Text(
+                        'Hodimlar',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 8),
                       if (shown.isEmpty)
-                        _Empty(
-                          stage: stage,
-                          hint: rows.isEmpty
-                              ? '${stage.position} lavozimida faol hodim yo\'q. '
-                                    'Hodimlar bo\'limida qo\'shing.'
-                              : 'Pastdagi "${isCut ? 'Yangi bichuv' : 'Ish berish'}" '
-                                    'tugmasini bosing yoki hamma hodimni '
-                                    'ko\'rish uchun "Hammasi" ni yoqing',
-                        ),
-                      for (final w in shown)
-                        _WorkerCard(
-                          stage: stage,
-                          w: w,
-                          readOnly: readOnly,
-                          onGive: () => _after(
-                            showGiveSheet(
-                              context,
-                              stage: stage,
-                              workerId: w.workerId,
-                            ),
+                        _Empty(stage: stage)
+                      else
+                        Material(
+                          color: Theme.of(context).colorScheme.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < shown.length; i++) ...[
+                                if (i > 0) const Divider(height: 1, indent: 76),
+                                _WorkerTile(
+                                  stage: stage,
+                                  w: shown[i],
+                                  earned: earned?[shown[i].workerId] ?? 0,
+                                  onTap: () => context.push(
+                                    '/batches/stage/${stage.api}'
+                                    '/worker/${shown[i].workerId}',
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          onStart: () => _after(
-                            showStartSheet(context, stage: stage, worker: w),
-                          ),
-                          onDone: () => _after(
-                            showFinishSheet(context, stage: stage, worker: w),
-                          ),
-                          onUndo: () => _after(
-                            showUndoSheet(context, stage: stage, worker: w),
-                          ),
-                          onStartCut: (j) => _startCut(w, j),
-                          onOpenCut: (j) async {
-                            await context.push('/batches/${j.batchId}');
-                            refreshProduction(ref);
-                          },
                         ),
                     ],
                   );
@@ -341,336 +292,141 @@ class _WaitingCard extends ConsumerWidget {
   }
 }
 
-class _WorkerCard extends StatelessWidget {
-  const _WorkerCard({
+/// Hodim qatori: ism, qo'lidagi ish, bugungi dona va pul.
+class _WorkerTile extends StatelessWidget {
+  const _WorkerTile({
     required this.stage,
     required this.w,
-    required this.readOnly,
-    required this.onGive,
-    required this.onStart,
-    required this.onDone,
-    required this.onUndo,
-    required this.onStartCut,
-    required this.onOpenCut,
+    required this.earned,
+    required this.onTap,
   });
 
   final Stage stage;
   final WorkerRow w;
-  final bool readOnly;
-  final VoidCallback onGive;
-  final VoidCallback onStart;
-  final VoidCallback onDone;
-  final VoidCallback onUndo;
-  final void Function(CutJob) onStartCut;
-  final void Function(CutJob) onOpenCut;
+
+  /// Bugungi ish haqi, so'm.
+  final int earned;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final outline = Theme.of(context).colorScheme.outline;
+    // Bichuvchida dona emas, ochiq bichuvlar soni.
     final isCut = stage == Stage.bichuv;
-    final held = w.given + w.inProcess;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: stage.color,
-                  foregroundColor: Colors.white,
-                  child: Text(
-                    w.fullName.isEmpty ? '?' : w.fullName[0].toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    w.fullName,
-                    style: theme.textTheme.titleLarge,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (!readOnly && !isCut && held > 0)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                      minimumSize: const Size(0, 48),
-                    ),
-                    icon: const Icon(CupertinoIcons.arrow_uturn_left, size: 20),
-                    label: const Text('Qaytarish'),
-                    onPressed: onUndo,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _num(context, 'Berildi', w.given, AppStatColors.given),
-                _num(context, 'Jarayonda', w.inProcess, stage.color),
-                _num(context, 'Bajardi', w.done, AppStatColors.done),
-              ],
-            ),
-            if (isCut && w.givenKg != null && w.givenKg != '0')
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Berilgan mato: ${formatKg(w.givenKg!)}',
-                  style: theme.textTheme.bodyLarge,
-                ),
-              ),
-            if (!isCut && w.heldByModel.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              for (final m in w.heldByModel)
-                _ModelLine(
-                  label: m.label,
-                  given: w.givenByModel
-                      .where((e) => e.modelId == m.modelId)
-                      .fold(0, (a, e) => a + e.qty),
-                  inProcess: w.inProcessByModel
-                      .where((e) => e.modelId == m.modelId)
-                      .fold(0, (a, e) => a + e.qty),
-                ),
-            ],
-            if (isCut)
-              for (final j in w.cutJobs)
-                _CutLine(
-                  job: j,
-                  readOnly: readOnly,
-                  onStart: () => onStartCut(j),
-                  onOpen: () => onOpenCut(j),
-                ),
-            if (!readOnly && !isCut) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (w.given > 0) ...[
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          foregroundColor: stage.color,
-                          side: BorderSide(color: stage.color, width: 1.5),
-                          textStyle: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onPressed: onStart,
-                        child: const FittedBox(child: Text('Boshladi')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (held > 0) ...[
-                    Expanded(
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          backgroundColor: stage.color,
-                          textStyle: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onPressed: onDone,
-                        child: const FittedBox(child: Text('Bajarildi')),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        foregroundColor: stage.color,
-                        textStyle: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      onPressed: onGive,
-                      child: const FittedBox(child: Text('+ Ish berish')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
+    final held = isCut ? w.cutJobs.length : w.given + w.inProcess;
+    return ListTile(
+      minTileHeight: 76,
+      onTap: onTap,
+      leading: CircleAvatar(
+        radius: 24,
+        backgroundColor: stage.color,
+        foregroundColor: Colors.white,
+        child: Text(
+          w.fullName.isEmpty ? '?' : w.fullName[0].toUpperCase(),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
       ),
-    );
-  }
-
-  Widget _num(BuildContext context, String label, int v, Color color) =>
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(fontSize: 15),
-            ),
-            Text(
-              groupDigits(v),
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: v == 0 ? Theme.of(context).colorScheme.outline : color,
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
-class _ModelLine extends StatelessWidget {
-  const _ModelLine({
-    required this.label,
-    required this.given,
-    required this.inProcess,
-  });
-
-  final String label;
-  final int given;
-  final int inProcess;
-
-  @override
-  Widget build(BuildContext context) {
-    final parts = [
-      if (inProcess > 0) '${groupDigits(inProcess)} jarayonda',
-      if (given > 0) '${groupDigits(given)} berildi',
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
+      title: Text(
+        w.fullName,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        w.done > 0
+            ? 'Bugun ${groupDigits(w.done)} dona'
+                  '${earned > 0 ? ' · ${formatSum(earned)}' : ''}'
+            : 'Bugun ish yozilmagan',
+        style: const TextStyle(fontSize: 16),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(CupertinoIcons.tag, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyLarge,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                groupDigits(held),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: held == 0 ? outline : stage.color,
+                ),
+              ),
+              Text(
+                isCut ? 'bichuv' : "qo'lida",
+                style: const TextStyle(fontSize: 15),
+              ),
+            ],
           ),
-          Text(
-            parts.join(' · '),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          const SizedBox(width: 6),
+          Icon(CupertinoIcons.chevron_forward, size: 20, color: outline),
         ],
       ),
     );
   }
 }
 
-class _CutLine extends StatelessWidget {
-  const _CutLine({
-    required this.job,
-    required this.readOnly,
-    required this.onStart,
-    required this.onOpen,
-  });
+/// "i": so'zlarning qisqa ma'nosi.
+class WorkHelpButton extends StatelessWidget {
+  const WorkHelpButton({super.key});
 
-  final CutJob job;
-  final bool readOnly;
-  final VoidCallback onStart;
-  final VoidCallback onOpen;
+  static const _items = [
+    ('Kutmoqda', "Bo'limga kelgan, hali hech kimga berilmagan ish."),
+    ('Berildi', 'Hodimga berilgan, u hali boshlamagan ish.'),
+    ('Jarayonda', 'Hodim hozir qilayotgan ish.'),
+    ('Bajarilgan', 'Hodim tugatgan ish. Pul shundan hisoblanadi.'),
+  ];
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final model = job.modelName ?? 'Model tanlanmagan';
-    return InkWell(
-      onTap: onOpen,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${job.code} · $model',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    [
-                      formatKg(job.kg),
-                      if (job.cutQty > 0)
-                        '${groupDigits(job.cutQty)} dona bichildi',
-                      job.started ? 'jarayonda' : 'boshlanmagan',
-                    ].join(' · '),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-            if (!readOnly && !job.started)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  foregroundColor: Stage.bichuv.color,
-                ),
-                onPressed: onStart,
-                child: const Text('Boshladi'),
-              )
-            else
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  backgroundColor: Stage.bichuv.color,
-                ),
-                onPressed: onOpen,
-                child: const Text('Ochish'),
-              ),
-          ],
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Izoh',
+    icon: const Icon(CupertinoIcons.info_circle, size: 26),
+    onPressed: () => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (title, text) in _items) ...[
+                Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                Text(text, style: const TextStyle(fontSize: 18)),
+                const SizedBox(height: 14),
+              ],
+            ],
+          ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.stage, required this.hint});
+  const _Empty({required this.stage});
 
   final Stage stage;
-  final String hint;
 
   @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
-      child: Column(
-        children: [
-          Icon(stage.icon, color: stage.color, size: 56),
-          const SizedBox(height: 12),
-          const Text(
-            "Hodimlarda hozir ish yo'q",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            hint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, color: muted),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
+    child: Column(
+      children: [
+        Icon(stage.icon, color: stage.color, size: 56),
+        const SizedBox(height: 12),
+        Text(
+          "${stage.position} lavozimida faol hodim yo'q. "
+          "Hodimlar bo'limida qo'shing.",
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 18),
+        ),
+      ],
+    ),
+  );
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/production/presentation/cash_screen.dart';
 import '../features/production/presentation/stage_board_screen.dart';
+import '../features/production/presentation/worker_work_screen.dart';
 import '../core/auth/permissions.dart';
 import '../core/auth/session.dart';
 import '../core/auth/user.dart';
@@ -99,6 +100,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (_, s) => StageBoardScreen(
                   stage: Stage.parse(s.pathParameters['stage'] ?? ''),
                 ),
+                routes: [
+                  GoRoute(
+                    path: 'worker/:worker',
+                    builder: (_, s) => WorkerWorkScreen(
+                      stage: Stage.parse(s.pathParameters['stage'] ?? ''),
+                      workerId:
+                          int.tryParse(s.pathParameters['worker'] ?? '') ?? 0,
+                    ),
+                  ),
+                ],
               ),
               GoRoute(
                 path: ':id',

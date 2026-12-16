@@ -1,4 +1,5 @@
 import '../../../core/domain/stage.dart';
+import '../../batches/domain/batch.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
@@ -337,4 +338,34 @@ List<WorkTake> undoableTakes(
         ),
   ];
   return out..sort((a, b) => b.id.compareTo(a.id));
+}
+
+/// Hodim bajargan ish (`WorkOut` + model nomi).
+class WorkerWork {
+  const WorkerWork({
+    required this.work,
+    this.modelId,
+    required this.modelName,
+    this.next,
+    this.createdAt,
+  });
+
+  final StageWork work;
+  final int? modelId;
+  final String modelName;
+
+  /// Ish qaysi bo'limga o'tgan (tanlanmagan bo'lsa `null`).
+  final Stage? next;
+
+  /// Yozuv kiritilgan vaqt.
+  final DateTime? createdAt;
+}
+
+/// Bajarilgan ishlarni model bo'yicha guruhlaydi, tartib saqlanadi.
+List<List<WorkerWork>> groupByModel(List<WorkerWork> works) {
+  final map = <Object, List<WorkerWork>>{};
+  for (final w in works) {
+    (map[w.modelId ?? w.modelName] ??= []).add(w);
+  }
+  return map.values.toList();
 }
