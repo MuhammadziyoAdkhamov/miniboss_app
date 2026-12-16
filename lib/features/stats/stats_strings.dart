@@ -48,7 +48,7 @@ abstract final class StatsStrings {
   static const costStructure = 'Pul qayerga ketdi';
   static const topModels = 'Top modellar';
   static const model = 'Model';
-  static const producedShort = 'Ishlab chiqarilgan';
+  static const producedShort = 'Tayyor';
   static const soldShort = 'Sotilgan';
   static const details = 'Tafsilot';
   static const total = 'Jami';

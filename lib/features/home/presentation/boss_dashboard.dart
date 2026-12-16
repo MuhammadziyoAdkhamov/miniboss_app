@@ -209,7 +209,7 @@ class BossDashboard extends ConsumerWidget {
                 action: 'Hammasi',
                 onAction: () => context.go(AppSection.production.path),
               ),
-              _StageGrid(stages: stages, columns: wide ? 8 : 4),
+              _StageGrid(stages: stages, columns: _stageColumns(wide)),
               const DashHeader('Asosiy sonlar'),
               TwoColumns(
                 columns: wide ? 3 : 2,
@@ -553,6 +553,17 @@ class _FilialsBlock extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Plitkalar ustuni: oxirgi qatorda bitta plitka yolg'iz qolmasin
+/// (8 bo'lim → 4 ustun, 9 → 3 ustun).
+int _stageColumns(bool wide) {
+  final n = Stage.values.length;
+  if (wide) return n <= 9 ? n : 8;
+  if (n <= 4) return n;
+  if (n % 4 == 0) return 4;
+  if (n % 3 == 0) return 3;
+  return 4;
 }
 
 /// Son hali yo'q: yuklanmoqda "…", olinmadi "—".
