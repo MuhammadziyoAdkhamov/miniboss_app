@@ -19,12 +19,25 @@ void main() {
       }
     });
 
-    test('Foydalanuvchilar va Statistika faqat boshliqda', () {
-      for (final r in Role.values) {
-        expect(canAccess(r, AppSection.users), r == Role.boss, reason: r.name);
-        expect(canAccess(r, AppSection.stats), r == Role.boss, reason: r.name);
-      }
-    });
+    test(
+      'Foydalanuvchilar faqat boshliqda, Statistika boshliq va managerlarda',
+      () {
+        for (final r in Role.values) {
+          expect(
+            canAccess(r, AppSection.users),
+            r == Role.boss,
+            reason: r.name,
+          );
+          expect(
+            canAccess(r, AppSection.stats),
+            r == Role.boss ||
+                r == Role.headManager ||
+                r == Role.assistantManager,
+            reason: r.name,
+          );
+        }
+      },
+    );
 
     test('Faoliyat lentasi: boshliq va bosh manager', () {
       expect(canAccess(Role.boss, AppSection.activity), isTrue);
@@ -79,21 +92,35 @@ void main() {
           AppSection.models,
           AppSection.payroll,
         ]) {
-          expect(ro(Role.headManager, s, selected: f, own: 1), isTrue,
-              reason: '$s / $f');
+          expect(
+            ro(Role.headManager, s, selected: f, own: 1),
+            isTrue,
+            reason: '$s / $f',
+          );
         }
       }
     });
 
     test('Bosh manager o\'z filialida yoza oladi', () {
-      expect(ro(Role.headManager, AppSection.production, selected: 1, own: 1),
-          isFalse);
+      expect(
+        ro(Role.headManager, AppSection.production, selected: 1, own: 1),
+        isFalse,
+      );
     });
 
-    test('Bosh managerda Ombor doim faqat ko\'rish', () {
-      expect(ro(Role.headManager, AppSection.rawMaterials, selected: 1, own: 1),
-          isTrue);
-    });
+    test(
+      'Bosh manager o\'z filial omborida yoza oladi, boshqasida faqat ko\'radi',
+      () {
+        expect(
+          ro(Role.headManager, AppSection.rawMaterials, selected: 1, own: 1),
+          isFalse,
+        );
+        expect(
+          ro(Role.headManager, AppSection.rawMaterials, selected: 2, own: 1),
+          isTrue,
+        );
+      },
+    );
 
     test('Omborchida Modellar faqat ko\'rish', () {
       expect(ro(Role.storekeeper, AppSection.models, own: 1), isTrue);

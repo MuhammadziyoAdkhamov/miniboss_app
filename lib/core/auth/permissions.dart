@@ -71,7 +71,12 @@ RoleMenu menuFor(Role role) => switch (role) {
       AppSection.workers,
       AppSection.payroll,
     ],
-    more: [AppSection.models, AppSection.warehouse, AppSection.activity],
+    more: [
+      AppSection.models,
+      AppSection.warehouse,
+      AppSection.stats,
+      AppSection.activity,
+    ],
   ),
   Role.assistantManager => const RoleMenu(
     primary: [
@@ -85,6 +90,7 @@ RoleMenu menuFor(Role role) => switch (role) {
       AppSection.models,
       AppSection.expenses,
       AppSection.stock,
+      AppSection.stats,
     ],
   ),
   Role.storekeeper => const RoleMenu(
@@ -135,9 +141,6 @@ AppSection? sectionForLocation(String location) {
 
 /// Bo'lim doim faqat ko'rish uchunmi (filialdan qat'i nazar).
 bool _alwaysReadOnly(Role role, AppSection section) => switch (role) {
-  Role.headManager =>
-    section == AppSection.warehouse ||
-        AppSection.warehouseChildren.contains(section),
   Role.storekeeper => section == AppSection.models,
   _ => false,
 };

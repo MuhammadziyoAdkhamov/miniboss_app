@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../data/repositories.dart';
@@ -58,7 +60,8 @@ const _tabs = [
   _TabDef(StatsStrings.tabFinance, [_Section('finance')]),
 ];
 
-/// Statistika (faqat Boshliq): davr + filial + 7 tab.
+/// Statistika (Boshliq va managerlar): davr + filial + tablar. "Foyda" tabi
+/// faqat Boshliqda (server tannarx va sof foydani faqat unga beradi).
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -103,18 +106,23 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final l = AppL10n.of(context);
     final dates = _dates;
     final filialId = ref.watch(selectedFilialProvider);
+    final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
+    final tabs = [
+      for (final t in _tabs)
+        if (isBoss || t.label != StatsStrings.tabProfit) t,
+    ];
     final rangeLabel = _range == null
         ? StatsStrings.range
         : '${formatDate(_range!.start)} – ${formatDate(_range!.end)}';
     return DefaultTabController(
-      length: _tabs.length,
+      length: tabs.length,
       child: SectionScaffold(
         section: AppSection.stats,
         title: l.sectionStats,
         bottom: TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          tabs: [for (final t in _tabs) Tab(text: t.label)],
+          tabs: [for (final t in tabs) Tab(text: t.label)],
         ),
         body: Column(
           children: [
@@ -161,7 +169,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             Expanded(
               child: TabBarView(
                 children: [
-                  for (final t in _tabs)
+                  for (final t in tabs)
                     if (t.sections.first.name == 'overview')
                       OverviewTab(
                         filialId: filialId,

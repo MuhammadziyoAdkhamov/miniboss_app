@@ -10,12 +10,21 @@ User user(Role role, {int? filial}) =>
 
 void main() {
   group('Rol menyusi (TZ 4)', () {
-    test('Faqat Boshliq foydalanuvchilar va statistikani ko\'radi', () {
-      for (final r in Role.values) {
-        expect(canAccess(r, AppSection.users), r == Role.boss, reason: '$r');
-        expect(canAccess(r, AppSection.stats), r == Role.boss, reason: '$r');
-      }
-    });
+    test(
+      'Foydalanuvchilar faqat Boshliqda, statistika Boshliq va managerlarda',
+      () {
+        for (final r in Role.values) {
+          expect(canAccess(r, AppSection.users), r == Role.boss, reason: '$r');
+          expect(
+            canAccess(r, AppSection.stats),
+            r == Role.boss ||
+                r == Role.headManager ||
+                r == Role.assistantManager,
+            reason: '$r',
+          );
+        }
+      },
+    );
 
     test('Faoliyat lentasi: Boshliq va Bosh manager', () {
       expect(canAccess(Role.boss, AppSection.activity), isTrue);
@@ -71,7 +80,7 @@ void main() {
       expect(ro(3), isTrue);
     });
 
-    test('Bosh manager ombori va omborchi modellari doim faqat ko\'rish', () {
+    test('Bosh manager o\'z filial omborida yoza oladi, omborchi modellari doim faqat ko\'rish', () {
       expect(
         isReadOnly(
           role: Role.headManager,
@@ -79,7 +88,7 @@ void main() {
           selectedFilialId: 1,
           ownFilialId: 1,
         ),
-        isTrue,
+        isFalse,
       );
       expect(
         isReadOnly(
@@ -133,10 +142,7 @@ void main() {
 
     test('Ruxsatsiz bo\'limdan bosh sahifaga', () {
       expect(
-        redirectFor(
-          session: AsyncData(user(Role.seller)),
-          location: '/users',
-        ),
+        redirectFor(session: AsyncData(user(Role.seller)), location: '/users'),
         '/home',
       );
       expect(
