@@ -75,8 +75,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           children: [
             const OfflineBanner(),
-            // Ko'rinish va yozuv o'lchami: tepada, formaga xalaqit bermaydi.
-            const Align(alignment: Alignment.centerRight, child: LoginTools()),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
@@ -123,9 +121,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               textInputAction: TextInputAction.next,
                               inputFormatters: const [UzPhoneFormatter()],
                               serverError: _fieldErrors['phone'],
-                              validator: (v) => isPhoneComplete(v ?? '')
-                                  ? null
-                                  : "Raqamni to'liq kiriting: +998 90 123 45 67",
+                              validator: (v) =>
+                                  isPhoneComplete(v ?? '') ? null : "Raqamni to'liq kiriting: +998 90 123 45 67",
                             ),
                             AppTextField(
                               controller: _password,
@@ -160,6 +157,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               busy: _saving,
                               onPressed: _submit,
                             ),
+                            const SizedBox(height: 32),
+                            const LoginTools(),
                           ],
                         ),
                       ),
@@ -214,8 +213,9 @@ class _ErrorBox extends StatelessWidget {
   }
 }
 
-/// Kirish sahifasi tepasidagi tugmalar: ko'rinish (Oq, Qora, Qora va
-/// tillarang) va yozuv o'lchami. Profilda ham shu sozlamalar bor.
+/// Kirish sahifasidagi ko'rinish tanlovi: uchta namuna kartochka (Oq, Qora,
+/// Qora va tillarang) va yozuv o'lchami. Hammasi ko'rinib turadi, menyuga
+/// yashirilmagan. Profilda ham shu sozlamalar bor.
 class LoginTools extends ConsumerWidget {
   const LoginTools({super.key});
 
@@ -223,41 +223,177 @@ class LoginTools extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    final muted = context.appPalette.muted;
-    return Padding(
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopupMenuButton<AppThemeMode>(
-            tooltip: "Ko'rinish",
-            initialValue: settings.theme,
-            onSelected: notifier.setTheme,
-            itemBuilder: (context) => [
-              for (final m in AppThemeMode.values)
-                CheckedPopupMenuItem(
-                  value: m,
-                  checked: settings.theme == m,
-                  child: Text(themeLabel(m)),
+    final p = context.appPalette;
+    final label = TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      color: p.muted,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text("Ko'rinish", style: label),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (final m in AppThemeMode.values) ...[
+              if (m != AppThemeMode.values.first) const SizedBox(width: 10),
+              Expanded(
+                child: _ThemeSample(
+                  mode: m,
+                  selected: settings.theme == m,
+                  onTap: () => notifier.setTheme(m),
                 ),
+              ),
             ],
-            icon: Icon(Icons.palette_outlined, color: muted, size: 28),
-          ),
-          PopupMenuButton<TextSize>(
-            tooltip: "Yozuv o'lchami",
-            initialValue: settings.textSize,
-            onSelected: notifier.setTextSize,
-            itemBuilder: (context) => [
-              for (final t in TextSize.values)
-                CheckedPopupMenuItem(
-                  value: t,
-                  checked: settings.textSize == t,
-                  child: Text(t.label),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Text("Yozuv o'lchami", style: label),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (final t in TextSize.values) ...[
+              if (t != TextSize.values.first) const SizedBox(width: 8),
+              Expanded(
+                child: _SizeChip(
+                  size: t,
+                  selected: settings.textSize == t,
+                  onTap: () => notifier.setTextSize(t),
                 ),
+              ),
             ],
-            icon: Icon(CupertinoIcons.textformat_size, color: muted, size: 28),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Ko'rinish namunasi: o'sha ranglarda kichik "ekran" va nomi.
+class _ThemeSample extends StatelessWidget {
+  const _ThemeSample({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppThemeMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = context.appPalette;
+    final s = AppPalette.forMode(mode);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: themeLabel(mode),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: s.bg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? cur.accent : cur.outline,
+              width: selected ? 3 : 1,
+            ),
           ),
-        ],
+          child: Column(
+            children: [
+              Container(
+                height: 14,
+                decoration: BoxDecoration(
+                  color: s.surface,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                height: 14,
+                decoration: BoxDecoration(
+                  color: s.accent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 44,
+                child: Center(
+                  child: Text(
+                    themeLabel(mode),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.15,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: s.text,
+                    ),
+                  ),
+                ),
+              ),
+              Icon(
+                selected
+                    ? CupertinoIcons.check_mark_circled_solid
+                    : CupertinoIcons.circle,
+                color: selected ? s.accent : s.muted,
+                size: 24,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Yozuv o'lchami tugmasi: "A" o'sha o'lchamda.
+class _SizeChip extends StatelessWidget {
+  const _SizeChip({
+    required this.size,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final TextSize size;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: size.label,
+      child: Material(
+        color: selected ? p.accent : p.fill,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            height: 56,
+            child: Center(
+              child: MediaQuery.withNoTextScaling(
+                child: Text(
+                  'A',
+                  style: TextStyle(
+                    fontSize: 18 * size.factor * 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? p.onAccent : p.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -144,8 +144,7 @@ class AppearanceSection extends ConsumerWidget {
             children: [
               ChoiceGroup<AppThemeMode>(
                 choices: [
-                  for (final m in AppThemeMode.values)
-                    Choice(m, themeLabel(m)),
+                  for (final m in AppThemeMode.values) Choice(m, themeLabel(m)),
                 ],
                 value: settings.theme,
                 onChanged: notifier.setTheme,
@@ -161,9 +160,7 @@ class AppearanceSection extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               ChoiceGroup<TextSize>(
-                choices: [
-                  for (final t in TextSize.values) Choice(t, t.label),
-                ],
+                choices: [for (final t in TextSize.values) Choice(t, t.label)],
                 value: settings.textSize,
                 onChanged: notifier.setTextSize,
               ),
