@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'core/settings/app_settings.dart';
+import 'core/widgets/color_picker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,7 @@ Future<void> main() async {
   await initializeDateFormatting('uz');
   // Ko'rinish va yozuv o'lchami birinchi kadrdan oldin o'qiladi.
   final settings = await SettingsStorage().load();
+  unawaited(ColorPalette.instance.load());
   runApp(
     ProviderScope(
       overrides: [initialSettingsProvider.overrideWithValue(settings)],

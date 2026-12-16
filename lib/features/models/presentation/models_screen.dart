@@ -294,6 +294,8 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
   ];
   late bool _active = widget.model?.isActive ?? true;
   Uint8List? _photo;
+  bool _edited = false;
+  bool _checking = false;
 
   @override
   void dispose() {
@@ -331,7 +333,10 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
           : decoded;
       out = img.encodeJpg(resized, quality: 85);
     }
-    setState(() => _photo = out);
+    setState(() {
+      _photo = out;
+      _edited = true;
+    });
   }
 
   void _addPart() {
@@ -339,11 +344,68 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
     if (t.isEmpty) return;
     setState(() {
       _parts.add(t);
+      _edited = true;
       _partCtrl.clear();
     });
   }
 
+  /// Shu nomli model (faol yoki nofaol) bormi. Tahrirlashda nom
+  /// o'zgarmagan bo'lsa tekshirilmaydi.
+  Future<bool> _nameTaken() async {
+    String norm(String s) => s.trim().toLowerCase();
+    final name = norm(_name.text);
+    final old = widget.model;
+    if (old != null && norm(old.name) == name) return false;
+    final page = await ref.read(modelsRepositoryProvider).list({
+      'q': _name.text.trim(),
+      'limit': 500,
+    });
+    return page.items.any((m) => m.id != old?.id && norm(m.name) == name);
+  }
+
+  /// 0 so'mlik bosqich haqida ogohlantiradi (to'smaydi).
+  Future<bool> _confirmFreeStages() async {
+    final free = [
+      for (final r in _rows)
+        if (r.enabled && _rate(r) == 0) r.stage.title,
+    ];
+    if (free.isEmpty) return true;
+    return confirmAction(
+      context,
+      title: 'Tekshirib oling',
+      body:
+          "Narxi 0 so'm: ${free.join(', ')}. "
+          "Bu bo'limlarda hodimga haq yozilmaydi.",
+      confirmLabel: 'Baribir saqlash',
+    );
+  }
+
+  /// Saqlashdan oldingi tekshiruvlar; `false` — saqlanmaydi.
+  Future<bool> _canSave() async {
+    if (fieldErrors.isNotEmpty) setState(() => fieldErrors = const {});
+    if (!(formKey.currentState?.validate() ?? true)) return false;
+    try {
+      if (await _nameTaken()) {
+        if (!mounted) return false;
+        const text = 'Bu model avval yozilgan';
+        setState(() => fieldErrors = const {'name': text});
+        showSnack(context, text);
+        return false;
+      }
+    } catch (e) {
+      if (mounted) showFailure(context, e);
+      return false;
+    }
+    if (!mounted) return false;
+    return _confirmFreeStages();
+  }
+
   Future<void> _save() async {
+    if (saving || _checking) return;
+    _checking = true;
+    final go = await _canSave();
+    _checking = false;
+    if (!go || !mounted) return;
     final repo = ref.read(modelsRepositoryProvider);
     final dtf = parseIntInput(_dtf.text);
     final body = {
@@ -384,6 +446,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
       title: widget.model == null ? l.modelNew : l.modelEdit,
       formKey: formKey,
       saving: saving,
+      dirty: _edited,
       onSave: _save,
       children: [
         Row(
@@ -430,7 +493,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
           required: true,
           serverError: err('name'),
         ),
-        ColorPickerField(
+        MultiColorTile(
           controller: _color,
           label: l.commonColor,
           serverError: err('color'),
@@ -444,7 +507,10 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
             for (var i = 0; i < _parts.length; i++)
               InputChip(
                 label: Text(_parts[i]),
-                onDeleted: () => setState(() => _parts.removeAt(i)),
+                onDeleted: () => setState(() {
+                  _parts.removeAt(i);
+                  _edited = true;
+                }),
               ),
           ],
         ),
@@ -514,7 +580,10 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                         value: r.enabled,
                         onChanged: r.stage.alwaysOn
                             ? null
-                            : (v) => setState(() => r.enabled = v),
+                            : (v) => setState(() {
+                                r.enabled = v;
+                                _edited = true;
+                              }),
                       ),
                     ],
                   ),
@@ -596,7 +665,10 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
           SwitchListTile(
             title: Text(l.modelActive),
             value: _active,
-            onChanged: (v) => setState(() => _active = v),
+            onChanged: (v) => setState(() {
+              _active = v;
+              _edited = true;
+            }),
           ),
       ],
     );

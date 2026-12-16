@@ -1,9 +1,13 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
+import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/form_page.dart';
@@ -389,4 +393,136 @@ class _Note extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: color),
     ),
   );
+}
+
+/// Adashib berilgan ishni qaytarib olish. Biror yozuv qaytarilsa `true`.
+Future<bool> showUndoSheet(
+  BuildContext context, {
+  required Stage stage,
+  required WorkerRow worker,
+}) async {
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (_) => _UndoSheet(stage: stage, worker: worker),
+  );
+  return ok ?? false;
+}
+
+class _UndoSheet extends ConsumerStatefulWidget {
+  const _UndoSheet({required this.stage, required this.worker});
+
+  final Stage stage;
+  final WorkerRow worker;
+
+  @override
+  ConsumerState<_UndoSheet> createState() => _UndoSheetState();
+}
+
+class _UndoSheetState extends ConsumerState<_UndoSheet> {
+  late Future<List<WorkTake>> _takes = _load();
+  bool _busy = false;
+
+  Future<List<WorkTake>> _load() => ref
+      .read(productionRepositoryProvider)
+      .undoable(
+        stage: widget.stage,
+        workerId: widget.worker.workerId,
+        modelIds: {for (final m in widget.worker.heldByModel) m.modelId},
+        filialId: ref.read(selectedFilialProvider),
+      );
+
+  Future<void> _undo(WorkTake t) async {
+    if (_busy) return;
+    final ok = await confirmAction(
+      context,
+      title: 'Qaytarib olinsinmi?',
+      body:
+          '${widget.worker.fullName}: ${t.modelName}, '
+          '${groupDigits(t.qty)} dona.\n'
+          '${t.started ? "Ish jarayondan chiqadi." : "Ish yana kutayotganlarga qaytadi."}',
+      confirmLabel: 'Qaytarish',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(productionRepositoryProvider).deleteTake(t.id);
+      if (!mounted) return;
+      showSnack(context, 'Qaytarildi: ${groupDigits(t.qty)} dona');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showFailure(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<List<WorkTake>>(
+      future: _takes,
+      builder: (context, snap) {
+        final list = snap.data ?? const <WorkTake>[];
+        return ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            16 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          children: [
+            Text('Ishni qaytarib olish', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 4),
+            Text(widget.worker.fullName, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 12),
+            if (snap.connectionState != ConnectionState.done)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (snap.hasError)
+              ErrorState(
+                error: snap.error!,
+                onRetry: () => setState(() => _takes = _load()),
+              )
+            else if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  "Qaytarib bo'ladigan yozuv yo'q: ishning bir qismi "
+                  'bajarilgan.',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              )
+            else
+              for (final t in list)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    minTileHeight: 64,
+                    title: Text(
+                      '${t.modelName} · ${groupDigits(t.qty)} dona',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    subtitle: Text(
+                      '${t.started ? 'Jarayonda' : 'Berilgan'} · '
+                      '${formatDate(parseApiDate(t.date) ?? today())}',
+                    ),
+                    trailing: Icon(
+                      CupertinoIcons.arrow_uturn_left,
+                      color: theme.colorScheme.error,
+                    ),
+                    onTap: _busy ? null : () => _undo(t),
+                  ),
+                ),
+          ],
+        );
+      },
+    );
+  }
 }

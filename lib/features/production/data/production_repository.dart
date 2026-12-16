@@ -106,6 +106,36 @@ class ProductionRepository {
     idempotencyKey: key,
   );
 
+  /// Hodimdagi qaytarib olsa bo'ladigan yozuvlar (ochiq bichuvlar ichidan).
+  Future<List<WorkTake>> undoable({
+    required Stage stage,
+    required int workerId,
+    required Set<int> modelIds,
+    int? filialId,
+  }) async {
+    final page = await api.get<Map<String, dynamic>>(
+      '/batches',
+      query: {'status': 'open', 'filial_id': filialId, 'limit': 500},
+    );
+    final ids = [
+      for (final b in _list(page['items']))
+        if (modelIds.contains(b['model_id'])) b['id'] as int,
+    ];
+    final out = <WorkTake>[];
+    for (var i = 0; i < ids.length; i += 8) {
+      final chunk = await Future.wait([
+        for (final id in ids.skip(i).take(8))
+          api.get<Map<String, dynamic>>('/batches/$id'),
+      ]);
+      for (final b in chunk) {
+        out.addAll(undoableTakes(b, stage: stage.api, workerId: workerId));
+      }
+    }
+    return out..sort((a, b) => b.id.compareTo(a.id));
+  }
+
+  Future<void> deleteTake(int id) => api.delete<dynamic>('/takes/$id');
+
   // ---- Ombor → sotuvchi ----
 
   Future<List<SellerRef>> sellers() async =>

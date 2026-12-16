@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
+import '../../../core/domain/stage.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/fields.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/form_page.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../raw_materials/domain/raw_material.dart';
+import '../../workers/domain/worker.dart';
 import '../data/batch_providers.dart';
 
 class _LotRow {
@@ -32,6 +34,7 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
   final _rows = [_LotRow()];
   final _note = TextEditingController();
   int? _filialPick;
+  int? _workerId;
 
   @override
   void dispose() {
@@ -58,12 +61,13 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
     return null;
   }
 
-  Future<void> _save(int filialId) async {
+  Future<void> _save(int filialId, int? workerId) async {
     final repo = ref.read(batchesRepositoryProvider);
     int? id;
     final ok = await runSave((key) async {
       final b = await repo.create({
         'filial_id': filialId,
+        'worker_id': ?workerId,
         'materials': [
           for (final r in _rows)
             {
@@ -86,23 +90,41 @@ class _NewBatchScreenState extends ConsumerState<NewBatchScreen>
         ? const AsyncData(<RawMaterial>[])
         : ref.watch(rawInStockProvider(filialId));
     final lots = lotsValue.value ?? const <RawMaterial>[];
+    final cutters = filialId == null
+        ? const <Worker>[]
+        : ref.watch(stageWorkersProvider((filialId, Stage.bichuv))).value ??
+              const <Worker>[];
+    // Bitta bichuvchi bo'lsa, o'zi tanlanadi.
+    final workerId =
+        _workerId ?? (cutters.length == 1 ? cutters.first.id : null);
     final errors = [for (final r in _rows) _overLimit(r, lots, l)];
     final blocked = errors.any((e) => e != null && e != l.commonRequired);
     return FormPage(
       title: l.batchNew,
       formKey: formKey,
       saving: saving,
-      onSave: blocked || filialId == null ? null : () => _save(filialId),
+      onSave: blocked || filialId == null ? null : () => _save(filialId, workerId),
       children: [
         FilialFormField(
           value: _filialPick,
           onChanged: (v) => setState(() {
             _filialPick = v;
+            _workerId = null;
             for (final r in _rows) {
               r.rawId = null;
             }
           }),
         ),
+        if (cutters.isNotEmpty)
+          AppDropdown<int>(
+            label: 'Bichuvchi',
+            required: true,
+            value: workerId,
+            items: [for (final w in cutters) w.id],
+            itemLabel: (id) => cutters.firstWhere((w) => w.id == id).fullName,
+            serverError: err('worker_id'),
+            onChanged: (v) => setState(() => _workerId = v),
+          ),
         if (lotsValue.isLoading && !lotsValue.hasValue)
           const Padding(padding: EdgeInsets.all(24), child: LoadingState()),
         if (lotsValue.hasError)

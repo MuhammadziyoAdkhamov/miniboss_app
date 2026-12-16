@@ -180,6 +180,9 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                           onDone: () => _after(
                             showFinishSheet(context, stage: stage, worker: w),
                           ),
+                          onUndo: () => _after(
+                            showUndoSheet(context, stage: stage, worker: w),
+                          ),
                           onStartCut: (j) => _startCut(w, j),
                           onOpenCut: (j) async {
                             await context.push('/batches/${j.batchId}');
@@ -346,6 +349,7 @@ class _WorkerCard extends StatelessWidget {
     required this.onGive,
     required this.onStart,
     required this.onDone,
+    required this.onUndo,
     required this.onStartCut,
     required this.onOpenCut,
   });
@@ -356,6 +360,7 @@ class _WorkerCard extends StatelessWidget {
   final VoidCallback onGive;
   final VoidCallback onStart;
   final VoidCallback onDone;
+  final VoidCallback onUndo;
   final void Function(CutJob) onStartCut;
   final void Function(CutJob) onOpenCut;
 
@@ -395,6 +400,16 @@ class _WorkerCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (!readOnly && !isCut && held > 0)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(CupertinoIcons.arrow_uturn_left, size: 20),
+                    label: const Text('Qaytarish'),
+                    onPressed: onUndo,
+                  ),
               ],
             ),
             const SizedBox(height: 12),

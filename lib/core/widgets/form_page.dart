@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../api/api_error.dart';
 import '../api/idempotency.dart';
 import 'banners.dart';
+import 'dialogs.dart';
 import 'failure_text.dart';
 import 'save_button.dart';
 
 /// Forma sahifasi: sarlavha, maydonlar, pastda "Saqlash".
 /// Keng ekranda forma 640 px kenglikda markazda turadi.
-class FormPage extends StatelessWidget {
+///
+/// Biror maydon o'zgargan bo'lsa, "orqaga" bosilganda so'raydi.
+class FormPage extends StatefulWidget {
   const FormPage({
     super.key,
     required this.title,
@@ -18,6 +21,7 @@ class FormPage extends StatelessWidget {
     required this.saving,
     this.saveLabel,
     this.actions = const [],
+    this.dirty = false,
   });
 
   final String title;
@@ -30,61 +34,98 @@ class FormPage extends StatelessWidget {
   final String? saveLabel;
   final List<Widget> actions;
 
+  /// Forma maydoni bo'lmagan o'zgarishlar (rasm, kalit) uchun.
+  final bool dirty;
+
+  @override
+  State<FormPage> createState() => _FormPageState();
+}
+
+class _FormPageState extends State<FormPage> {
+  /// Maydonni dastur emas, foydalanuvchi o'zgartirganini ajratish uchun.
+  bool _touched = false;
+  bool _changed = false;
+
+  void _onChanged() {
+    if (_touched && !_changed) setState(() => _changed = true);
+  }
+
+  Future<void> _askExit() async {
+    final leave = await confirmAction(
+      context,
+      title: 'Saqlamasdan chiqilsinmi?',
+      body: "Kiritilgan ma'lumotlar yo'qoladi.",
+      confirmLabel: 'Chiqish',
+      destructive: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(title),
-        ),
-        actions: actions,
-      ),
-      body: Column(
-        children: [
-          const OfflineBanner(),
-          Expanded(
-            child: Form(
-              key: formKey,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    children: [
-                      // iOS "inset grouped": maydonlar bitta oq kartada.
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 18, 14, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: children,
+    return PopScope(
+      canPop: !(_changed || widget.dirty),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askExit();
+      },
+      child: Listener(
+        onPointerDown: (_) => _touched = true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(widget.title),
+            ),
+            actions: widget.actions,
+          ),
+          body: Column(
+            children: [
+              const OfflineBanner(),
+              Expanded(
+                child: Form(
+                  key: widget.formKey,
+                  onChanged: _onChanged,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                        children: [
+                          // iOS "inset grouped": maydonlar bitta oq kartada.
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 18, 14, 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: widget.children,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-      bottomNavigationBar: Align(
-        alignment: Alignment.bottomCenter,
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: SaveButton(
-            onPressed: onSave,
-            saving: saving,
-            label: saveLabel,
+          bottomNavigationBar: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: SaveButton(
+                onPressed: widget.onSave,
+                saving: widget.saving,
+                label: widget.saveLabel,
+              ),
+            ),
           ),
         ),
       ),

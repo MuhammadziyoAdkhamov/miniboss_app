@@ -283,3 +283,58 @@ class Exchange {
   final String date;
   final String? note;
 }
+
+/// Hodimga berilgan yoki jarayonga o'tkazilgan yozuv (`TakeOut`), hali
+/// bajarilmagan — qaytarib olish mumkin.
+class WorkTake {
+  const WorkTake({
+    required this.id,
+    required this.modelName,
+    required this.started,
+    required this.qty,
+    required this.date,
+  });
+
+  final int id;
+  final String modelName;
+
+  /// `true` — jarayonga o'tkazilgan, `false` — faqat berilgan.
+  final bool started;
+  final int qty;
+  final String date;
+}
+
+/// Bitta bichuv javobidan ([batch] = `BatchDetail`) hodimning qaytarib olsa
+/// bo'ladigan yozuvlari, yangisi birinchi. Bajarilgan ish avval jarayondagidan,
+/// keyin berilganidan olinadi, shuning uchun qoldiqdan katta yozuv chiqmaydi.
+List<WorkTake> undoableTakes(
+  Map<String, dynamic> batch, {
+  required String stage,
+  required int workerId,
+}) {
+  Iterable<Map<String, dynamic>> mine(String key) =>
+      ((batch[key] as List?) ?? const []).cast<Map<String, dynamic>>().where(
+        (e) => e['stage'] == stage && _i(e['worker_id']) == workerId,
+      );
+  final takes = mine('takes').toList();
+  int sum(Iterable<Map<String, dynamic>> l) =>
+      l.fold(0, (a, e) => a + _i(e['qty']));
+  bool isStart(Map<String, dynamic> e) => e['kind'] == 'start';
+  final done = sum(mine('works'));
+  final started = sum(takes.where(isStart));
+  final given = sum(takes.where((e) => !isStart(e)));
+  final inProcess = started > done ? started - done : 0;
+  final idle = given - done - inProcess;
+  final out = [
+    for (final t in takes)
+      if (_i(t['qty']) <= (isStart(t) ? inProcess : idle))
+        WorkTake(
+          id: _i(t['id']),
+          modelName: '${batch['model_name'] ?? ''}',
+          started: isStart(t),
+          qty: _i(t['qty']),
+          date: '${t['date'] ?? ''}',
+        ),
+  ];
+  return out..sort((a, b) => b.id.compareTo(a.id));
+}

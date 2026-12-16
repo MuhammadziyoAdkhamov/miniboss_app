@@ -38,43 +38,64 @@ class _MonthHeader {
   const _MonthHeader(this.month, this.totalUzs, this.marketUzs, this.otherUzs);
 
   final DateTime month;
-  final int totalUzs;
+  /// `null` — hamma yozuv hali yuklanmagan, jami noma'lum.
+  final int? totalUzs;
   final int marketUzs;
   final int otherUzs;
 }
 
-/// Yuklangan xarajatlarni oylar bo'yicha guruhlash (sarlavha + qatorlar).
-List<Object> _groupByMonth(List<_Row> rows) {
+/// Filtrdagi hamma xarajat: oylik jami ekranga yuklangan sahifalardan emas,
+/// to'liq ro'yxatdan hisoblanadi.
+final _allExpensesProvider = FutureProvider.autoDispose
+    .family<List<Expense>, PagedQuery>((ref, query) async {
+      const limit = 500;
+      final repo = ref.watch(expensesRepositoryProvider);
+      final out = <Expense>[];
+      for (var page = 1; ; page++) {
+        final p = await repo.list({
+          ...query.params,
+          'page': page,
+          'limit': limit,
+        });
+        out.addAll(p.items);
+        if (p.items.length < limit || out.length >= p.total) return out;
+      }
+    });
+
+/// Xarajatlarni oylar bo'yicha guruhlash (sarlavha + qatorlar). Jami [all]
+/// dan olinadi; `null` bo'lsa hali noma'lum.
+List<Object> _groupByMonth(List<_Row> rows, List<_Row>? all) {
+  String monthOf(_Row r) => apiMonth(parseApiDate(r.expense.date) ?? today());
+  final market = <String, int>{};
+  final other = <String, int>{};
+  for (final r in all ?? const <_Row>[]) {
+    final into = r.meta.kind == ExpenseKind.market ? market : other;
+    into.update(
+      monthOf(r),
+      (v) => v + r.expense.amountUzs,
+      ifAbsent: () => r.expense.amountUzs,
+    );
+  }
   final out = <Object>[];
   String? current;
-  var headerIdx = -1;
-  var market = 0;
-  var other = 0;
-  void close() {
-    if (headerIdx < 0) return;
-    final h = out[headerIdx] as _MonthHeader;
-    out[headerIdx] = _MonthHeader(h.month, market + other, market, other);
-  }
-
   for (final r in rows) {
-    final d = parseApiDate(r.expense.date) ?? today();
-    final key = apiMonth(d);
+    final key = monthOf(r);
     if (key != current) {
-      close();
       current = key;
-      market = 0;
-      other = 0;
-      headerIdx = out.length;
-      out.add(_MonthHeader(DateTime(d.year, d.month), 0, 0, 0));
-    }
-    if (r.meta.kind == ExpenseKind.market) {
-      market += r.expense.amountUzs;
-    } else {
-      other += r.expense.amountUzs;
+      final d = parseApiDate(r.expense.date) ?? today();
+      final m = market[key] ?? 0;
+      final o = other[key] ?? 0;
+      out.add(
+        _MonthHeader(
+          DateTime(d.year, d.month),
+          all == null ? null : m + o,
+          m,
+          o,
+        ),
+      );
     }
     out.add(r);
   }
-  close();
   return out;
 }
 
@@ -124,11 +145,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   ExpenseKind? _kind;
   String? _category;
 
+  void _reload() {
+    invalidateLists(ref);
+    ref.invalidate(_allExpensesProvider);
+  }
+
   Future<void> _open([Expense? e]) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => ExpenseFormScreen(expense: e)),
     );
-    if (saved == true) invalidateLists(ref);
+    if (saved == true) _reload();
   }
 
   Future<void> _delete(Expense e) async {
@@ -140,7 +166,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       () => ref.read(expensesRepositoryProvider).delete(e.id),
       success: l.commonSaved,
     );
-    if (done) invalidateLists(ref);
+    if (done) _reload();
   }
 
   bool _matches(_Row r) =>
@@ -163,6 +189,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       for (final e in (value.value?.items ?? const <Object>[]).cast<Expense>())
         _Row(e, parseExpenseMeta(e.name, e.note)),
     ];
+    // Hammasi yuklangan bo'lsa qo'shimcha so'rov kerak emas.
+    final complete = (value.value?.hasMore ?? false)
+        ? ref.watch(_allExpensesProvider(query)).value?.map(
+            (e) => _Row(e, parseExpenseMeta(e.name, e.note)),
+          )
+        : allRows;
     // Tanlangan tur kategoriyalari: ma'lumotnoma + ro'yxatda uchraganlari.
     final kind = _kind;
     final categories = kind == null
@@ -184,7 +216,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           if (mounted) notifier.loadMore();
         });
       }
-      final items = _groupByMonth(rows);
+      final items = _groupByMonth(rows, complete?.where(_matches).toList());
       return PagedState<Object>(
         items: items,
         total: items.length + (s.hasMore ? 1 : 0),
@@ -250,7 +282,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           Expanded(
             child: PagedListView<Object>(
               value: grouped,
-              onRefresh: notifier.refresh,
+              onRefresh: () {
+                ref.invalidate(_allExpensesProvider);
+                return notifier.refresh();
+              },
               onLoadMore: notifier.loadMore,
               isSectionHeader: (o) => o is _MonthHeader,
               empty: EmptyState(
@@ -350,10 +385,13 @@ class _MonthHeaderTile extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(monthYear(header.month), style: bold)),
-              Text(formatSum(header.totalUzs), style: bold),
+              Text(
+                header.totalUzs == null ? '…' : formatSum(header.totalUzs!),
+                style: bold,
+              ),
             ],
           ),
-          if (showParts)
+          if (showParts && header.totalUzs != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
