@@ -22,6 +22,7 @@ import '../../../theme/stage_style.dart';
 import '../../../core/format/money.dart';
 import '../../payroll/data/payroll_providers.dart';
 import '../../payroll/presentation/payroll_detail_screen.dart';
+import '../../payroll/domain/payroll.dart';
 import '../domain/worker.dart';
 
 /// Hodimlar (TZ 6.5): 8 lavozim chiplari, Faol/Bo'shagan.
@@ -81,6 +82,13 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
     final l = AppL10n.of(context);
     final filial = ref.watch(selectedFilialProvider);
     final readOnly = ref.watch(readOnlyProvider(AppSection.workers));
+    // Shu oy ishlagani — har qatorda o'ngda ko'rinadi.
+    final month = ref
+        .watch(payrollMonthProvider((apiMonth(today()), filial)))
+        .value;
+    final earned = {
+      for (final r in month?.rows ?? const <PayrollRow>[]) r.workerId: r,
+    };
     return SectionScaffold(
       section: AppSection.workers,
       title: l.sectionWorkers,
@@ -152,8 +160,14 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
                 icon: w.stage.icon,
                 iconColor: w.isActive ? w.stage.color : kSkippedStageColor,
                 title: w.fullName,
+                value: earned[w.id] == null || earned[w.id]!.earnedUzs == 0
+                    ? null
+                    : formatSum(earned[w.id]!.earnedUzs),
+                valueColor: const Color(0xFF34C759),
                 subtitle: [
                   w.stage.position,
+                  if (earned[w.id] != null && earned[w.id]!.qty > 0)
+                    'bu oy ${groupDigits(earned[w.id]!.qty)} ta',
                   if ((w.phone ?? '').isNotEmpty) formatPhone(w.phone),
                   if (!w.isActive && w.firedAt != null)
                     l.workerFiredAt(formatDate(DateTime.parse(w.firedAt!))),
