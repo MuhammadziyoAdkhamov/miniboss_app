@@ -163,7 +163,7 @@
   "usersResetPasswordDone": "Yangi parol o'rnatildi",
   "usersFilterActive": "Faol",
   "usersFilterBlocked": "Bloklangan",
-  "batchAddLot": "+ Yana mato",
+  "batchAddLot": "Yana mato",
   "batchChangeModel": "Modelni o'zgartirish",
   "batchCut": "Bichilgan",
   "batchDone": "Yakunlangan",
@@ -297,7 +297,7 @@
       }
     }
   },
-  "stageAddWorker": "+ Yana hodim",
+  "stageAddWorker": "Yana hodim",
   "stageBrak": "Brak",
   "stageBrakButton": "Brak",
   "stageDone": "Bajarildi",

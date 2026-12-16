@@ -328,7 +328,7 @@ class AppL10nUz extends AppL10n {
   String get usersFilterBlocked => 'Bloklangan';
 
   @override
-  String get batchAddLot => '+ Yana mato';
+  String get batchAddLot => 'Yana mato';
 
   @override
   String get batchChangeModel => 'Modelni o\'zgartirish';
@@ -551,7 +551,7 @@ class AppL10nUz extends AppL10n {
   }
 
   @override
-  String get stageAddWorker => '+ Yana hodim';
+  String get stageAddWorker => 'Yana hodim';
 
   @override
   String get stageBrak => 'Brak';

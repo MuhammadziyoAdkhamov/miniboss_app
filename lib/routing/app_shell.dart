@@ -43,7 +43,17 @@ class AppShell extends ConsumerWidget {
             cur != null &&
             menuFor(user.role).more.contains(cur) &&
             location == cur.path;
-        context.go(fromMore ? '/more' : home);
+        final fromWarehouse =
+            cur != null &&
+            AppSection.warehouseChildren.contains(cur) &&
+            location == cur.path;
+        context.go(
+          fromWarehouse
+              ? AppSection.warehouse.path
+              : fromMore
+              ? '/more'
+              : home,
+        );
       },
       child: _content(context, user),
     );
@@ -182,7 +192,11 @@ class SectionScaffold extends ConsumerWidget {
             !isWide(context) &&
             !menu.primary.contains(section) &&
             section != homeFor(user!.role)
-        ? (menu.more.contains(section) ? '/more' : homeFor(user.role).path)
+        ? (AppSection.warehouseChildren.contains(section)
+              ? AppSection.warehouse.path
+              : menu.more.contains(section)
+              ? '/more'
+              : homeFor(user.role).path)
         : null;
     return Scaffold(
       appBar: AppBar(
