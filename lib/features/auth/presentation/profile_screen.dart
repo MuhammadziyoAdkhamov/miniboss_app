@@ -89,7 +89,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
               ],
             ),
-          if (user.role == Role.boss || user.role == Role.headManager)
+          if (user.role == Role.boss)
             GroupSection(
               children: [
                 GroupRow(

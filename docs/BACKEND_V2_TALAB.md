@@ -9,7 +9,7 @@ Sana: 16.12.2026. Asos: `docs/TZ_v2_2026-12-16.txt` ("2-versiya qo'shimchalari")
 - Bosh manager: xomashyo, xarajat, ombor o'z filialida yozadi, hamma filialni ko'radi; statistika ochiq. Yordamchi: faqat o'z filiali statistikasi. Tannarx va foyda faqat Boshliqda.
 - Sotuv avval sotuvchining o'z qo'lidagi tovardan, keyin filial omboridan yechadi (10-band hal bo'lgan).
 
-**Hali yo'q:** qism narxlari ish haqiga ta'sir qilmaydi (1-, 2-band), "Tuzatishga" braki faqat izohda (4-band).
+**Ilovadan olib tashlandi (16.12, egasi qarori):** qism narxlari (1-, 2-band), "Tuzatishga" braki (4-band), bo'limlar sozlamasi (7-band): hisob-kitobga ta'sir qilmas edi. Serverdagi `part_prices` va `departments` scope'lari qolgan, ilova ishlatmaydi.
 
 Umumiy qoidalar hozirgidek qoladi: `/api/v1`, JWT, `Idempotency-Key`, xato `{code, message, params}`, filial ko'rish qoidalari, pul — butun so'm.
 

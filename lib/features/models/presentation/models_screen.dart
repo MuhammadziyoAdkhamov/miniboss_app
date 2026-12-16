@@ -23,7 +23,6 @@ import '../../../routing/app_shell.dart';
 import '../../../theme/stage_style.dart';
 import '../../batches/data/batch_providers.dart';
 import '../domain/garment_model.dart';
-import 'part_prices_screen.dart';
 
 /// Rasm manzili: server nisbiy yo'l bersa, server ildiziga qo'shiladi.
 String? absoluteUrl(String? path) {
@@ -644,23 +643,6 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
             ),
           ),
         ),
-        if (widget.model != null)
-          Card(
-            child: ListTile(
-              minTileHeight: 56,
-              leading: const Icon(Icons.grid_on_outlined),
-              title: const Text(
-                'Qism narxlari',
-                style: TextStyle(fontSize: 16),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => PartPricesScreen(model: widget.model!),
-                ),
-              ),
-            ),
-          ),
         if (widget.model != null)
           SwitchListTile(
             title: Text(l.modelActive),

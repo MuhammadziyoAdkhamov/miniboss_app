@@ -1,7 +1,5 @@
-/// "Bo'limlar va ma'lumotnomalar" (TZ 2-versiya, 14-ekran).
-///
-/// Serverda saqlanadi. Bo'limlarni Boshliq va Bosh menejer, xarajat
-/// kategoriyalarini faqat Boshliq o'zgartiradi.
+/// "Xarajat kategoriyalari" ekrani. Serverda saqlanadi, faqat Boshliq
+/// o'zgartiradi.
 library;
 
 import 'dart:async';
@@ -12,12 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
-import '../../../core/domain/stage.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/failure_text.dart';
 import '../../../core/widgets/ios_kit.dart'
-    show AppButton, AppButtonKind, GroupRow, GroupSection, PageList, askText;
+    show GroupRow, GroupSection, PageList, askText;
 import '../../../core/widgets/paged_list.dart' show runAction;
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
@@ -25,84 +22,18 @@ import '../../../theme/tokens.dart';
 import '../reference_data.dart';
 import '../reference_strings.dart';
 
-enum _Tab { departments, categories }
-
-/// Bo'limlar (tartib, nom, faollik) va xarajat kategoriyalari.
-class ReferenceScreen extends ConsumerStatefulWidget {
+/// Xarajat kategoriyalari ro'yxati.
+class ReferenceScreen extends ConsumerWidget {
   const ReferenceScreen({super.key});
 
   @override
-  ConsumerState<ReferenceScreen> createState() => _ReferenceScreenState();
-}
-
-class _ReferenceScreenState extends ConsumerState<ReferenceScreen> {
-  _Tab _tab = _Tab.departments;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(currentUserProvider.select((u) => u?.role));
     return Scaffold(
       appBar: AppBar(title: const Text(ReferenceStrings.title)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              AppSpace.sm,
-              AppSpace.lg,
-              AppSpace.md,
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<_Tab>(
-                groupValue: _tab,
-                children: const {
-                  _Tab.departments: _SegmentLabel(
-                    ReferenceStrings.tabDepartments,
-                  ),
-                  _Tab.categories: _SegmentLabel(
-                    ReferenceStrings.tabCategories,
-                  ),
-                },
-                onValueChanged: (v) =>
-                    setState(() => _tab = v ?? _Tab.departments),
-              ),
-            ),
-          ),
-          Expanded(
-            child: switch (_tab) {
-              _Tab.departments => _DepartmentsTab(
-                canEdit: role == Role.boss || role == Role.headManager,
-              ),
-              _Tab.categories => _CategoriesTab(canEdit: role == Role.boss),
-            },
-          ),
-        ],
-      ),
+      body: _CategoriesTab(canEdit: role == Role.boss),
     );
   }
-}
-
-class _SegmentLabel extends StatelessWidget {
-  const _SegmentLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      vertical: AppSpace.md,
-      horizontal: AppSpace.xs,
-    ),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: AppFont.body,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
 }
 
 /// Ro'yxat ostidagi kulrang izoh.
@@ -124,247 +55,6 @@ class _Note extends StatelessWidget {
     ),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Bo'limlar.
-// ---------------------------------------------------------------------------
-
-class _DepartmentsTab extends ConsumerWidget {
-  const _DepartmentsTab({required this.canEdit});
-
-  final bool canEdit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final value = ref.watch(departmentsProvider);
-    return AsyncBody<List<DepartmentSetting>>(
-      value: value,
-      onRetry: () => ref.invalidate(departmentsProvider),
-      data: (list) => PageList(
-        children: [
-          GroupSection(
-            title: ReferenceStrings.departmentsTitle,
-            children: [
-              for (var i = 0; i < list.length; i++)
-                _DepartmentRow(
-                  key: ValueKey(list[i].stage),
-                  setting: list[i],
-                  position: i + 1,
-                  canEdit: canEdit,
-                  // Bichuv (0) va Upakovka (oxirgi) joyidan qo'zg'almaydi.
-                  canMoveUp: i > 1 && i < list.length - 1,
-                  canMoveDown: i > 0 && i < list.length - 2,
-                ),
-            ],
-          ),
-          if (canEdit) ...[
-            AppButton(
-              label: ReferenceStrings.addDepartment,
-              kind: AppButtonKind.secondary,
-              onPressed: () => unawaited(_showAddInfo(context)),
-            ),
-            const _Note(ReferenceStrings.departmentsHint),
-          ],
-          const _Note(ReferenceStrings.positionNote),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showAddInfo(BuildContext context) => showCupertinoDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    builder: (ctx) => CupertinoAlertDialog(
-      title: const Text(
-        ReferenceStrings.addDepartmentTitle,
-        style: TextStyle(fontSize: AppFont.bodyLarge),
-      ),
-      content: const Padding(
-        padding: EdgeInsets.only(top: AppSpace.sm),
-        child: Text(
-          ReferenceStrings.addDepartmentInfo,
-          style: TextStyle(fontSize: AppFont.body),
-        ),
-      ),
-      actions: [
-        CupertinoDialogAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text(ReferenceStrings.understood),
-        ),
-      ],
-    ),
-  );
-}
-
-class _DepartmentRow extends ConsumerWidget {
-  const _DepartmentRow({
-    super.key,
-    required this.setting,
-    required this.position,
-    required this.canEdit,
-    required this.canMoveUp,
-    required this.canMoveDown,
-  });
-
-  final DepartmentSetting setting;
-
-  /// Ro'yxatdagi tartib raqami (1 dan).
-  final int position;
-  final bool canEdit;
-  final bool canMoveUp;
-  final bool canMoveDown;
-
-  String get _status {
-    final d = setting;
-    final status = switch (d.stage) {
-      Stage.bichuv => ReferenceStrings.alwaysFirst,
-      Stage.upakovka => ReferenceStrings.alwaysLast,
-      _ when !d.isActive => ReferenceStrings.inactive,
-      _ => ReferenceStrings.active,
-    };
-    return d.name == d.stage.title
-        ? status
-        : '$status · ${ReferenceStrings.originalName(d.stage.title)}';
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = setting;
-    final actions = canEdit ? () => _showActions(context, ref) : null;
-    final row = GroupRow(
-      icon: d.stage.icon,
-      iconColor: d.isActive ? d.stage.color : kSkippedStageColor,
-      title: '$position. ${d.name}',
-      subtitle: _status,
-      onTap: actions,
-      onLongPress: actions,
-    );
-    return Row(
-      children: [
-        Expanded(child: d.isActive ? row : Opacity(opacity: 0.5, child: row)),
-        if (d.isFixed)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: AppSpace.lg),
-            child: Icon(
-              CupertinoIcons.lock_fill,
-              size: 24,
-              color: context.appPalette.muted,
-              semanticLabel: ReferenceStrings.locked,
-            ),
-          )
-        else if (canEdit) ...[
-          _MoveButton(
-            icon: CupertinoIcons.arrow_up,
-            tooltip: ReferenceStrings.moveUp,
-            onPressed: canMoveUp ? () => _move(context, ref, -1) : null,
-          ),
-          _MoveButton(
-            icon: CupertinoIcons.arrow_down,
-            tooltip: ReferenceStrings.moveDown,
-            onPressed: canMoveDown ? () => _move(context, ref, 1) : null,
-          ),
-          const SizedBox(width: AppSpace.xs),
-        ],
-      ],
-    );
-  }
-
-  void _move(BuildContext context, WidgetRef ref, int delta) => unawaited(
-    runAction(
-      context,
-      () => ref.read(departmentsProvider.notifier).move(setting.stage, delta),
-    ),
-  );
-
-  void _showActions(BuildContext context, WidgetRef ref) {
-    final d = setting;
-    final notifier = ref.read(departmentsProvider.notifier);
-    unawaited(
-      showActionsSheet(
-        context,
-        title: d.name,
-        actions: [
-          LongPressAction(
-            label: ReferenceStrings.rename,
-            icon: CupertinoIcons.pencil,
-            onTap: () => unawaited(_rename(context, notifier)),
-          ),
-          if (!d.isFixed)
-            d.isActive
-                ? LongPressAction(
-                    label: ReferenceStrings.deactivate,
-                    icon: CupertinoIcons.pause_circle,
-                    destructive: true,
-                    onTap: () => unawaited(
-                      runAction(
-                        context,
-                        () => notifier.setActive(d.stage, false),
-                      ),
-                    ),
-                  )
-                : LongPressAction(
-                    label: ReferenceStrings.activate,
-                    icon: CupertinoIcons.play_circle,
-                    onTap: () => unawaited(
-                      runAction(
-                        context,
-                        () => notifier.setActive(d.stage, true),
-                      ),
-                    ),
-                  ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _rename(
-    BuildContext context,
-    DepartmentsNotifier notifier,
-  ) async {
-    if (!context.mounted) return;
-    final r = await askText(
-      context,
-      title: ReferenceStrings.rename,
-      initial: setting.name,
-      label: ReferenceStrings.departmentName,
-    );
-    final name = r?.trim() ?? '';
-    if (name.isEmpty || name == setting.name) return;
-    if (!context.mounted) return;
-    await runAction(context, () => notifier.rename(setting.stage, name));
-  }
-}
-
-/// Bo'limni yuqoriga/pastga surish tugmasi (≥48 bosish maydoni).
-class _MoveButton extends StatelessWidget {
-  const _MoveButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.appPalette;
-    return IconButton(
-      icon: Icon(icon, size: 26),
-      tooltip: tooltip,
-      color: p.accent,
-      disabledColor: p.chevron,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: onPressed,
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Xarajat kategoriyalari.
-// ---------------------------------------------------------------------------
 
 class _CategoriesTab extends ConsumerWidget {
   const _CategoriesTab({required this.canEdit});
