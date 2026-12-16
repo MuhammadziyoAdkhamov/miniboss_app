@@ -80,7 +80,7 @@ void main() {
       expect(ro(3), isTrue);
     });
 
-    test('Bosh manager o\'z filial omborida yoza oladi, omborchi modellari doim faqat ko\'rish', () {
+    test('Bosh manager ombori (kManagersWideAccess ga qarab) va omborchi modellari', () {
       expect(
         isReadOnly(
           role: Role.headManager,
@@ -88,7 +88,7 @@ void main() {
           selectedFilialId: 1,
           ownFilialId: 1,
         ),
-        isFalse,
+        !kManagersWideAccess,
       );
       expect(
         isReadOnly(

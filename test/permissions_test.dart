@@ -113,7 +113,7 @@ void main() {
       () {
         expect(
           ro(Role.headManager, AppSection.rawMaterials, selected: 1, own: 1),
-          isFalse,
+          !kManagersWideAccess,
         );
         expect(
           ro(Role.headManager, AppSection.rawMaterials, selected: 2, own: 1),

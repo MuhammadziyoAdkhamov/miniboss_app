@@ -127,6 +127,17 @@ GET /stats/dashboard?filial_id&from&to -> {
 GET /stats/detail?metric=...&from&to&filial_id
 ```
 
+## Managerlar uchun ruxsatlar (mijoz so'rovi 16.12)
+
+Mijoz Bosh manager va Yordamchi manager Ombor bilan ishlay olsin va Statistikani ko'rsin deydi. Hozirgi server rad etadi (telefonda sinalgan, Bosh manager):
+
+- `POST /raw-materials` (xomashyo kirimi) va `POST /expenses` -> "Bu amalga ruxsatingiz yo'q";
+- `GET /stats/*` -> hech bir tab ochilmaydi.
+
+Kerak: `head_manager` o'z filiali (1) uchun xomashyo, xarajat, ombor yozuvlari va `GET /stats/*` (profit va batch-costs bundan mustasno, ular faqat boshliq); 2- va 3-filialda faqat o'qish. `assistant_manager` ham o'z filiali uchun `GET /stats/*`.
+
+Ruxsat berilgach ilovada `lib/core/auth/permissions.dart` ichidagi `kManagersWideAccess` ni `true` qilish yetadi.
+
 ---
 
 Savollar bo'lsa, ilova tomonidagi kod joylari yuqorida ko'rsatilgan fayllarda.

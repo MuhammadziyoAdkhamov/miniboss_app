@@ -5,6 +5,15 @@ import 'role.dart';
 import 'session.dart';
 import 'user.dart';
 
+/// Managerlarga Ombor yozish va Statistika huquqi (mijoz so'rovi 16.12).
+///
+/// Hozirgi server buni rad etadi: Bosh manager xomashyo, xarajat qo'sha
+/// olmaydi va statistika ochilmaydi ("Bu amalga ruxsatingiz yo'q"). Shuning
+/// uchun o'chiq (TZ: Bosh managerda Ombor faqat ko'rish, Statistika yo'q).
+/// Backendchi ruxsat bergach `true` qilinadi, boshqa o'zgarish kerak emas.
+/// Hujjat: `docs/BACKEND_V2_TALAB.md`.
+const kManagersWideAccess = false;
+
 /// Ilova bo'limlari. Har biri bitta marshrut.
 enum AppSection {
   home('/home'),
@@ -74,7 +83,7 @@ RoleMenu menuFor(Role role) => switch (role) {
     more: [
       AppSection.models,
       AppSection.warehouse,
-      AppSection.stats,
+      if (kManagersWideAccess) AppSection.stats,
       AppSection.activity,
     ],
   ),
@@ -90,7 +99,7 @@ RoleMenu menuFor(Role role) => switch (role) {
       AppSection.models,
       AppSection.expenses,
       AppSection.stock,
-      AppSection.stats,
+      if (kManagersWideAccess) AppSection.stats,
     ],
   ),
   Role.storekeeper => const RoleMenu(
@@ -141,6 +150,10 @@ AppSection? sectionForLocation(String location) {
 
 /// Bo'lim doim faqat ko'rish uchunmi (filialdan qat'i nazar).
 bool _alwaysReadOnly(Role role, AppSection section) => switch (role) {
+  Role.headManager =>
+    !kManagersWideAccess &&
+        (section == AppSection.warehouse ||
+            AppSection.warehouseChildren.contains(section)),
   Role.storekeeper => section == AppSection.models,
   _ => false,
 };
