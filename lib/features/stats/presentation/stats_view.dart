@@ -8,6 +8,9 @@ import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
+import '../../../core/widgets/dash_kit.dart';
+import '../../../core/widgets/ios_kit.dart';
+import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
 import '../../../theme/tokens.dart';
 import '../stats_strings.dart';
@@ -137,25 +140,99 @@ class _MapView extends StatelessWidget {
     final nested = <MapEntry<String, Object?>>[];
     for (final e in map.entries) {
       if (_isScalar(e.value)) {
-        if (!_isIdKey(e.key)) scalars.add(e);
+        // Davr chegaralari tepada tanlangan, qayta ko'rsatilmaydi.
+        if (!_isIdKey(e.key) && e.key != 'from' && e.key != 'to') {
+          scalars.add(e);
+        }
       } else {
         nested.add(e);
+      }
+    }
+    // Eng muhim son katta rangli kartada (faqat eng yuqori darajada).
+    MapEntry<String, Object?>? hero;
+    if (depth == 0) {
+      for (final k in _heroKeys) {
+        final i = scalars.indexWhere(
+          (e) => e.key == k && _asNum(e.value) != null,
+        );
+        if (i >= 0) {
+          hero = scalars.removeAt(i);
+          break;
+        }
       }
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (hero != null) ...[
+          _HeroStat(entry: hero),
+          if (scalars.isNotEmpty) const SizedBox(height: AppSpace.md),
+        ],
         if (scalars.isNotEmpty) _CardGrid(entries: scalars),
         for (final e in nested) ...[
-          const SizedBox(height: AppSpace.lg),
           _SectionTitle(e.key),
-          const SizedBox(height: AppSpace.sm),
           _safe(
             () => _node(context, e.value, depth: depth + 1, key: e.key),
             e.value,
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Katta kartaga chiqadigan kalitlar, muhimlik tartibida.
+const _heroKeys = [
+  'net_profit_uzs',
+  'profit_uzs',
+  'revenue_uzs',
+  'balance_uzs',
+  'total_uzs',
+  'wages_uzs',
+  'amount_uzs',
+  'produced_qty',
+  'total_qty',
+  'sold_qty',
+];
+
+/// Son va birlik alohida: ("912 000 000", "so'm").
+(String, String?) splitStat(String key, Object? value) {
+  final n = _asNum(value);
+  if (n == null || _isIdKey(key)) return (formatStatValue(key, value), null);
+  try {
+    if (key.endsWith('_uzs')) return (groupDigits(n.round()), "so'm");
+    if (key.endsWith('_kg')) return (formatDecimal(n.toString()), 'kg');
+    if (key.endsWith('_pct') || key.endsWith('_percent')) {
+      return (formatDecimal(n.toString()), '%');
+    }
+    if (key.contains('qty') || key == 'qty') {
+      return (groupDigits(n.round()), 'dona');
+    }
+  } catch (_) {
+    // Pastdagi umumiy ko'rinish.
+  }
+  return (formatStatValue(key, value), null);
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.entry});
+
+  final MapEntry<String, Object?> entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final (v, unit) = splitStat(entry.key, entry.value);
+    final n = _asNum(entry.value) ?? 0;
+    final color = n < 0
+        ? AppColors.red
+        : entry.key.contains('profit') || entry.key.contains('revenue')
+        ? AppColors.deepGreen
+        : AppColors.deepBlue;
+    return HeroCard(
+      label: humanizeKey(entry.key),
+      value: v,
+      unit: unit,
+      color: color,
     );
   }
 }
@@ -176,14 +253,23 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = Stage.tryParse(keyName);
-    final style = Theme.of(context).textTheme.titleMedium;
-    if (stage == null) return Text(humanizeKey(keyName), style: style);
-    return Row(
-      children: [
-        StageBadge(stage, size: 24),
-        const SizedBox(width: AppSpace.sm),
-        Text(stage.title, style: style?.copyWith(color: stage.color)),
-      ],
+    if (stage == null) return DashHeader(humanizeKey(keyName));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, AppSpace.xl, 2, AppSpace.md),
+      child: Row(
+        children: [
+          StageBadge(stage, size: 26),
+          const SizedBox(width: AppSpace.sm),
+          Text(
+            stage.title,
+            style: TextStyle(
+              fontSize: AppFont.title,
+              fontWeight: FontWeight.w800,
+              color: stage.color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -196,22 +282,12 @@ class _CardGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, c) {
-        final cols = c.maxWidth >= 600 ? 3 : (c.maxWidth >= 300 ? 2 : 1);
-        const gap = AppSpace.sm;
-        final w = (c.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final e in entries)
-              SizedBox(
-                width: w,
-                child: _StatCard(keyName: e.key, value: e.value),
-              ),
-          ],
-        );
-      },
+      builder: (context, c) => TwoColumns(
+        columns: c.maxWidth >= 600 ? 4 : 2,
+        children: [
+          for (final e in entries) _StatCard(keyName: e.key, value: e.value),
+        ],
+      ),
     );
   }
 }
@@ -224,66 +300,19 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final stage = Stage.tryParse(keyName);
+    final p = context.appPalette;
     final n = _asNum(value);
     final negative = n != null && n < 0 && keyName.endsWith('_uzs');
-    final caption = keyName == 'simple_profit_uzs'
-        ? StatsStrings.simpleProfitCaption
-        : null;
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: stage == null
-            ? BorderSide.none
-            : BorderSide(color: stage.color.withValues(alpha: 0.6)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (stage != null) ...[
-                  StageBadge(stage, size: 20),
-                  const SizedBox(width: AppSpace.xs),
-                ],
-                Expanded(
-                  child: Text(
-                    humanizeKey(keyName),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.xs),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                formatStatValue(keyName, value),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: negative ? theme.colorScheme.error : null,
-                ),
-              ),
-            ),
-            if (caption != null)
-              Text(
-                caption,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-          ],
-        ),
-      ),
+    final (v, unit) = splitStat(keyName, value);
+    final stage = Stage.tryParse(keyName);
+    return StatTile(
+      label: stage?.title ?? humanizeKey(keyName),
+      value: v,
+      unit: unit,
+      valueColor: negative ? p.danger : stage?.color,
+      note: keyName == 'simple_profit_uzs'
+          ? StatsStrings.simpleProfitCaption
+          : null,
     );
   }
 }
@@ -299,7 +328,10 @@ class _ListView extends StatelessWidget {
     if (list.isEmpty) {
       return Text(
         StatsStrings.empty,
-        style: Theme.of(context).textTheme.bodyMedium,
+        style: TextStyle(
+          fontSize: AppFont.body,
+          color: context.appPalette.muted,
+        ),
       );
     }
     if (list.every((e) => e is Map)) {
@@ -324,6 +356,35 @@ class _ListView extends StatelessWidget {
   }
 }
 
+/// Nom ustunlari, muhimlik tartibida.
+const _labelKeys = [
+  'model_name',
+  'full_name',
+  'worker_name',
+  'name',
+  'filial_name',
+  'stage',
+  'category',
+  'material',
+  'batch_code',
+  'code',
+  'color',
+];
+
+/// Ustunlar uchun ranglar (bo'lim bo'lmasa).
+const _seriesColors = [
+  AppColors.blue,
+  AppColors.green,
+  AppColors.orange,
+  AppColors.purple,
+  AppColors.teal,
+  AppColors.pink,
+  AppColors.indigo,
+  AppColors.brown,
+];
+
+/// Ro'yxat: sana bo'lsa — grafik; nom bo'lsa — rangli ustunlar (eng
+/// kattalari) va qator kartalari. Excel jadvali o'rniga telefonda o'qiladi.
 class _TableWithChart extends StatelessWidget {
   const _TableWithChart({required this.rows});
 
@@ -337,20 +398,14 @@ class _TableWithChart extends StatelessWidget {
         if (!columns.contains(k)) columns.add(k);
       }
     }
-    // Ichki obyektli ustunlarni ham matn qilib ko'rsatamiz; id ustunlarini
-    // yashiramiz (nomi bor bo'lsa).
-    final visible = columns
-        .where((c) => !(c == 'id' && columns.length > 1))
-        .toList();
-
     String? dateKey;
-    for (final c in visible) {
+    for (final c in columns) {
       if (_isDateKey(c)) {
         dateKey = c;
         break;
       }
     }
-    final numericKeys = visible
+    final numericKeys = columns
         .where(
           (c) =>
               c != dateKey &&
@@ -359,87 +414,323 @@ class _TableWithChart extends StatelessWidget {
         )
         .where((c) => rows.any((r) => _asNum(r[c]) != null))
         .toList();
-    String? chartKey;
-    if (dateKey != null && numericKeys.isNotEmpty && rows.length >= 2) {
-      chartKey = numericKeys.firstWhere(
-        (k) => k.endsWith('_uzs') || k.contains('qty'),
-        orElse: () => numericKeys.first,
-      );
+    String? mainKey;
+    for (final k in const [
+      'net_profit_uzs',
+      'profit_uzs',
+      'revenue_uzs',
+      'total_uzs',
+      'amount_uzs',
+      'earned_uzs',
+      'wages_uzs',
+    ]) {
+      if (numericKeys.contains(k)) {
+        mainKey = k;
+        break;
+      }
     }
+    mainKey ??= numericKeys.firstWhere(
+      (k) => k.endsWith('_uzs'),
+      orElse: () => numericKeys.firstWhere(
+        (k) => k.contains('qty'),
+        orElse: () => numericKeys.isEmpty ? '' : numericKeys.first,
+      ),
+    );
+    if (mainKey.isEmpty) mainKey = null;
 
-    final theme = Theme.of(context);
+    String? labelKey;
+    for (final k in _labelKeys) {
+      if (columns.contains(k)) {
+        labelKey = k;
+        break;
+      }
+    }
+    labelKey ??= columns.firstWhere(
+      (c) =>
+          c != dateKey &&
+          !_isIdKey(c) &&
+          !numericKeys.contains(c) &&
+          rows.any((r) => r[c] is String),
+      orElse: () => '',
+    );
+    if (labelKey.isEmpty) labelKey = null;
+
+    final showLine = dateKey != null && mainKey != null && rows.length >= 2;
+    final showBars =
+        !showLine && labelKey != null && mainKey != null && rows.length >= 2;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (chartKey != null) ...[
+        if (showLine) ...[
           _safe(
             () => _LineChartBox(
               rows: rows,
               dateKey: dateKey!,
-              valueKey: chartKey!,
+              valueKey: mainKey!,
             ),
             null,
           ),
           const SizedBox(height: AppSpace.md),
         ],
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingTextStyle: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              columnSpacing: AppSpace.xl,
-              columns: [
-                for (final c in visible)
-                  DataColumn(
-                    label: Text(humanizeKey(c)),
-                    numeric: numericKeys.contains(c),
-                  ),
-              ],
-              rows: [
-                for (final r in rows)
-                  DataRow(
-                    cells: [
-                      for (final c in visible)
-                        DataCell(_Cell(keyName: c, value: r[c])),
-                    ],
-                  ),
-              ],
-            ),
+        if (showBars) ...[
+          _safe(
+            () =>
+                _RankBars(rows: rows, labelKey: labelKey!, valueKey: mainKey!),
+            null,
           ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        _RowCards(
+          rows: rows,
+          titleKey: labelKey ?? dateKey,
+          mainKey: mainKey,
+          otherKeys: [
+            for (final c in columns)
+              if (c != labelKey &&
+                  c != mainKey &&
+                  c != dateKey &&
+                  !(_isIdKey(c) && labelKey != null))
+                c,
+            if (labelKey != null && dateKey != null) dateKey,
+          ],
         ),
       ],
     );
   }
 }
 
-class _Cell extends StatelessWidget {
-  const _Cell({required this.keyName, required this.value});
+/// Eng katta 8 qiymat: gorizontal rangli ustunlar.
+class _RankBars extends StatelessWidget {
+  const _RankBars({
+    required this.rows,
+    required this.labelKey,
+    required this.valueKey,
+  });
 
-  final String keyName;
-  final Object? value;
+  final List<Map<String, Object?>> rows;
+  final String labelKey;
+  final String valueKey;
 
   @override
   Widget build(BuildContext context) {
-    final v = value;
-    final stage = v is String ? Stage.tryParse(v) : null;
-    if (stage != null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          StageBadge(stage, size: 20),
-          const SizedBox(width: AppSpace.xs),
-          Text(stage.title, style: TextStyle(color: stage.color)),
-        ],
+    final p = context.appPalette;
+    final sorted = [...rows]
+      ..sort(
+        (a, b) =>
+            (_asNum(b[valueKey]) ?? 0).compareTo(_asNum(a[valueKey]) ?? 0),
       );
-    }
-    final text = _isScalar(v) ? formatStatValue(keyName, v) : jsonEncode(v);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 260),
-      child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+    final top = sorted.take(8).toList();
+    final maxV = top
+        .map((r) => (_asNum(r[valueKey]) ?? 0).abs())
+        .fold<num>(0, math.max);
+    return SectionCard(
+      title: '${humanizeKey(valueKey)} · eng kattalari',
+      child: Column(
+        children: [
+          for (final (i, r) in top.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs + 1),
+              child: Builder(
+                builder: (context) {
+                  final raw = r[labelKey];
+                  final stage = raw is String ? Stage.tryParse(raw) : null;
+                  final color =
+                      stage?.color ?? _seriesColors[i % _seriesColors.length];
+                  final v = _asNum(r[valueKey]) ?? 0;
+                  final share = maxV <= 0 ? 0.0 : (v.abs() / maxV).toDouble();
+                  final (text, unit) = splitStat(valueKey, r[valueKey]);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatStatValue(labelKey, raw),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppFont.caption,
+                                fontWeight: FontWeight.w600,
+                                color: p.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          Text(
+                            unit == null ? text : '$text $unit',
+                            style: TextStyle(
+                              fontSize: AppFont.caption,
+                              fontWeight: FontWeight.w800,
+                              color: v < 0 ? p.danger : p.text,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        child: LinearProgressIndicator(
+                          value: share.clamp(0, 1),
+                          minHeight: 10,
+                          color: v < 0 ? p.danger : color,
+                          backgroundColor: p.fill,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Har qator alohida karta: nom, asosiy son o'ngda, qolganlari ostida.
+/// Ko'p bo'lsa avval 15 tasi, "Yana N ta" bilan ochiladi.
+class _RowCards extends StatefulWidget {
+  const _RowCards({
+    required this.rows,
+    required this.titleKey,
+    required this.mainKey,
+    required this.otherKeys,
+  });
+
+  final List<Map<String, Object?>> rows;
+  final String? titleKey;
+  final String? mainKey;
+  final List<String> otherKeys;
+
+  @override
+  State<_RowCards> createState() => _RowCardsState();
+}
+
+class _RowCardsState extends State<_RowCards> {
+  static const _first = 15;
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final rows = widget.rows;
+    final shown = _all ? rows : rows.take(_first).toList();
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, r) in shown.indexed) ...[
+            if (i > 0) Divider(height: 1, indent: 16, color: p.fill),
+            _RowCard(
+              row: r,
+              titleKey: widget.titleKey,
+              mainKey: widget.mainKey,
+              otherKeys: widget.otherKeys,
+            ),
+          ],
+          if (!_all && rows.length > _first)
+            TextButton(
+              onPressed: () => setState(() => _all = true),
+              child: Text('Yana ${rows.length - _first} ta'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RowCard extends StatelessWidget {
+  const _RowCard({
+    required this.row,
+    required this.titleKey,
+    required this.mainKey,
+    required this.otherKeys,
+  });
+
+  final Map<String, Object?> row;
+  final String? titleKey;
+  final String? mainKey;
+  final List<String> otherKeys;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final raw = titleKey == null ? null : row[titleKey];
+    final stage = raw is String ? Stage.tryParse(raw) : null;
+    final title = titleKey == null ? null : formatStatValue(titleKey!, raw);
+    final main = mainKey;
+    final mainN = main == null ? null : _asNum(row[main]);
+    final details = [
+      for (final k in otherKeys)
+        if (row[k] != null && _isScalar(row[k]))
+          '${humanizeKey(k)}: ${formatStatValue(k, row[k])}'
+        else if (row[k] != null)
+          '${humanizeKey(k)}: ${jsonEncode(row[k])}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (stage != null) ...[
+                StageBadge(stage, size: 26),
+                const SizedBox(width: AppSpace.sm),
+              ],
+              Expanded(
+                child: Text(
+                  title ?? '',
+                  style: TextStyle(
+                    fontSize: AppFont.body,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                  ),
+                ),
+              ),
+              if (main != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                Text(
+                  formatStatValue(main, row[main]),
+                  style: TextStyle(
+                    fontSize: AppFont.body,
+                    fontWeight: FontWeight.w800,
+                    color: (mainN ?? 0) < 0 ? p.danger : p.text,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            // Har ko'rsatkich bo'linmaydi: son o'rtasidan yangi qatorga
+            // o'tib ketmasin.
+            Wrap(
+              spacing: AppSpace.md,
+              runSpacing: AppSpace.xxs,
+              children: [
+                for (final d in details)
+                  Text(
+                    d.replaceAll(' ', '\u00A0'),
+                    style: TextStyle(fontSize: AppFont.caption, color: p.muted),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -467,8 +758,9 @@ class _LineChartBox extends StatelessWidget {
 
   String _compact(double v) {
     final a = v.abs();
-    if (a >= 1e9) return '${(v / 1e9).toStringAsFixed(1)} mlrd';
-    if (a >= 1e6) return '${(v / 1e6).toStringAsFixed(1)} mln';
+    String short(double x) => x.toStringAsFixed(x == x.roundToDouble() ? 0 : 1);
+    if (a >= 1e9) return '${short(v / 1e9)} mlrd';
+    if (a >= 1e6) return '${short(v / 1e6)} mln';
     if (a >= 1e3) return '${(v / 1e3).toStringAsFixed(0)} ming';
     return v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1);
   }
@@ -476,7 +768,7 @@ class _LineChartBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+    final color = AppColors.green;
     final spots = <FlSpot>[
       for (var i = 0; i < rows.length; i++)
         FlSpot(i.toDouble(), (_asNum(rows[i][valueKey]) ?? 0).toDouble()),
@@ -487,8 +779,9 @@ class _LineChartBox extends StatelessWidget {
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: context.appPalette.surface,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppSpace.sm,
@@ -506,7 +799,11 @@ class _LineChartBox extends StatelessWidget {
               ),
               child: Text(
                 humanizeKey(valueKey),
-                style: theme.textTheme.titleSmall,
+                style: TextStyle(
+                  fontSize: AppFont.bodyLarge,
+                  fontWeight: FontWeight.w800,
+                  color: context.appPalette.text,
+                ),
               ),
             ),
             SizedBox(
@@ -523,7 +820,7 @@ class _LineChartBox extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 52,
+                        reservedSize: 64,
                         getTitlesWidget: (v, meta) {
                           if (v == meta.max || (v == meta.min && v != 0)) {
                             return const SizedBox.shrink();

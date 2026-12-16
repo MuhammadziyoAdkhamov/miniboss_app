@@ -7,6 +7,7 @@ import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/dash_kit.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -246,14 +247,7 @@ class _StatsTab extends ConsumerWidget {
       child: _Scroll(
         children: [
           for (final s in sections) ...[
-            if (s.title != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: Text(
-                  s.title!,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
+            if (s.title != null) DashHeader(s.title!),
             _SectionBody(args: _args(s)),
             const SizedBox(height: AppSpace.xl),
           ],
