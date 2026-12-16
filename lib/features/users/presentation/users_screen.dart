@@ -1,5 +1,6 @@
 import '../../../theme/stage_style.dart';
 import '../../../core/widgets/ios_kit.dart';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,15 +34,13 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   String _q = '';
   bool? _active = true;
 
-  PagedQuery get _query => PagedQuery('/users', {
-    'q': _q,
-    'is_active': _active,
-  }, User.fromJson);
+  PagedQuery get _query =>
+      PagedQuery('/users', {'q': _q, 'is_active': _active}, User.fromJson);
 
   Future<void> _openForm([User? user]) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => UserFormScreen(user: user)),
-    );
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => UserFormScreen(user: user)));
     if (saved == true) invalidateLists(ref);
   }
 
@@ -59,9 +58,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
     final done = await runAction(
       context,
-      () => ref
-          .read(usersRepositoryProvider)
-          .update(u.id, {'is_active': !u.isActive}),
+      () => ref.read(usersRepositoryProvider).update(u.id, {
+        'is_active': !u.isActive,
+      }),
       success: l.commonSaved,
     );
     if (done) invalidateLists(ref);
@@ -95,12 +94,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           SearchBarRow(
             onChanged: (v) => setState(() => _q = v),
             chips: [
-              FilterOption(l.usersFilterActive, _active == true,
-                  () => setState(() => _active = true)),
-              FilterOption(l.usersFilterBlocked, _active == false,
-                  () => setState(() => _active = false)),
-              FilterOption(l.commonAll, _active == null,
-                  () => setState(() => _active = null)),
+              FilterOption(
+                l.usersFilterActive,
+                _active == true,
+                () => setState(() => _active = true),
+              ),
+              FilterOption(
+                l.usersFilterBlocked,
+                _active == false,
+                () => setState(() => _active = false),
+              ),
+              FilterOption(
+                l.commonAll,
+                _active == null,
+                () => setState(() => _active = null),
+              ),
             ],
           ),
           Expanded(
@@ -123,7 +131,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                   formatPhone(u.phone),
                 ].where((e) => e.isNotEmpty).join(' · '),
                 value: u.isActive ? null : l.usersBlocked,
-                valueColor: u.isActive ? null : Theme.of(context).colorScheme.error,
+                valueColor: u.isActive
+                    ? null
+                    : Theme.of(context).colorScheme.error,
                 onTap: () => _openForm(u),
                 onLongPress: () => showActionsSheet(
                   context,
@@ -141,7 +151,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     ),
                     LongPressAction(
                       label: u.isActive ? l.usersBlock : l.usersUnblock,
-                      icon: u.isActive ? Icons.block : Icons.check_circle_outline,
+                      icon: u.isActive
+                          ? Icons.block
+                          : Icons.check_circle_outline,
                       destructive: u.isActive,
                       onTap: () => _toggleBlock(u),
                     ),
@@ -278,9 +290,9 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen>
     }
     final ok = await runAction(
       context,
-      () => ref
-          .read(usersRepositoryProvider)
-          .update(u.id, {'is_active': !u.isActive}),
+      () => ref.read(usersRepositoryProvider).update(u.id, {
+        'is_active': !u.isActive,
+      }),
       success: l.commonSaved,
     );
     if (ok && mounted) Navigator.of(context).pop(true);
@@ -384,9 +396,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen>
                     foregroundColor: Theme.of(context).colorScheme.error,
                   )
                 : null,
-            label: Text(
-              widget.user!.isActive ? l.usersBlock : l.usersUnblock,
-            ),
+            label: Text(widget.user!.isActive ? l.usersBlock : l.usersUnblock),
             onPressed: _toggleBlock,
           ),
         ],

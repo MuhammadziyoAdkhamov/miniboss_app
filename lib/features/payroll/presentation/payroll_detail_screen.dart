@@ -44,9 +44,8 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
   late DateTime _month = widget.month;
 
   Future<void> _openForm(Widget form) async {
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => form));
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => form));
     if (saved == true) invalidatePayroll(ref);
   }
 
@@ -101,9 +100,8 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
                   LongPressAction(
                     label: PayrollStrings.giveAdvance,
                     icon: Icons.payments_outlined,
-                    onTap: () => _openForm(
-                      AdvanceFormScreen(workerId: widget.workerId),
-                    ),
+                    onTap: () =>
+                        _openForm(AdvanceFormScreen(workerId: widget.workerId)),
                   ),
                   LongPressAction(
                     label: PayrollStrings.giveSalary,
@@ -151,9 +149,9 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
                                   Expanded(
                                     child: Text(
                                       '${s.stage.position} · ${l.qtyPcs('${s.qty}')}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleSmall,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
                                     ),
                                   ),
                                 ],
@@ -167,10 +165,7 @@ class _PayrollDetailScreenState extends ConsumerState<PayrollDetailScreen> {
                                     PayrollStrings.opening,
                                     s.openingUzs,
                                   ),
-                                  MoneyCell(
-                                    PayrollStrings.earned,
-                                    s.earnedUzs,
-                                  ),
+                                  MoneyCell(PayrollStrings.earned, s.earnedUzs),
                                   MoneyCell(
                                     PayrollStrings.advances,
                                     s.advancesUzs,

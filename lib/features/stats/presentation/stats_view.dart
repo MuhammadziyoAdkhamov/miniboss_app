@@ -19,18 +19,21 @@ String humanizeKey(String key) {
   var k = key;
   for (final suffix in const ['_uzs', '_kg', '_usd']) {
     if (k.endsWith(suffix)) {
-      final base = StatsStrings.labels[k.substring(0, k.length - suffix.length)];
+      final base =
+          StatsStrings.labels[k.substring(0, k.length - suffix.length)];
       if (base != null) return base;
     }
   }
   final words = k
       .split(RegExp(r'[_\s]+'))
       .where((w) => w.isNotEmpty)
-      .map((w) => switch (w.toLowerCase()) {
-            'lot' || 'partiya' || 'batch' => 'ish',
-            'uzs' => "so'm",
-            _ => w,
-          })
+      .map(
+        (w) => switch (w.toLowerCase()) {
+          'lot' || 'partiya' || 'batch' => 'ish',
+          'uzs' => "so'm",
+          _ => w,
+        },
+      )
       .toList();
   if (words.isEmpty) return key;
   final s = words.join(' ');
@@ -46,7 +49,11 @@ num? _asNum(Object? v) {
 bool _isScalar(Object? v) => v == null || v is num || v is String || v is bool;
 
 bool _isDateKey(String k) =>
-    k == 'date' || k == 'day' || k == 'month' || k == 'at' || k.endsWith('_date');
+    k == 'date' ||
+    k == 'day' ||
+    k == 'month' ||
+    k == 'at' ||
+    k.endsWith('_date');
 
 bool _isIdKey(String k) => k == 'id' || k.endsWith('_id');
 
@@ -102,9 +109,17 @@ class StatsView extends StatelessWidget {
   }
 }
 
-Widget _node(BuildContext context, Object? data, {required int depth, String? key}) {
+Widget _node(
+  BuildContext context,
+  Object? data, {
+  required int depth,
+  String? key,
+}) {
   if (data is Map) {
-    return _MapView(map: data.map((k, v) => MapEntry(k.toString(), v)), depth: depth);
+    return _MapView(
+      map: data.map((k, v) => MapEntry(k.toString(), v)),
+      depth: depth,
+    );
   }
   if (data is List) return _ListView(list: data, keyName: key);
   return Text(formatStatValue(key ?? '', data));
@@ -135,7 +150,10 @@ class _MapView extends StatelessWidget {
           const SizedBox(height: AppSpace.lg),
           _SectionTitle(e.key),
           const SizedBox(height: AppSpace.sm),
-          _safe(() => _node(context, e.value, depth: depth + 1, key: e.key), e.value),
+          _safe(
+            () => _node(context, e.value, depth: depth + 1, key: e.key),
+            e.value,
+          ),
         ],
       ],
     );
@@ -187,7 +205,10 @@ class _CardGrid extends StatelessWidget {
           runSpacing: gap,
           children: [
             for (final e in entries)
-              SizedBox(width: w, child: _StatCard(keyName: e.key, value: e.value)),
+              SizedBox(
+                width: w,
+                child: _StatCard(keyName: e.key, value: e.value),
+              ),
           ],
         );
       },
@@ -207,7 +228,9 @@ class _StatCard extends StatelessWidget {
     final stage = Stage.tryParse(keyName);
     final n = _asNum(value);
     final negative = n != null && n < 0 && keyName.endsWith('_uzs');
-    final caption = keyName == 'simple_profit_uzs' ? StatsStrings.simpleProfitCaption : null;
+    final caption = keyName == 'simple_profit_uzs'
+        ? StatsStrings.simpleProfitCaption
+        : null;
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -274,11 +297,15 @@ class _ListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (list.isEmpty) {
-      return Text(StatsStrings.empty, style: Theme.of(context).textTheme.bodyMedium);
+      return Text(
+        StatsStrings.empty,
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
     }
     if (list.every((e) => e is Map)) {
       final rows = [
-        for (final e in list) (e! as Map).map((k, v) => MapEntry(k.toString(), v)),
+        for (final e in list)
+          (e! as Map).map((k, v) => MapEntry(k.toString(), v)),
       ];
       return _TableWithChart(rows: rows);
     }
@@ -312,7 +339,9 @@ class _TableWithChart extends StatelessWidget {
     }
     // Ichki obyektli ustunlarni ham matn qilib ko'rsatamiz; id ustunlarini
     // yashiramiz (nomi bor bo'lsa).
-    final visible = columns.where((c) => !(c == 'id' && columns.length > 1)).toList();
+    final visible = columns
+        .where((c) => !(c == 'id' && columns.length > 1))
+        .toList();
 
     String? dateKey;
     for (final c in visible) {
@@ -322,7 +351,12 @@ class _TableWithChart extends StatelessWidget {
       }
     }
     final numericKeys = visible
-        .where((c) => c != dateKey && !_isIdKey(c) && rows.every((r) => r[c] == null || _asNum(r[c]) != null))
+        .where(
+          (c) =>
+              c != dateKey &&
+              !_isIdKey(c) &&
+              rows.every((r) => r[c] == null || _asNum(r[c]) != null),
+        )
         .where((c) => rows.any((r) => _asNum(r[c]) != null))
         .toList();
     String? chartKey;
@@ -339,7 +373,11 @@ class _TableWithChart extends StatelessWidget {
       children: [
         if (chartKey != null) ...[
           _safe(
-            () => _LineChartBox(rows: rows, dateKey: dateKey!, valueKey: chartKey!),
+            () => _LineChartBox(
+              rows: rows,
+              dateKey: dateKey!,
+              valueKey: chartKey!,
+            ),
             null,
           ),
           const SizedBox(height: AppSpace.md),
@@ -364,7 +402,10 @@ class _TableWithChart extends StatelessWidget {
               rows: [
                 for (final r in rows)
                   DataRow(
-                    cells: [for (final c in visible) DataCell(_Cell(keyName: c, value: r[c]))],
+                    cells: [
+                      for (final c in visible)
+                        DataCell(_Cell(keyName: c, value: r[c])),
+                    ],
                   ),
               ],
             ),
@@ -418,7 +459,9 @@ class _LineChartBox extends StatelessWidget {
     final s = raw?.toString() ?? '';
     final d = DateTime.tryParse(s);
     if (d == null) return s;
-    if (RegExp(r'^\d{4}-\d{2}$').hasMatch(s)) return '${d.month}.${d.year % 100}';
+    if (RegExp(r'^\d{4}-\d{2}$').hasMatch(s)) {
+      return '${d.month}.${d.year % 100}';
+    }
     return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
   }
 
@@ -447,13 +490,24 @@ class _LineChartBox extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.md, AppSpace.lg, AppSpace.sm),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.sm,
+          AppSpace.md,
+          AppSpace.lg,
+          AppSpace.sm,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: AppSpace.sm, bottom: AppSpace.sm),
-              child: Text(humanizeKey(valueKey), style: theme.textTheme.titleSmall),
+              padding: const EdgeInsets.only(
+                left: AppSpace.sm,
+                bottom: AppSpace.sm,
+              ),
+              child: Text(
+                humanizeKey(valueKey),
+                style: theme.textTheme.titleSmall,
+              ),
             ),
             SizedBox(
               height: 200,
@@ -490,7 +544,10 @@ class _LineChartBox extends StatelessWidget {
                           }
                           return Padding(
                             padding: const EdgeInsets.only(top: AppSpace.xs),
-                            child: Text(_shortLabel(rows[i][dateKey]), style: labelStyle),
+                            child: Text(
+                              _shortLabel(rows[i][dateKey]),
+                              style: labelStyle,
+                            ),
                           );
                         },
                       ),
@@ -504,7 +561,9 @@ class _LineChartBox extends StatelessWidget {
                           LineTooltipItem(
                             '${formatStatValue(dateKey, rows[t.x.round()][dateKey])}\n'
                             '${formatStatValue(valueKey, rows[t.x.round()][valueKey])}',
-                            TextStyle(color: theme.colorScheme.onInverseSurface),
+                            TextStyle(
+                              color: theme.colorScheme.onInverseSurface,
+                            ),
                           ),
                       ],
                     ),

@@ -45,7 +45,10 @@ class RawMaterialsRepository {
 
   Future<RawMaterial> update(int id, Map<String, dynamic> body) async =>
       RawMaterial.fromJson(
-        await _api.patch<Map<String, dynamic>>('/raw-materials/$id', data: body),
+        await _api.patch<Map<String, dynamic>>(
+          '/raw-materials/$id',
+          data: body,
+        ),
       );
 
   Future<void> delete(int id) => _api.delete<dynamic>('/raw-materials/$id');
@@ -64,7 +67,6 @@ final rawMaterialsRepositoryProvider = Provider<RawMaterialsRepository>(
 
 /// Sana bo'yicha dollar kursi.
 final currencyRateProvider = FutureProvider.family<CurrencyRate, String>(
-  (ref, date) => ref
-      .watch(rawMaterialsRepositoryProvider)
-      .rate(DateTime.parse(date)),
+  (ref, date) =>
+      ref.watch(rawMaterialsRepositoryProvider).rate(DateTime.parse(date)),
 );

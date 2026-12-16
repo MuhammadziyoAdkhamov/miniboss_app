@@ -27,7 +27,14 @@ const kMarketUnits = ['dona', 'kg', 'metr', 'pachka', "g'altak"];
 
 const _defaultCategories = <ExpenseKind, List<String>>{
   ExpenseKind.market: ['Ip', 'Furnitura', 'Boshqa material'],
-  ExpenseKind.other: ['Ijara', 'Kommunal', 'Transport', 'Ovqat', "Ta'mir", 'Boshqa'],
+  ExpenseKind.other: [
+    'Ijara',
+    'Kommunal',
+    'Transport',
+    'Ovqat',
+    "Ta'mir",
+    'Boshqa',
+  ],
 };
 
 /// Xarajat kategoriyalari: tur → nomlar ro'yxati.
@@ -192,7 +199,10 @@ class ExpenseCategoriesNotifier extends AsyncNotifier<ExpenseCategories> {
   Future<void> remove(ExpenseKind kind, String name) async {
     final c = state.value ?? ExpenseCategories.defaults;
     await _set(
-      c.copyWithKind(kind, [for (final x in c.of(kind)) if (x != name) x]),
+      c.copyWithKind(kind, [
+        for (final x in c.of(kind))
+          if (x != name) x,
+      ]),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/phone.dart';
 import '../../../core/widgets/dialogs.dart';
@@ -17,6 +18,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
 import '../../../theme/app_colors.dart';
+import '../../reference/reference_screen.dart';
 
 /// Profil: ism, rol, filial; parolni o'zgartirish; chiqish (TZ 6.15).
 class ProfileScreen extends ConsumerWidget {
@@ -87,6 +89,21 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           const AppearanceSection(),
+          if (user.role == Role.boss)
+            GroupSection(
+              children: [
+                GroupRow(
+                  icon: CupertinoIcons.slider_horizontal_3,
+                  iconColor: AppColors.purple,
+                  title: "Bo'limlar va ma'lumotnomalar",
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ReferenceScreen(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           GroupSection(
             children: [
               GroupRow(

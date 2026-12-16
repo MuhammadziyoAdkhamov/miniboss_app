@@ -1,5 +1,6 @@
 import '../../../routing/menu.dart';
 import '../../../core/widgets/ios_kit.dart';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,10 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
 
   Future<void> _delete(RawMaterial r) async {
     final l = AppL10n.of(context);
-    if (!await confirmDelete(context, l.rawWhat(r.name, formatKg(r.weightKg)))) {
+    if (!await confirmDelete(
+      context,
+      l.rawWhat(r.name, formatKg(r.weightKg)),
+    )) {
       return;
     }
     if (!mounted) return;
@@ -78,9 +82,21 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
           SearchBarRow(
             onChanged: (v) => setState(() => _q = v),
             chips: [
-              FilterOption(l.rawInStock, _inStock, () => setState(() => _inStock = true)),
-              FilterOption(l.commonAll, !_inStock, () => setState(() => _inStock = false)),
-              dateRangeOption(context, _range, (r) => setState(() => _range = r)),
+              FilterOption(
+                l.rawInStock,
+                _inStock,
+                () => setState(() => _inStock = true),
+              ),
+              FilterOption(
+                l.commonAll,
+                !_inStock,
+                () => setState(() => _inStock = false),
+              ),
+              dateRangeOption(
+                context,
+                _range,
+                (r) => setState(() => _range = r),
+              ),
             ],
           ),
           Expanded(
@@ -151,10 +167,14 @@ class _RawMaterialFormScreenState extends ConsumerState<RawMaterialFormScreen>
   late final _name = TextEditingController(text: widget.item?.name);
   late final _color = TextEditingController(text: widget.item?.color);
   late final _kg = TextEditingController(
-    text: widget.item == null ? '' : formatDecimal(widget.item!.weightKg).replaceAll(' ', ''),
+    text: widget.item == null
+        ? ''
+        : formatDecimal(widget.item!.weightKg).replaceAll(' ', ''),
   );
   late final _price = TextEditingController(
-    text: widget.item == null ? '' : formatDecimal(widget.item!.pricePerKg).replaceAll(' ', ''),
+    text: widget.item == null
+        ? ''
+        : formatDecimal(widget.item!.pricePerKg).replaceAll(' ', ''),
   );
   late final _note = TextEditingController(text: widget.item?.note);
   late Currency _currency = Currency.parse(widget.item?.currency);

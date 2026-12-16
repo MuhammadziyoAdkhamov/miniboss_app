@@ -29,9 +29,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   Stage? _position;
 
   Future<void> _openForm(Widget form) async {
-    final saved = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => form));
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => form));
     if (saved == true) invalidatePayroll(ref);
   }
 

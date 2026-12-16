@@ -22,6 +22,7 @@ import '../../../routing/app_shell.dart';
 import '../../../theme/stage_style.dart';
 import '../../batches/data/batch_providers.dart';
 import '../domain/garment_model.dart';
+import 'part_prices_demo.dart';
 
 /// Rasm manzili: server nisbiy yo'l bersa, server ildiziga qo'shiladi.
 String? absoluteUrl(String? path) {
@@ -76,9 +77,9 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
   Future<void> _open([GarmentModel? m]) async {
     final readOnly = ref.read(readOnlyProvider(AppSection.models));
     if (readOnly) return;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => ModelFormScreen(model: m)),
-    );
+    final saved = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => ModelFormScreen(model: m)));
     if (saved == true) {
       invalidateLists(ref);
       ref.invalidate(activeModelsProvider);
@@ -140,8 +141,16 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
           SearchBarRow(
             onChanged: (v) => setState(() => _q = v),
             chips: [
-              FilterOption(l.modelActive, _active, () => setState(() => _active = true)),
-              FilterOption(l.modelInactive, !_active, () => setState(() => _active = false)),
+              FilterOption(
+                l.modelActive,
+                _active,
+                () => setState(() => _active = true),
+              ),
+              FilterOption(
+                l.modelInactive,
+                !_active,
+                () => setState(() => _active = false),
+              ),
             ],
           ),
           Expanded(
@@ -166,7 +175,8 @@ class _ModelsScreenState extends ConsumerState<ModelsScreen> {
                 title: Text(m.color == null ? m.name : '${m.name}, ${m.color}'),
                 subtitle: Text(
                   [
-                    if (m.parts.isNotEmpty) m.parts.map((p) => p.name).join(' + '),
+                    if (m.parts.isNotEmpty)
+                      m.parts.map((p) => p.name).join(' + '),
                     l.modelUnitWage(formatSum(m.unitWage)),
                   ].join(' · '),
                 ),
@@ -205,10 +215,8 @@ class _ModelCard extends StatelessWidget {
           children: [
             Expanded(
               child: LayoutBuilder(
-                builder: (context, c) => ModelThumb(
-                  url: m.thumbUrl ?? m.photoUrl,
-                  size: c.maxWidth,
-                ),
+                builder: (context, c) =>
+                    ModelThumb(url: m.thumbUrl ?? m.photoUrl, size: c.maxWidth),
               ),
             ),
             Padding(
@@ -389,7 +397,10 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                       fit: BoxFit.cover,
                     ),
                   )
-                : ModelThumb(url: widget.model?.thumbUrl ?? widget.model?.photoUrl, size: 88),
+                : ModelThumb(
+                    url: widget.model?.thumbUrl ?? widget.model?.photoUrl,
+                    size: 88,
+                  ),
             const SizedBox(width: 12),
             Expanded(
               child: Wrap(
@@ -544,13 +555,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          '${[
-                            groupDigits(r.priceValue),
-                            if (r.extraValue > 0) groupDigits(r.extraValue),
-                            if (r.stage == Stage.bichuv &&
-                                (parseIntInput(_dtf.text) ?? 0) > 0)
-                              groupDigits(parseIntInput(_dtf.text)!),
-                          ].join(' + ')} = ${groupDigits(_rate(r))}',
+                          '${[groupDigits(r.priceValue), if (r.extraValue > 0) groupDigits(r.extraValue), if (r.stage == Stage.bichuv && (parseIntInput(_dtf.text) ?? 0) > 0) groupDigits(parseIntInput(_dtf.text)!)].join(' + ')} = ${groupDigits(_rate(r))}',
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
@@ -563,9 +568,29 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
         Card(
           child: ListTile(
             title: Text(l.modelUnitTotal),
-            trailing: Text(formatSum(total), style: theme.textTheme.titleMedium),
+            trailing: Text(
+              formatSum(total),
+              style: theme.textTheme.titleMedium,
+            ),
           ),
         ),
+        if (widget.model != null)
+          Card(
+            child: ListTile(
+              minTileHeight: 56,
+              leading: const Icon(Icons.grid_on_outlined),
+              title: const Text(
+                'Qism narxlari',
+                style: TextStyle(fontSize: 16),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PartPricesDemoScreen(model: widget.model!),
+                ),
+              ),
+            ),
+          ),
         if (widget.model != null)
           SwitchListTile(
             title: Text(l.modelActive),

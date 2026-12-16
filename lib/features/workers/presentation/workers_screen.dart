@@ -1,4 +1,5 @@
 import '../../../core/widgets/ios_kit.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -69,9 +70,8 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
     final l = AppL10n.of(context);
     final done = await runAction(
       context,
-      () => ref.read(workersRepositoryProvider).update(w.id, {
-        'is_active': true,
-      }),
+      () =>
+          ref.read(workersRepositoryProvider).update(w.id, {'is_active': true}),
       success: l.commonSaved,
     );
     if (done) invalidateLists(ref);
@@ -102,8 +102,16 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
           SearchBarRow(
             onChanged: (v) => setState(() => _q = v),
             chips: [
-              FilterOption(l.workerActive, _active, () => setState(() => _active = true)),
-              FilterOption(l.workerFired, !_active, () => setState(() => _active = false)),
+              FilterOption(
+                l.workerActive,
+                _active,
+                () => setState(() => _active = true),
+              ),
+              FilterOption(
+                l.workerFired,
+                !_active,
+                () => setState(() => _active = false),
+              ),
             ],
           ),
           SizedBox(
@@ -319,7 +327,9 @@ class _WorkerMonthCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
     final month = DateTime(now.year, now.month);
-    final async = ref.watch(workerPayrollProvider((worker.id, apiMonth(month))));
+    final async = ref.watch(
+      workerPayrollProvider((worker.id, apiMonth(month))),
+    );
     final s = async.value?.summary;
     if (s == null) return const SizedBox.shrink();
     final theme = Theme.of(context);

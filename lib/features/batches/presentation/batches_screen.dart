@@ -17,9 +17,9 @@ import '../../../core/widgets/search_row.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
-import '../../../theme/stage_style.dart';
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
+import 'batch_where_chips.dart';
 import 'new_batch_screen.dart';
 
 /// Ishlab chiqarish: partiyalar ro'yxati (TZ 6.7).
@@ -204,7 +204,7 @@ class _OpenList extends ConsumerWidget {
                       createdAt: b.createdAt,
                       modelName: b.modelName,
                       cutQty: b.cutQty,
-                      progress: StageCells(batch: b),
+                      progress: BatchWhereChips(batch: b),
                       onTap: () => context.push('/batches/${b.id}'),
                       onLongPress: readOnly
                           ? null
@@ -247,7 +247,8 @@ class _OpenList extends ConsumerWidget {
   }
 }
 
-/// Partiya qatori: kod, model, bichilgan dona, progress.
+/// Partiya qatori: model nomi (katta, birinchi), bichilgan dona va
+/// "hozir qayerda" chiplari.
 class BatchTile extends StatelessWidget {
   const BatchTile({
     super.key,
@@ -275,7 +276,8 @@ class BatchTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Padding(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,64 +304,6 @@ class BatchTile extends StatelessWidget {
               Text(subtitle!, style: theme.textTheme.bodySmall),
             if (progress != null) ...[const SizedBox(height: 8), progress!],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 8 katakli progress: har katakda shu bosqichda kutayotgan dona.
-class StageCells extends StatelessWidget {
-  const StageCells({super.key, required this.batch});
-
-  final BatchDetail batch;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        for (final s in Stage.values) ...[
-          Expanded(child: _cell(theme, s)),
-          if (s != Stage.upakovka) const SizedBox(width: 3),
-        ],
-      ],
-    );
-  }
-
-  Widget _cell(ThemeData theme, Stage s) {
-    final st = batch.stateOf(s);
-    final skipped =
-        batch.modelId != null &&
-        (st == null || (s != Stage.bichuv && st.waiting == null));
-    final waiting = s == Stage.bichuv
-        ? ((batch.cutQty ?? 0) == 0 ? null : 0)
-        : st?.waiting ?? 0;
-    final active = (waiting ?? 1) > 0;
-    final color = skipped ? kSkippedStageColor : s.color;
-    return Tooltip(
-      message: s.title,
-      child: Container(
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? color : color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: FittedBox(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: active && waiting != null
-                ? Text(
-                    '$waiting',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  )
-                : Icon(s.icon, size: 14, color: active ? Colors.white : color),
-          ),
         ),
       ),
     );

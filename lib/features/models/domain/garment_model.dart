@@ -39,8 +39,11 @@ abstract class GarmentModel with _$GarmentModel {
 
 @freezed
 abstract class ModelPart with _$ModelPart {
-  const factory ModelPart({int? id, required String name, @Default(0) int sort}) =
-      _ModelPart;
+  const factory ModelPart({
+    int? id,
+    required String name,
+    @Default(0) int sort,
+  }) = _ModelPart;
 
   factory ModelPart.fromJson(Map<String, dynamic> json) =>
       _$ModelPartFromJson(json);

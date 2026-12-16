@@ -17,14 +17,21 @@ import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../domain/expense.dart';
+import '../../reference/reference_data.dart';
 import '../expenses_strings.dart';
+import 'expense_kind_demo.dart';
 
 /// Oy sarlavhasi (ro'yxat ichida).
 class _MonthHeader {
-  const _MonthHeader(this.month, this.totalUzs);
+  const _MonthHeader(this.month, this.totalUzs, [this.marketUzs = 0]);
 
   final DateTime month;
   final int totalUzs;
+
+  /// Bozor xaridlari jami (demo: izoh prefiksidan).
+  final int marketUzs;
+
+  int get otherUzs => totalUzs - marketUzs;
 }
 
 /// Yuklangan xarajatlarni oylar bo'yicha guruhlash (sarlavha + qatorlar).
@@ -33,6 +40,7 @@ List<Object> _groupByMonth(List<Expense> items) {
   String? current;
   var headerIdx = -1;
   var total = 0;
+  var market = 0;
   for (final e in items) {
     final d = parseApiDate(e.date) ?? today();
     final key = apiMonth(d);
@@ -41,20 +49,26 @@ List<Object> _groupByMonth(List<Expense> items) {
         out[headerIdx] = _MonthHeader(
           (out[headerIdx] as _MonthHeader).month,
           total,
+          market,
         );
       }
       current = key;
       total = 0;
+      market = 0;
       headerIdx = out.length;
       out.add(_MonthHeader(DateTime(d.year, d.month), 0));
     }
     total += e.amountUzs;
+    if (parseExpenseNote(e.note).kind == ExpenseKind.market) {
+      market += e.amountUzs;
+    }
     out.add(e);
   }
   if (headerIdx >= 0) {
     out[headerIdx] = _MonthHeader(
       (out[headerIdx] as _MonthHeader).month,
       total,
+      market,
     );
   }
   return out;
@@ -78,6 +92,9 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   String _q = '';
   DateTimeRange? _range;
+
+  /// Tur bo'yicha filtr (demo, faqat qurilmada): null — hammasi.
+  ExpenseKind? _kindFilter;
 
   Future<void> _open([Expense? e]) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -112,7 +129,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final notifier = ref.read(pagedProvider(query).notifier);
     // Sarlavhalar qo'shilgan ro'yxat; `total` keyingi sahifa borligini saqlaydi.
     final grouped = value.whenData((s) {
-      final items = _groupByMonth(s.items.cast<Expense>());
+      final all = s.items.cast<Expense>();
+      final items = _groupByMonth([
+        for (final e in all)
+          if (_kindFilter == null ||
+              parseExpenseNote(e.note).kind == _kindFilter)
+            e,
+      ]);
       return PagedState<Object>(
         items: items,
         total: items.length + (s.hasMore ? 1 : 0),
@@ -137,8 +160,40 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           SearchBarRow(
             onChanged: (v) => setState(() => _q = v),
             chips: [
-              dateRangeOption(context, _range, (r) => setState(() => _range = r)),
+              dateRangeOption(
+                context,
+                _range,
+                (r) => setState(() => _range = r),
+              ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final k in <ExpenseKind?>[
+                        null,
+                        ...ExpenseKind.values,
+                      ])
+                        ChoiceChip(
+                          label: Text(switch (k) {
+                            null => 'Hammasi',
+                            ExpenseKind.market => 'Bozor xaridi',
+                            ExpenseKind.other => 'Boshqa',
+                          }),
+                          selected: _kindFilter == k,
+                          onSelected: (_) => setState(() => _kindFilter = k),
+                        ),
+                    ],
+                  ),
+                ),
+                const DemoBadge(),
+              ],
+            ),
           ),
           Expanded(
             child: PagedListView<Object>(
@@ -155,21 +210,35 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 if (item is _MonthHeader) {
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            monthYear(item.month),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                monthYear(item.month),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                          ),
+                            Text(
+                              formatSum(item.totalUzs),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
-                          formatSum(item.totalUzs),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                          'Bozor xaridlari: ${formatSum(item.marketUzs)} · '
+                          'Boshqa: ${formatSum(item.otherUzs)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -178,13 +247,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 }
                 final e = item as Expense;
                 final d = parseApiDate(e.date);
+                final info = parseExpenseNote(e.note);
                 return ListTile(
                   minTileHeight: 60,
                   title: Text(e.name),
                   subtitle: Text(
                     [
                       if (d != null) formatDate(d),
-                      if ((e.note ?? '').isNotEmpty) e.note!,
+                      ?info.category,
+                      if (info.quantity != null)
+                        [info.quantity!, ?info.unit].join(' '),
+                      if (info.note.isNotEmpty) info.note,
                     ].join(' · '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -275,7 +348,13 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
   late final _amount = TextEditingController(
     text: widget.expense == null ? '' : _trimZeros(widget.expense!.amount),
   );
-  late final _note = TextEditingController(text: widget.expense?.note);
+  // Demo: tur/kategoriya/miqdor izoh prefiksidan tiklanadi.
+  late final ExpenseKindInfo _info = parseExpenseNote(widget.expense?.note);
+  late final _note = TextEditingController(text: _info.note);
+  late final _qty = TextEditingController(text: _info.quantity);
+  late ExpenseKind _kind = _info.kind;
+  late String? _category = _info.category;
+  late String? _unit = _info.unit;
   late Currency _currency = Currency.parse(widget.expense?.currency);
   late DateTime _date = parseApiDate(widget.expense?.date) ?? today();
   int? _filialPick;
@@ -288,6 +367,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
     _name.dispose();
     _amount.dispose();
     _note.dispose();
+    _qty.dispose();
     super.dispose();
   }
 
@@ -299,7 +379,15 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
 
   Future<void> _save() async {
     final repo = ref.read(expensesRepositoryProvider);
-    final note = _note.text.trim();
+    // Demo: serverda tur maydonlari yo'q — izoh boshiga yoziladi.
+    final market = _kind == ExpenseKind.market;
+    final note = buildExpenseNote(
+      kind: _kind,
+      category: _category,
+      quantity: market ? _qty.text : null,
+      unit: market ? _unit : null,
+      note: _note.text,
+    );
     final body = {
       'name': _name.text.trim(),
       'amount': _amount.text.replaceAll(' ', '').replaceAll(',', '.'),
@@ -320,6 +408,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
 
   @override
   Widget build(BuildContext context) {
+    final categories =
+        (ref.watch(expenseCategoriesProvider).value ??
+                ExpenseCategories.defaults)
+            .of(_kind);
     return FormPage(
       title: widget.expense == null
           ? ExpensesStrings.newExpense
@@ -328,6 +420,68 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
       saving: saving,
       onSave: _save,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<ExpenseKind>(
+                  segments: [
+                    for (final k in ExpenseKind.values)
+                      ButtonSegment(value: k, label: Text(k.label)),
+                  ],
+                  selected: {_kind},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() {
+                    _kind = s.first;
+                    _category = null;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const DemoBadge(),
+            ],
+          ),
+        ),
+        if (categories.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in categories)
+                  ChoiceChip(
+                    label: Text(c),
+                    selected: _category == c,
+                    onSelected: (v) => setState(() => _category = v ? c : null),
+                  ),
+              ],
+            ),
+          ),
+        if (_kind == ExpenseKind.market) ...[
+          AppTextField(
+            controller: _qty,
+            label: 'Miqdor',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [decimalInput],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final u in kMarketUnits)
+                  ChoiceChip(
+                    label: Text(u),
+                    selected: _unit == u,
+                    onSelected: (v) => setState(() => _unit = v ? u : null),
+                  ),
+              ],
+            ),
+          ),
+        ],
         if (widget.expense == null)
           FilialFormField(
             value: _filialPick,
@@ -341,9 +495,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
           serverError: err('name'),
         ),
         if (widget.expense == null)
-          _RecentNames(
-            onPick: (n) => setState(() => _name.text = n),
-          ),
+          _RecentNames(onPick: (n) => setState(() => _name.text = n)),
         AppTextField(
           controller: _amount,
           label: ExpensesStrings.amount,

@@ -12,6 +12,7 @@ import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
 import 'handover.dart';
+import 'stock_colors_demo.dart';
 
 /// Model bo'yicha jamlangan qoldiq.
 class _ModelStock {
@@ -139,14 +140,20 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                               const Divider(height: 1, indent: 16),
                           itemBuilder: (context, i) {
                             if (i == 0) {
-                              return ListTile(
-                                title: Text(
-                                  SalesStrings.total,
-                                  style: theme.textTheme.titleMedium,
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  16,
                                 ),
-                                trailing: Text(
-                                  SalesStrings.pcs(total),
-                                  style: theme.textTheme.titleMedium,
+                                child: Text(
+                                  'Omborda: $total · ${models.length} model',
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                 ),
                               );
                             }
@@ -158,25 +165,70 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                       '${filials[e.key] ?? '#${e.key}'}: ${e.value}',
                                 )
                                 .join(' · ');
-                            return ListTile(
+                            // Bosilganda ochiladi: ranglar (demo) va harakatlar.
+                            return ExpansionTile(
+                              key: PageStorageKey('stock_model_${m.modelId}'),
                               minTileHeight: 64,
+                              shape: const Border(),
+                              collapsedShape: const Border(),
                               leading: const CircleAvatar(
                                 child: Icon(Icons.checkroom_outlined),
                               ),
-                              title: Text(m.modelName),
-                              subtitle: sub.isEmpty ? null : Text(sub),
-                              trailing: Text(
-                                SalesStrings.pcs(m.qty),
-                                style: theme.textTheme.titleMedium,
+                              title: Text(
+                                m.modelName,
+                                style: const TextStyle(fontSize: 17),
                               ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => StockMovesScreen(
-                                    modelId: m.modelId,
-                                    modelName: m.modelName,
-                                  ),
+                              subtitle: sub.isEmpty
+                                  ? null
+                                  : Text(
+                                      sub,
+                                      style: const TextStyle(fontSize: 15),
+                                    ),
+                              trailing: Text(
+                                '${m.qty}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              children: [
+                                StockColorsSection(
+                                  modelId: m.modelId,
+                                  modelName: m.modelName,
+                                  qty: m.qty,
+                                  readOnly: readOnly,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    64,
+                                    0,
+                                    16,
+                                    8,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                        textStyle: const TextStyle(
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => StockMovesScreen(
+                                                modelId: m.modelId,
+                                                modelName: m.modelName,
+                                              ),
+                                            ),
+                                          ),
+                                      icon: const Icon(Icons.swap_vert),
+                                      label: const Text('Harakatlar'),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             );
                           },
                         ),

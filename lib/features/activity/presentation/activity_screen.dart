@@ -32,9 +32,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   Future<void> _pickUser(PagedQuery query) async {
     final users = <int, String>{};
     try {
-      final page = await ref
-          .read(usersRepositoryProvider)
-          .list({'limit': 200});
+      final page = await ref.read(usersRepositoryProvider).list({'limit': 200});
       for (final u in page.items) {
         users[u.id] = u.fullName;
       }
@@ -192,7 +190,8 @@ class _ActivityTile extends ConsumerWidget {
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 
     final hasDiff =
-        (entry.before?.isNotEmpty ?? false) || (entry.after?.isNotEmpty ?? false);
+        (entry.before?.isNotEmpty ?? false) ||
+        (entry.after?.isNotEmpty ?? false);
     return ListTile(
       title: Text(entry.text),
       subtitle: Text(
