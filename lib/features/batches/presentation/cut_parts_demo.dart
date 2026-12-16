@@ -442,7 +442,6 @@ class _PieceSheetState extends State<_PieceSheet> {
         BigQtyField(
           controller: _qty,
           label: 'Dona',
-          quickAdd: true,
           onChanged: (_) => setState(() {}),
         ),
         FilledButton(

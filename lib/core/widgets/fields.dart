@@ -403,15 +403,11 @@ class BigQtyField extends StatelessWidget {
     this.serverError,
     this.onChanged,
     this.autofocus = false,
-    this.quickAdd = false,
   });
 
   final TextEditingController controller;
   final String label;
   final bool over;
-
-  /// Ostida +10 / +14 / +15 tez qo'shish tugmalari (pachka sanog'i).
-  final bool quickAdd;
   final String? errorText;
   final String? serverError;
   final ValueChanged<String>? onChanged;
@@ -432,7 +428,7 @@ class BigQtyField extends StatelessWidget {
       fontWeight: FontWeight.w700,
       fontFeatures: [FontFeature.tabularFigures()],
     );
-    final field = Padding(
+    return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
         controller: controller,
@@ -464,44 +460,6 @@ class BigQtyField extends StatelessWidget {
           focusedBorder: danger,
         ),
       ),
-    );
-    if (!quickAdd) return field;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        field,
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            children: [
-              for (final (i, n) in const [10, 14, 15].indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    key: ValueKey('quick_$n'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      final sum = (parseIntInput(controller.text) ?? 0) + n;
-                      controller.text = '${sum > 999999 ? 999999 : sum}';
-                      onChanged?.call(controller.text);
-                    },
-                    child: Text(
-                      '+$n',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

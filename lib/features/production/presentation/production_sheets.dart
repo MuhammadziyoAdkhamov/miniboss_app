@@ -290,7 +290,6 @@ class _ProdSheetState extends ConsumerState<_ProdSheet> with SaveFormMixin {
                   controller: _qty,
                   label: 'Dona',
                   over: over,
-                  quickAdd: true,
                   onChanged: (_) => setState(() {}),
                   errorText: over
                       ? 'Ko\'pi bilan ${groupDigits(max)} dona'

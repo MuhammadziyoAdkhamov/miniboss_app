@@ -244,7 +244,6 @@ class _DoneSheetState extends ConsumerState<_DoneSheet> with SaveFormMixin {
                     controller: _entries.first.qty,
                     label: l.qtyLabel,
                     over: over,
-                    quickAdd: true,
                     onChanged: (_) => setState(() {}),
                     errorText: over ? l.stageMax(groupDigits(waiting)) : null,
                     serverError: err('qty'),
