@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_error.dart';
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/role.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/format/phone.dart';
 import '../../../core/widgets/dialogs.dart';
@@ -17,6 +18,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
 import '../../../routing/menu.dart';
 import '../../../theme/app_colors.dart';
+import '../../reference/presentation/reference_screen.dart';
+import '../../reference/reference_strings.dart';
 
 /// Profil: ism, rol, filial; parolni o'zgartirish; chiqish (TZ 6.15).
 class ProfileScreen extends ConsumerWidget {
@@ -86,6 +89,21 @@ class ProfileScreen extends ConsumerWidget {
                   ),
               ],
             ),
+          if (user.role == Role.boss || user.role == Role.headManager)
+            GroupSection(
+              children: [
+                GroupRow(
+                  icon: CupertinoIcons.slider_horizontal_3,
+                  iconColor: AppColors.indigo,
+                  title: ReferenceStrings.title,
+                  onTap: () => Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => const ReferenceScreen(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           const AppearanceSection(),
           GroupSection(
             children: [
@@ -144,8 +162,7 @@ class AppearanceSection extends ConsumerWidget {
             children: [
               ChoiceGroup<AppThemeMode>(
                 choices: [
-                  for (final m in AppThemeMode.values)
-                    Choice(m, themeLabel(m)),
+                  for (final m in AppThemeMode.values) Choice(m, themeLabel(m)),
                 ],
                 value: settings.theme,
                 onChanged: notifier.setTheme,
@@ -161,9 +178,7 @@ class AppearanceSection extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               ChoiceGroup<TextSize>(
-                choices: [
-                  for (final t in TextSize.values) Choice(t, t.label),
-                ],
+                choices: [for (final t in TextSize.values) Choice(t, t.label)],
                 value: settings.textSize,
                 onChanged: notifier.setTextSize,
               ),
