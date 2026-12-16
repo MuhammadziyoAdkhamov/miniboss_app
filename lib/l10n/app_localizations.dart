@@ -696,7 +696,7 @@ abstract class AppL10n {
   /// No description provided for @batchAddLot.
   ///
   /// In uz, this message translates to:
-  /// **'+ Yana mato'**
+  /// **'Yana mato'**
   String get batchAddLot;
 
   /// No description provided for @batchChangeModel.
@@ -1104,7 +1104,7 @@ abstract class AppL10n {
   /// No description provided for @stageAddWorker.
   ///
   /// In uz, this message translates to:
-  /// **'+ Yana hodim'**
+  /// **'Yana hodim'**
   String get stageAddWorker;
 
   /// No description provided for @stageBrak.

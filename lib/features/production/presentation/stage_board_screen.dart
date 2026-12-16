@@ -159,7 +159,8 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                               ? '${stage.position} lavozimida faol hodim yo\'q. '
                                     'Hodimlar bo\'limida qo\'shing.'
                               : 'Pastdagi "${isCut ? 'Yangi bichuv' : 'Ish berish'}" '
-                                    'tugmasini bosing',
+                                    'tugmasini bosing yoki hamma hodimni '
+                                    'ko\'rish uchun "Hammasi" ni yoqing',
                         ),
                       for (final w in shown)
                         _WorkerCard(
@@ -297,9 +298,10 @@ class _WaitingCard extends ConsumerWidget {
                     ),
                     subtitle: Text(
                       '${groupDigits(list[i].qty)} dona',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                     trailing: Row(
@@ -642,7 +644,7 @@ class _Empty extends StatelessWidget {
           Icon(stage.icon, color: stage.color, size: 56),
           const SizedBox(height: 12),
           const Text(
-            "Bu bo'limda hali ish yo'q",
+            "Hodimlarda hozir ish yo'q",
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
