@@ -1,14 +1,17 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
+import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/filial_field.dart';
 import '../../../core/widgets/form_page.dart';
+import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/paged_list.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../core/widgets/date_range.dart';
@@ -16,61 +19,62 @@ import '../../../core/widgets/search_row.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
-import '../domain/expense.dart';
+import '../../../theme/app_colors.dart';
 import '../../reference/reference_data.dart';
+import '../domain/expense.dart';
+import '../domain/expense_meta.dart';
 import '../expenses_strings.dart';
-import 'expense_kind_demo.dart';
 
-/// Oy sarlavhasi (ro'yxat ichida).
+/// Ro'yxat qatori: xarajat va tiklangan turi/kategoriyasi.
+class _Row {
+  const _Row(this.expense, this.meta);
+
+  final Expense expense;
+  final ExpenseMeta meta;
+}
+
+/// Oy sarlavhasi (ro'yxat ichida): jami va turlar bo'yicha qismlari.
 class _MonthHeader {
-  const _MonthHeader(this.month, this.totalUzs, [this.marketUzs = 0]);
+  const _MonthHeader(this.month, this.totalUzs, this.marketUzs, this.otherUzs);
 
   final DateTime month;
   final int totalUzs;
-
-  /// Bozor xaridlari jami (demo: izoh prefiksidan).
   final int marketUzs;
-
-  int get otherUzs => totalUzs - marketUzs;
+  final int otherUzs;
 }
 
 /// Yuklangan xarajatlarni oylar bo'yicha guruhlash (sarlavha + qatorlar).
-List<Object> _groupByMonth(List<Expense> items) {
+List<Object> _groupByMonth(List<_Row> rows) {
   final out = <Object>[];
   String? current;
   var headerIdx = -1;
-  var total = 0;
   var market = 0;
-  for (final e in items) {
-    final d = parseApiDate(e.date) ?? today();
+  var other = 0;
+  void close() {
+    if (headerIdx < 0) return;
+    final h = out[headerIdx] as _MonthHeader;
+    out[headerIdx] = _MonthHeader(h.month, market + other, market, other);
+  }
+
+  for (final r in rows) {
+    final d = parseApiDate(r.expense.date) ?? today();
     final key = apiMonth(d);
     if (key != current) {
-      if (headerIdx >= 0) {
-        out[headerIdx] = _MonthHeader(
-          (out[headerIdx] as _MonthHeader).month,
-          total,
-          market,
-        );
-      }
+      close();
       current = key;
-      total = 0;
       market = 0;
+      other = 0;
       headerIdx = out.length;
-      out.add(_MonthHeader(DateTime(d.year, d.month), 0));
+      out.add(_MonthHeader(DateTime(d.year, d.month), 0, 0, 0));
     }
-    total += e.amountUzs;
-    if (parseExpenseNote(e.note).kind == ExpenseKind.market) {
-      market += e.amountUzs;
+    if (r.meta.kind == ExpenseKind.market) {
+      market += r.expense.amountUzs;
+    } else {
+      other += r.expense.amountUzs;
     }
-    out.add(e);
+    out.add(r);
   }
-  if (headerIdx >= 0) {
-    out[headerIdx] = _MonthHeader(
-      (out[headerIdx] as _MonthHeader).month,
-      total,
-      market,
-    );
-  }
+  close();
   return out;
 }
 
@@ -81,7 +85,32 @@ String _amountText(Expense e) {
       : main;
 }
 
-/// Xarajatlar (TZ 6.4): oylar bo'yicha, har oy jami so'mda.
+String _price(Decimal p, String currency) => currency.toUpperCase() == 'USD'
+    ? '\$${formatDecimal(p)}'
+    : formatDecimal(p);
+
+/// "200 dona × 1 500".
+String _qtyLine(Decimal qty, String? unit, Decimal price, String currency) => [
+  formatDecimal(qty),
+  if ((unit ?? '').isNotEmpty) unit,
+  '×',
+  _price(price, currency),
+].join(' ');
+
+/// Bozor xaridi summasi ko'rinishi: "300 000 so'm" yoki "$300,00".
+String _sumText(Decimal total, String currency) =>
+    currency.toUpperCase() == 'USD'
+    ? formatUsd(total)
+    : formatSum(total.round().toBigInt().toInt());
+
+/// Kategoriya rangi (turiga qarab).
+Color _kindColor(BuildContext context, ExpenseKind kind) => switch (kind) {
+  ExpenseKind.market => context.appPalette.accent,
+  ExpenseKind.other => context.appPalette.success,
+};
+
+/// Xarajatlar (TZ 6.4; 2-versiya 8-band): bozor xaridlari va boshqa
+/// xarajatlar, oylar bo'yicha, har oy jami so'mda.
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key});
 
@@ -92,9 +121,8 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   String _q = '';
   DateTimeRange? _range;
-
-  /// Tur bo'yicha filtr (demo, faqat qurilmada): null — hammasi.
-  ExpenseKind? _kindFilter;
+  ExpenseKind? _kind;
+  String? _category;
 
   Future<void> _open([Expense? e]) async {
     final saved = await Navigator.of(context).push<bool>(
@@ -115,6 +143,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     if (done) invalidateLists(ref);
   }
 
+  bool _matches(_Row r) =>
+      (_kind == null || r.meta.kind == _kind) &&
+      (_category == null || r.meta.category == _category);
+
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
@@ -127,15 +159,32 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     }, Expense.fromJson);
     final value = ref.watch(pagedProvider(query));
     final notifier = ref.read(pagedProvider(query).notifier);
+    final allRows = [
+      for (final e in (value.value?.items ?? const <Object>[]).cast<Expense>())
+        _Row(e, parseExpenseMeta(e.name, e.note)),
+    ];
+    // Tanlangan tur kategoriyalari: ma'lumotnoma + ro'yxatda uchraganlari.
+    final kind = _kind;
+    final categories = kind == null
+        ? const <String>[]
+        : {
+            ...(ref.watch(expenseCategoriesProvider).value ??
+                    ExpenseCategories.defaults)
+                .of(kind),
+            for (final r in allRows)
+              if (r.meta.kind == kind) r.meta.category,
+          }.toList();
+    final filtering = _kind != null || _category != null;
     // Sarlavhalar qo'shilgan ro'yxat; `total` keyingi sahifa borligini saqlaydi.
     final grouped = value.whenData((s) {
-      final all = s.items.cast<Expense>();
-      final items = _groupByMonth([
-        for (final e in all)
-          if (_kindFilter == null ||
-              parseExpenseNote(e.note).kind == _kindFilter)
-            e,
-      ]);
+      final rows = allRows.where(_matches).toList();
+      // Filtrda hech narsa chiqmasa — keyingi sahifalarni ham ko'ramiz.
+      if (filtering && rows.isEmpty && s.hasMore && !s.loadingMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) notifier.loadMore();
+        });
+      }
+      final items = _groupByMonth(rows);
       return PagedState<Object>(
         items: items,
         total: items.length + (s.hasMore ? 1 : 0),
@@ -143,7 +192,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         loadingMore: s.loadingMore,
       );
     });
-    final theme = Theme.of(context);
 
     return SectionScaffold(
       section: AppSection.expenses,
@@ -167,34 +215,38 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final k in <ExpenseKind?>[
-                        null,
-                        ...ExpenseKind.values,
-                      ])
-                        ChoiceChip(
-                          label: Text(switch (k) {
-                            null => 'Hammasi',
-                            ExpenseKind.market => 'Bozor xaridi',
-                            ExpenseKind.other => 'Boshqa',
-                          }),
-                          selected: _kindFilter == k,
-                          onSelected: (_) => setState(() => _kindFilter = k),
-                        ),
-                    ],
-                  ),
+          _FilterChips(
+            options: [
+              FilterOption(
+                ExpensesStrings.filterAll,
+                _kind == null,
+                () => setState(() {
+                  _kind = null;
+                  _category = null;
+                }),
+              ),
+              for (final k in ExpenseKind.values)
+                FilterOption(
+                  k.label,
+                  _kind == k,
+                  () => setState(() {
+                    if (_kind != k) _category = null;
+                    _kind = k;
+                  }),
                 ),
-                const DemoBadge(),
+            ],
+          ),
+          if (categories.isNotEmpty)
+            _FilterChips(
+              options: [
+                for (final c in categories)
+                  FilterOption(
+                    c,
+                    _category == c,
+                    () => setState(() => _category = _category == c ? null : c),
+                  ),
               ],
             ),
-          ),
           Expanded(
             child: PagedListView<Object>(
               value: grouped,
@@ -202,73 +254,23 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               onLoadMore: notifier.loadMore,
               isSectionHeader: (o) => o is _MonthHeader,
               empty: EmptyState(
-                text: ExpensesStrings.empty,
+                text: filtering
+                    ? ExpensesStrings.emptyFiltered
+                    : ExpensesStrings.empty,
                 actionLabel: readOnly ? null : l.commonAdd,
                 onAction: readOnly ? null : () => _open(),
               ),
               itemBuilder: (context, item) {
                 if (item is _MonthHeader) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                monthYear(item.month),
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              formatSum(item.totalUzs),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'Bozor xaridlari: ${formatSum(item.marketUzs)} · '
-                          'Boshqa: ${formatSum(item.otherUzs)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                  return _MonthHeaderTile(
+                    header: item,
+                    showParts: _kind == null,
                   );
                 }
-                final e = item as Expense;
-                final d = parseApiDate(e.date);
-                final info = parseExpenseNote(e.note);
-                return ListTile(
-                  minTileHeight: 60,
-                  title: Text(e.name),
-                  subtitle: Text(
-                    [
-                      if (d != null) formatDate(d),
-                      ?info.category,
-                      if (info.quantity != null)
-                        [info.quantity!, ?info.unit].join(' '),
-                      if (info.note.isNotEmpty) info.note,
-                    ].join(' · '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Text(
-                    _amountText(e),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                final r = item as _Row;
+                final e = r.expense;
+                return _ExpenseTile(
+                  row: r,
                   onTap: readOnly ? null : () => _open(e),
                   onLongPress: readOnly
                       ? null
@@ -299,38 +301,196 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 }
 
-/// Oxirgi xarajat nomlari (tez tanlash uchun, eski ilovadagidek).
-final _recentExpenseNamesProvider = FutureProvider.autoDispose<List<String>>((
+/// Gorizontal filtr tugmalari qatori (bittasi tanlanadi).
+class _FilterChips extends StatelessWidget {
+  const _FilterChips({required this.options});
+
+  final List<FilterOption> options;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Row(
+      children: [
+        for (final o in options)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(o.label),
+              selected: o.selected,
+              showCheckmark: false,
+              onSelected: (_) => o.onTap(),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Oy sarlavhasi: oy, jami va "Bozor xaridlari: … · Boshqa: … so'm".
+class _MonthHeaderTile extends StatelessWidget {
+  const _MonthHeaderTile({required this.header, required this.showParts});
+
+  final _MonthHeader header;
+  final bool showParts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bold = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(monthYear(header.month), style: bold)),
+              Text(formatSum(header.totalUzs), style: bold),
+            ],
+          ),
+          if (showParts)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${ExpensesStrings.marketPart}: ${groupDigits(header.marketUzs)}'
+                ' · ${ExpensesStrings.otherPart}: '
+                '${formatSum(header.otherUzs)}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.appPalette.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Xarajat qatori: nom, kategoriya (rangli), miqdor × narx, sana va izoh.
+class _ExpenseTile extends StatelessWidget {
+  const _ExpenseTile({required this.row, this.onTap, this.onLongPress});
+
+  final _Row row;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = row.expense;
+    final m = row.meta;
+    final d = parseApiDate(e.date);
+    final qty = m.qty;
+    final price = m.unitPrice;
+    final sub = [
+      if (d != null) formatDate(d),
+      if ((m.note ?? '').isNotEmpty) m.note!,
+    ].join(' · ');
+    return ListTile(
+      minTileHeight: 60,
+      title: Text(m.title.isEmpty ? e.name : m.title),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Pill(m.category, color: _kindColor(context, m.kind)),
+              if (m.hasQty && qty != null && price != null)
+                Text(
+                  _qtyLine(qty, m.unit, price, e.currency),
+                  style: const TextStyle(
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+          if (sub.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+      ),
+      trailing: Text(
+        _amountText(e),
+        style: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
+      onTap: onTap,
+      onLongPress: onLongPress,
+    );
+  }
+}
+
+/// Oxirgi xarajatlar (tez tanlash uchun, eski ilovadagidek): tur, kategoriya
+/// va nom.
+final _recentExpensesProvider = FutureProvider.autoDispose<List<ExpenseMeta>>((
   ref,
 ) async {
   final page = await ref.watch(expensesRepositoryProvider).list({'limit': 50});
-  return {for (final e in page.items) e.name.trim()}
-      .where((n) => n.isNotEmpty)
-      .take(8)
-      .toList();
+  final seen = <String>{};
+  return [
+    for (final e in page.items)
+      if (parseExpenseMeta(e.name, e.note) case final m
+          when m.title.isNotEmpty &&
+              seen.add('${m.kind.name}|${m.category}|${m.title}'))
+        m,
+  ];
 });
 
 class _RecentNames extends ConsumerWidget {
-  const _RecentNames({required this.onPick});
+  const _RecentNames({required this.kind, required this.onPick});
 
-  final ValueChanged<String> onPick;
+  final ExpenseKind kind;
+  final ValueChanged<ExpenseMeta> onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final names = ref.watch(_recentExpenseNamesProvider).value ?? const [];
-    if (names.isEmpty) return const SizedBox.shrink();
+    final items = (ref.watch(_recentExpensesProvider).value ?? const [])
+        .where((m) => m.kind == kind)
+        .take(8)
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final n in names)
-            ActionChip(label: Text(n), onPressed: () => onPick(n)),
+          for (final m in items)
+            ActionChip(label: Text(m.title), onPressed: () => onPick(m)),
         ],
       ),
     );
   }
+}
+
+/// Kichik yorliq (ChoiceGroup / valyuta ustida).
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8, left: 4),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 15, color: context.appPalette.muted),
+    ),
+  );
 }
 
 class ExpenseFormScreen extends ConsumerStatefulWidget {
@@ -344,17 +504,19 @@ class ExpenseFormScreen extends ConsumerStatefulWidget {
 
 class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
     with SaveFormMixin {
-  late final _name = TextEditingController(text: widget.expense?.name);
+  late final ExpenseMeta? _meta = widget.expense == null
+      ? null
+      : parseExpenseMeta(widget.expense!.name, widget.expense!.note);
+  late ExpenseKind? _kind = _meta?.kind;
+  late String? _category = _meta?.category;
+  late String? _unit = _meta?.unit;
+  late final _name = TextEditingController(text: _meta?.title);
+  late final _qty = TextEditingController(text: _meta?.qty?.toString());
+  late final _price = TextEditingController(text: _meta?.unitPrice?.toString());
   late final _amount = TextEditingController(
     text: widget.expense == null ? '' : _trimZeros(widget.expense!.amount),
   );
-  // Demo: tur/kategoriya/miqdor izoh prefiksidan tiklanadi.
-  late final ExpenseKindInfo _info = parseExpenseNote(widget.expense?.note);
-  late final _note = TextEditingController(text: _info.note);
-  late final _qty = TextEditingController(text: _info.quantity);
-  late ExpenseKind _kind = _info.kind;
-  late String? _category = _info.category;
-  late String? _unit = _info.unit;
+  late final _note = TextEditingController(text: _meta?.note);
   late Currency _currency = Currency.parse(widget.expense?.currency);
   late DateTime _date = parseApiDate(widget.expense?.date) ?? today();
   int? _filialPick;
@@ -365,35 +527,48 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
   @override
   void dispose() {
     _name.dispose();
+    _qty.dispose();
+    _price.dispose();
     _amount.dispose();
     _note.dispose();
-    _qty.dispose();
     super.dispose();
   }
 
-  String? _positive(String? v) {
+  FormFieldValidator<String> _positive(String message) => (v) {
     if (v == null || v.trim().isEmpty) return null;
-    final n = double.tryParse(v.replaceAll(' ', '').replaceAll(',', '.'));
-    return (n == null || n <= 0) ? ExpensesStrings.amountPositive : null;
-  }
+    final n = parseDecimal(v);
+    return (n == null || n <= Decimal.zero) ? message : null;
+  };
+
+  void _setKind(ExpenseKind k) => setState(() {
+    if (_kind == k) return;
+    _kind = k;
+    _category = null;
+  });
 
   Future<void> _save() async {
+    final kind = _kind;
+    if (kind == null) {
+      formKey.currentState?.validate();
+      return;
+    }
     final repo = ref.read(expensesRepositoryProvider);
-    // Demo: serverda tur maydonlari yo'q — izoh boshiga yoziladi.
-    final market = _kind == ExpenseKind.market;
-    final note = buildExpenseNote(
-      kind: _kind,
-      category: _category,
-      quantity: market ? _qty.text : null,
-      unit: market ? _unit : null,
+    final enc = encodeExpenseMeta(
+      kind: kind,
+      category: _category ?? '',
+      title: _name.text,
+      qty: parseDecimal(_qty.text),
+      unit: _unit,
+      unitPrice: parseDecimal(_price.text),
+      sum: parseDecimal(_amount.text),
       note: _note.text,
     );
     final body = {
-      'name': _name.text.trim(),
-      'amount': _amount.text.replaceAll(' ', '').replaceAll(',', '.'),
+      'name': enc.name,
+      'amount': enc.amount,
       'currency': _currency.api,
       'date': apiDate(_date),
-      'note': note.isEmpty ? null : note,
+      'note': enc.note,
     };
     final ok = await runSave((key) async {
       if (widget.expense == null) {
@@ -408,10 +583,26 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
 
   @override
   Widget build(BuildContext context) {
-    final categories =
-        (ref.watch(expenseCategoriesProvider).value ??
-                ExpenseCategories.defaults)
-            .of(_kind);
+    final palette = context.appPalette;
+    final kind = _kind;
+    final market = kind == ExpenseKind.market;
+    final known = kind == null
+        ? const <String>[]
+        : (ref.watch(expenseCategoriesProvider).value ??
+                  ExpenseCategories.defaults)
+              .of(kind);
+    final category = _category;
+    final categories = [
+      ...known,
+      if (category != null && !known.contains(category)) category,
+    ];
+    final qty = parseDecimal(_qty.text);
+    final price = parseDecimal(_price.text);
+    final hasTotal =
+        qty != null &&
+        price != null &&
+        qty > Decimal.zero &&
+        price > Decimal.zero;
     return FormPage(
       title: widget.expense == null
           ? ExpensesStrings.newExpense
@@ -420,107 +611,184 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen>
       saving: saving,
       onSave: _save,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<ExpenseKind>(
-                  segments: [
-                    for (final k in ExpenseKind.values)
-                      ButtonSegment(value: k, label: Text(k.label)),
-                  ],
-                  selected: {_kind},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() {
-                    _kind = s.first;
-                    _category = null;
-                  }),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const DemoBadge(),
-            ],
-          ),
-        ),
-        if (categories.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in categories)
-                  ChoiceChip(
-                    label: Text(c),
-                    selected: _category == c,
-                    onSelected: (v) => setState(() => _category = v ? c : null),
-                  ),
-              ],
-            ),
-          ),
-        if (_kind == ExpenseKind.market) ...[
-          AppTextField(
-            controller: _qty,
-            label: 'Miqdor',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [decimalInput],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final u in kMarketUnits)
-                  ChoiceChip(
-                    label: Text(u),
-                    selected: _unit == u,
-                    onSelected: (v) => setState(() => _unit = v ? u : null),
-                  ),
-              ],
-            ),
-          ),
-        ],
         if (widget.expense == null)
           FilialFormField(
             value: _filialPick,
             onChanged: (v) => setState(() => _filialPick = v),
             serverError: err('filial_id'),
           ),
-        AppTextField(
-          controller: _name,
-          label: ExpensesStrings.name,
-          required: true,
-          serverError: err('name'),
+        FormField<ExpenseKind>(
+          initialValue: _kind,
+          validator: (_) => _kind == null ? ExpensesStrings.kindRequired : null,
+          builder: (field) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FieldLabel(req(ExpensesStrings.kind)),
+                ChoiceGroup<ExpenseKind>(
+                  choices: [
+                    for (final k in ExpenseKind.values)
+                      Choice(k, k.label, dot: _kindColor(context, k)),
+                  ],
+                  value: _kind,
+                  onChanged: (k) {
+                    field.didChange(k);
+                    _setKind(k);
+                  },
+                ),
+                if (field.errorText != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 4),
+                    child: Text(
+                      field.errorText!,
+                      style: TextStyle(color: palette.danger, fontSize: 13),
+                    ),
+                  ),
+                if (market)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, left: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: palette.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            ExpensesStrings.fabricNote,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: palette.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-        if (widget.expense == null)
-          _RecentNames(onPick: (n) => setState(() => _name.text = n)),
-        AppTextField(
-          controller: _amount,
-          label: ExpensesStrings.amount,
-          required: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [decimalInput],
-          validator: _positive,
-          serverError: err('amount'),
-        ),
-        CurrencyToggle(
-          value: _currency,
-          onChanged: (c) => setState(() => _currency = c),
-        ),
-        DateField(
-          label: ExpensesStrings.date,
-          value: _date,
-          serverError: err('date'),
-          onChanged: (d) => setState(() => _date = d),
-        ),
-        AppTextField(
-          controller: _note,
-          label: ExpensesStrings.note,
-          maxLines: 2,
-          serverError: err('note'),
-        ),
+        if (kind != null) ...[
+          AppDropdown<String>(
+            label: ExpensesStrings.category,
+            value: _category,
+            items: categories,
+            itemLabel: (c) => c,
+            required: true,
+            onChanged: (c) => setState(() => _category = c),
+          ),
+          AppTextField(
+            controller: _name,
+            label: ExpensesStrings.name,
+            hint: market ? ExpensesStrings.nameHintMarket : null,
+            required: true,
+            serverError: err('name'),
+          ),
+          if (widget.expense == null)
+            _RecentNames(
+              kind: kind,
+              onPick: (m) => setState(() {
+                _name.text = m.title;
+                _category = m.category;
+                if (m.unit != null) _unit = m.unit;
+              }),
+            ),
+          if (market) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _qty,
+                    label: ExpensesStrings.qty,
+                    required: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [decimalInput],
+                    validator: _positive(ExpensesStrings.qtyPositive),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppDropdown<String>(
+                    label: ExpensesStrings.unit,
+                    value: _unit,
+                    items: [
+                      ...kMarketUnits,
+                      if (_unit != null && !kMarketUnits.contains(_unit))
+                        _unit!,
+                    ],
+                    itemLabel: (u) => u,
+                    required: true,
+                    onChanged: (u) => setState(() => _unit = u),
+                  ),
+                ),
+              ],
+            ),
+            AppTextField(
+              controller: _price,
+              label: ExpensesStrings.unitPrice,
+              required: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [decimalInput],
+              validator: _positive(ExpensesStrings.pricePositive),
+              serverError: err('amount'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ] else
+            AppTextField(
+              controller: _amount,
+              label: ExpensesStrings.amount,
+              required: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [decimalInput],
+              validator: _positive(ExpensesStrings.amountPositive),
+              serverError: err('amount'),
+            ),
+          _FieldLabel(req(ExpensesStrings.currency)),
+          CurrencyToggle(
+            value: _currency,
+            onChanged: (c) => setState(() => _currency = c),
+          ),
+          if (market && hasTotal)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14, left: 4),
+              child: Text(
+                '${_qtyLine(qty, _unit, price, _currency.api)} = '
+                '${_sumText(qty * price, _currency.api)}',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: palette.text,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          DateField(
+            label: ExpensesStrings.date,
+            value: _date,
+            serverError: err('date'),
+            onChanged: (d) => setState(() => _date = d),
+          ),
+          AppTextField(
+            controller: _note,
+            label: ExpensesStrings.note,
+            hint: market ? ExpensesStrings.noteHintMarket : null,
+            maxLines: 2,
+            serverError: err('note'),
+          ),
+        ],
       ],
     );
   }
