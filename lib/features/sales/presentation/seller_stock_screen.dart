@@ -157,9 +157,7 @@ class SellerPriceScreen extends ConsumerStatefulWidget {
 
 class _SellerPriceScreenState extends ConsumerState<SellerPriceScreen>
     with SaveFormMixin {
-  late final _price = TextEditingController(
-    text: priceInput(widget.row.price),
-  );
+  late final _price = TextEditingController(text: priceInput(widget.row.price));
   late Currency _currency = Currency.parse(widget.row.currency);
 
   @override

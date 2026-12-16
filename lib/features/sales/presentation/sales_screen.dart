@@ -25,9 +25,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   DateTimeRange? _range;
 
   Future<void> _newSale(BuildContext context, WidgetRef ref) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const NewSaleScreen()),
-    );
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const NewSaleScreen()));
     if (saved == true) {
       invalidateLists(ref);
       invalidateStocks(ref);

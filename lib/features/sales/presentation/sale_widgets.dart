@@ -1,6 +1,7 @@
 import '../../../theme/stage_style.dart';
 import '../../../routing/menu.dart';
 import '../../../core/widgets/ios_kit.dart';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +74,8 @@ class SalesList extends ConsumerWidget {
         sale: s,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => SaleDetailScreen(saleId: s.id, canCancel: canCancel),
+            builder: (_) =>
+                SaleDetailScreen(saleId: s.id, canCancel: canCancel),
           ),
         ),
         onLongPress: !canCancel || s.isCancelled
@@ -237,7 +239,9 @@ class _SumRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = bold ? theme.textTheme.titleMedium : theme.textTheme.bodyLarge;
+    final style = bold
+        ? theme.textTheme.titleMedium
+        : theme.textTheme.bodyLarge;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -256,4 +260,5 @@ class _SumRow extends StatelessWidget {
 }
 
 /// Boshliq yoki sotuvchi bekor qila oladimi (faqat o'qish rejimida emas).
-bool canCancelSales(WidgetRef ref) => !ref.watch(readOnlyProvider(AppSection.sales));
+bool canCancelSales(WidgetRef ref) =>
+    !ref.watch(readOnlyProvider(AppSection.sales));

@@ -126,9 +126,9 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
   }
 
   Future<void> _addClient() async {
-    final c = await Navigator.of(context).push<Client>(
-      MaterialPageRoute(builder: (_) => const ClientFormScreen()),
-    );
+    final c = await Navigator.of(
+      context,
+    ).push<Client>(MaterialPageRoute(builder: (_) => const ClientFormScreen()));
     if (c == null || !mounted) return;
     invalidateLists(ref);
     setState(() {
@@ -233,8 +233,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
             ),
           ),
         ),
-        if (err('client_id') != null)
-          _ErrorText(err('client_id')!),
+        if (err('client_id') != null) _ErrorText(err('client_id')!),
         Expanded(
           child: QueryList<Client>(
             query: PagedQuery('/clients', {'q': _q}, Client.fromJson),
@@ -468,7 +467,10 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
         Row(
           children: [
             Expanded(
-              child: Text(SalesStrings.total, style: theme.textTheme.titleLarge),
+              child: Text(
+                SalesStrings.total,
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             Text(
               total == null ? '…' : formatSum(total),

@@ -12,9 +12,7 @@ final sellerStockProvider = FutureProvider.autoDispose<List<SellerStockRow>>(
 );
 
 /// Tayyor mahsulot qoldig'i (`GET /stock`), tanlangan filial bo'yicha.
-final finishedStockProvider = FutureProvider.autoDispose<List<StockRow>>((
-  ref,
-) {
+final finishedStockProvider = FutureProvider.autoDispose<List<StockRow>>((ref) {
   final filial = ref.watch(selectedFilialProvider);
   return ref.watch(salesRepositoryProvider).stock(filialId: filial);
 });

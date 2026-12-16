@@ -1,5 +1,6 @@
 import '../../../routing/menu.dart';
 import '../../../core/widgets/ios_kit.dart';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,9 +114,7 @@ class ClientTile extends StatelessWidget {
       if ((c.note ?? '').isNotEmpty) c.note!,
     ].join(' · ');
     return GroupRow(
-      icon: selected
-          ? CupertinoIcons.check_mark
-          : CupertinoIcons.person_fill,
+      icon: selected ? CupertinoIcons.check_mark : CupertinoIcons.person_fill,
       iconColor: selected
           ? Theme.of(context).colorScheme.primary
           : sectionColor(AppSection.clients),
