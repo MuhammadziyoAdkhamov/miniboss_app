@@ -12,6 +12,7 @@ import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/dash_kit.dart';
 import '../../../core/widgets/ios_kit.dart';
 import '../../../data/repositories.dart';
 import '../../../theme/app_colors.dart';
@@ -175,7 +176,16 @@ class OverviewData {
     required this.stock,
     required this.models,
     required this.loadedAt,
+    this.netProfit,
+    this.daily = const [],
   });
+
+  /// Sof foyda (`/stats/profit`): sotilgan narx − tannarx. Faqat Boshliqda;
+  /// olinmasa `null`.
+  final num? netProfit;
+
+  /// Kunlar bo'yicha: omborga tushgan (ishlab chiqarilgan) va sotilgan dona.
+  final List<DayPoint> daily;
 
   final OverviewNumbers current;
 
@@ -196,6 +206,59 @@ class OverviewData {
   num? get inProcess => _pieces?.fold<num>(0, (s, e) => s + e.inProcess);
   num? get waiting => _pieces?.fold<num>(0, (s, e) => s + e.waiting);
   num? get inStock => stock?.fold<num>(0, (s, e) => s + e.qty);
+}
+
+/// Bir kunlik nuqta: ishlab chiqarilgan va sotilgan dona.
+typedef DayPoint = ({String day, num produced, num sold});
+
+const _dayKeys = ['date', 'day', 'sana'];
+
+/// JSON ichidan kun kalitli ro'yxatni topadi: {sana: son}.
+Map<String, num> _byDay(Object? data, List<String> keys, [int depth = 0]) {
+  if (depth > 5 || data == null) return const {};
+  if (data is List) {
+    final rows = statRows(data);
+    String? dayOf(Map<String, Object?> r) {
+      for (final k in _dayKeys) {
+        final v = r[k]?.toString();
+        if (v != null && v.length >= 10) return v.substring(0, 10);
+      }
+      return null;
+    }
+
+    if (rows.isNotEmpty && rows.every((r) => dayOf(r) != null)) {
+      final out = <String, num>{};
+      for (final r in rows) {
+        final d = dayOf(r)!;
+        out[d] = (out[d] ?? 0) + (_qtyOf(r, keys) ?? 0);
+      }
+      return out;
+    }
+    for (final e in data) {
+      final f = _byDay(e, keys, depth + 1);
+      if (f.isNotEmpty) return f;
+    }
+    return const {};
+  }
+  if (data is Map) {
+    // Avval aniq nomli kalitlar.
+    for (final k in const ['by_day', 'daily', 'days']) {
+      final f = _byDay(data[k], keys, depth + 1);
+      if (f.isNotEmpty) return f;
+    }
+    for (final v in data.values) {
+      final f = _byDay(v, keys, depth + 1);
+      if (f.isNotEmpty) return f;
+    }
+  }
+  return const {};
+}
+
+List<DayPoint> _daily(Object? production, Object? sales) {
+  final p = _byDay(production, _producedKeys);
+  final s = _byDay(sales, _soldKeys);
+  final days = {...p.keys, ...s.keys}.toList()..sort();
+  return [for (final d in days) (day: d, produced: p[d] ?? 0, sold: s[d] ?? 0)];
 }
 
 List<StageLoad>? _parseStages(Object? d) {
@@ -322,6 +385,7 @@ final overviewProvider = FutureProvider.autoDispose
         soft(api.get<dynamic>('/stock', query: fq)),
         soft(stats.get('production', q)),
         soft(stats.get('sales', q)),
+        soft(stats.get('profit', q)),
       ]);
       return OverviewData(
         current: OverviewNumbers.parse(r[0]),
@@ -330,6 +394,10 @@ final overviewProvider = FutureProvider.autoDispose
         stock: _parseStock(r[3]),
         models: _models(r[4], r[5]),
         loadedAt: DateTime.now(),
+        netProfit: r[6] == null
+            ? null
+            : findStatNum(r[6], const ['net_profit_uzs', 'net_profit']),
+        daily: _daily(r[4], r[5]),
       );
     });
 
@@ -562,9 +630,30 @@ class _OverviewContent extends ConsumerWidget {
     final hhmm =
         '${t.hour.toString().padLeft(2, '0')}:'
         '${t.minute.toString().padLeft(2, '0')}';
+    final net = data.netProfit;
     return _Scroll(
       children: [
+        if (isBoss && net != null) ...[
+          HeroCard(
+            label: StatsStrings.netProfit,
+            value: groupDigits(net.round()),
+            unit: StatsStrings.sum,
+            color: net < 0 ? AppColors.red : AppColors.deepBlue,
+            chips: [
+              HeroChip('${StatsStrings.revenue}: ${_sum(c.revenue)}'),
+              const HeroChip(StatsStrings.netProfitHint),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         _KpiGrid(cards: cards),
+        if (data.daily.length >= 2) ...[
+          const SizedBox(height: AppSpace.lg),
+          SectionCard(
+            title: StatsStrings.daily,
+            child: _DailyChart(points: data.daily),
+          ),
+        ],
         if (stages != null) ...[
           const SizedBox(height: AppSpace.lg),
           SectionCard(
@@ -967,6 +1056,140 @@ class _StageMapChart extends StatelessWidget {
 }
 
 /// Xomashyo / xarajatlar / ish haqi: so'm va ulush (%).
+/// Xomashyo, xarajatlar, ish haqi ranglari (halqa va ustunlarda bir xil).
+const _costColors = [AppColors.orange, AppColors.teal, AppColors.purple];
+
+/// Kunlar bo'yicha ikki chiziq: omborga tushgan va sotilgan dona.
+class _DailyChart extends StatelessWidget {
+  const _DailyChart({required this.points});
+
+  final List<DayPoint> points;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    num top = 0;
+    for (final d in points) {
+      top = math.max(top, math.max(d.produced, d.sold));
+    }
+    final maxY = top <= 0 ? 1.0 : top.toDouble() * 1.15;
+    LineChartBarData line(num Function(DayPoint) pick, Color color) =>
+        LineChartBarData(
+          spots: [
+            for (var i = 0; i < points.length; i++)
+              FlSpot(i.toDouble(), pick(points[i]).toDouble()),
+          ],
+          isCurved: true,
+          preventCurveOverShooting: true,
+          color: color,
+          barWidth: 3,
+          isStrokeCapRound: true,
+          dotData: FlDotData(show: points.length <= 10),
+          belowBarData: BarAreaData(
+            show: true,
+            color: color.withValues(alpha: 0.10),
+          ),
+        );
+    String dayLabel(int i) {
+      final d = points[i].day;
+      return d.length >= 10 ? '${int.parse(d.substring(8, 10))}' : d;
+    }
+
+    final step = math.max(1, (points.length / 6).ceil());
+    Widget legend(Color c, String t) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Text(
+          t,
+          style: TextStyle(fontSize: AppFont.caption, color: p.text),
+        ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 180,
+          child: LineChart(
+            LineChartData(
+              minY: 0,
+              maxY: maxY,
+              gridData: FlGridData(
+                drawVerticalLine: false,
+                horizontalInterval: maxY / 4,
+                getDrawingHorizontalLine: (_) =>
+                    FlLine(color: p.fill, strokeWidth: 1),
+              ),
+              borderData: FlBorderData(show: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 44,
+                    interval: maxY / 4,
+                    getTitlesWidget: (v, meta) => SideTitleWidget(
+                      meta: meta,
+                      child: Text(
+                        groupDigits(v.round()),
+                        style: TextStyle(fontSize: 11, color: p.muted),
+                      ),
+                    ),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    interval: 1,
+                    getTitlesWidget: (v, meta) {
+                      final i = v.round();
+                      if (v != i.toDouble() ||
+                          i < 0 ||
+                          i >= points.length ||
+                          i % step != 0) {
+                        return const SizedBox.shrink();
+                      }
+                      return SideTitleWidget(
+                        meta: meta,
+                        child: Text(
+                          dayLabel(i),
+                          style: TextStyle(fontSize: 12, color: p.muted),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              lineBarsData: [
+                line((d) => d.produced, AppColors.green),
+                line((d) => d.sold, AppColors.blue),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Wrap(
+          spacing: AppSpace.lg,
+          children: [
+            legend(AppColors.green, StatsStrings.dailyProduced),
+            legend(AppColors.blue, StatsStrings.dailySold),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _CostStructure extends StatelessWidget {
   const _CostStructure({required this.numbers});
 
@@ -988,11 +1211,40 @@ class _CostStructure extends StatelessWidget {
     );
     return Column(
       children: [
-        for (final (label, v) in items)
+        if (total > 0) ...[
+          SizedBox(
+            height: 160,
+            child: PieChart(
+              PieChartData(
+                centerSpaceRadius: 46,
+                sectionsSpace: 2,
+                startDegreeOffset: -90,
+                sections: [
+                  for (var i = 0; i < items.length; i++)
+                    if (items[i].$2 > 0)
+                      PieChartSectionData(
+                        value: items[i].$2.toDouble(),
+                        color: _costColors[i],
+                        radius: 26,
+                        title: '${(items[i].$2 / total * 100).round()}%',
+                        titleStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
+        for (final (i, (label, v)) in items.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.md),
             child: _ShareBar(
               label: label,
+              color: _costColors[i],
               amount: v,
               share: total <= 0 ? 0 : math.max<num>(0, v) / total,
             ),
@@ -1011,11 +1263,13 @@ class _CostStructure extends StatelessWidget {
 class _ShareBar extends StatelessWidget {
   const _ShareBar({
     required this.label,
+    required this.color,
     required this.amount,
     required this.share,
   });
 
   final String label;
+  final Color color;
   final num amount;
   final num share;
 
@@ -1050,7 +1304,7 @@ class _ShareBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: share.clamp(0, 1).toDouble(),
                 minHeight: 12,
-                color: p.accent,
+                color: color,
                 backgroundColor: p.fill,
                 borderRadius: BorderRadius.circular(AppRadius.xs),
               ),

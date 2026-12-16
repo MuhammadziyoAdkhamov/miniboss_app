@@ -17,7 +17,12 @@ abstract final class StatsStrings {
   static const empty = "Ma'lumot yo'q";
   static const allFilials = 'Barcha filiallar';
   static const filial = 'Filial';
-  static const simpleProfitCaption = 'taxminiy, kassa usulida';
+  static const simpleProfitCaption = 'shu davrda kirgan − chiqqan pul';
+  static const netProfit = 'Sof foyda';
+  static const netProfitHint = 'sotilgan narx − tannarx';
+  static const daily = 'Ishlab chiqarish va sotuv';
+  static const dailyProduced = 'Omborga tushdi';
+  static const dailySold = 'Sotildi';
 
   // "Umumiy" tab (TZ 2-versiya, 6-band).
   static const kpiProduced = 'Ishlab chiqarildi';
@@ -27,7 +32,7 @@ abstract final class StatsStrings {
   static const kpiRaw = 'Xomashyo xaridi';
   static const kpiExpenses = 'Xarajatlar';
   static const kpiWages = 'Ish haqi';
-  static const kpiProfit = 'Sodda foyda';
+  static const kpiProfit = 'Kirim − chiqim';
   static const now = 'Hozir';
   static const pcs = 'dona';
   static const sum = "so'm";
@@ -40,7 +45,7 @@ abstract final class StatsStrings {
   static const stageMapHint =
       "Kutmoqda + jarayonda (dona). Bosqichni bosing — ishlar ro'yxati ochiladi";
   static const noStages = "Bosqichlarda ish yo'q";
-  static const costStructure = 'Xarajatlar tarkibi';
+  static const costStructure = 'Pul qayerga ketdi';
   static const topModels = 'Top modellar';
   static const model = 'Model';
   static const producedShort = 'Ishlab chiqarilgan';
@@ -71,7 +76,7 @@ abstract final class StatsStrings {
     'raw_purchase_uzs': 'Xomashyo xaridi',
     'expenses_uzs': 'Xarajatlar',
     'wages_uzs': 'Ish haqi',
-    'simple_profit_uzs': 'Sodda foyda',
+    'simple_profit_uzs': 'Kirim − chiqim',
     'net_profit_uzs': 'Sof foyda',
     'profit_uzs': 'Foyda',
     'cost_uzs': 'Tannarx',
