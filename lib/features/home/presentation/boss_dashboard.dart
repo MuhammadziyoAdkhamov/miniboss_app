@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
@@ -102,6 +103,8 @@ final _filialRevenueProvider = FutureProvider.autoDispose<Map<int, int>>((
 final _managersProvider = FutureProvider.autoDispose<Map<int, String>>((
   ref,
 ) async {
+  // Foydalanuvchilar ro'yxatini server faqat Boshliqqa beradi.
+  if (ref.watch(currentUserProvider)?.role != Role.boss) return const {};
   final page = await ref.watch(usersRepositoryProvider).list({'limit': 200});
   final out = <int, String>{};
   for (final u in page.items) {
@@ -464,6 +467,9 @@ class _FilialsBlock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.appPalette;
+    // Yordamchi manager faqat o'z filialini ko'radi: boshqalarini server bermaydi.
+    final role = ref.watch(currentUserProvider)?.role;
+    if (role == null || !canPickFilial(role)) return const SizedBox.shrink();
     final filials = ref.watch(filialsProvider).value ?? const [];
     if (filials.length < 2) return const SizedBox.shrink();
     final byFilial = ref.watch(_byFilialProvider).value;

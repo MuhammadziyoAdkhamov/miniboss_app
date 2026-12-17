@@ -25,7 +25,6 @@ import '../../home/presentation/boss_dashboard.dart' show FilialsToday;
 import '../data/batch_providers.dart';
 import '../domain/batch.dart';
 import 'batch_where_chips.dart';
-import 'new_batch_screen.dart';
 import '../../../core/widgets/app_segmented.dart';
 
 /// Ishlab chiqarish: partiyalar ro'yxati (TZ 6.7).
@@ -53,56 +52,42 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
     if (old.stage != widget.stage) _stage = widget.stage;
   }
 
-  Future<void> _newBatch() async {
-    final id = await Navigator.of(context)
-        .push<int>(MaterialPageRoute(builder: (_) => const NewBatchScreen()));
-    ref.invalidate(openBatchesProvider);
-    invalidateLists(ref);
-    if (id != null && mounted) unawaitedGo(context, '/batches/$id');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppL10n.of(context);
     final filial = ref.watch(selectedFilialProvider);
+    // Bichuvlar ro'yxati va tannarx faqat boshliqda: menejer bo'lim va hodim
+    // sahifalarida ishlaydi.
+    final boss = ref.watch(currentUserProvider)?.role == Role.boss;
     return SectionScaffold(
       section: AppSection.production,
       title: 'Ishlar',
-      fab: FloatingActionButton.extended(
-        onPressed: _newBatch,
-        icon: const Icon(Icons.add),
-        label: Text(l.batchNew),
-      ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: AppSegmented<bool>(
-                groupValue: _boards,
-                children: const {
-                  true: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text("Bo'limlar", style: TextStyle(fontSize: 17)),
-                  ),
-                  false: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text('Bichuvlar', style: TextStyle(fontSize: 17)),
-                  ),
-                },
-                onValueChanged: (v) => setState(() => _boards = v ?? true),
+          if (boss)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: AppSegmented<bool>(
+                  groupValue: _boards,
+                  children: const {
+                    true: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text("Bo'limlar", style: TextStyle(fontSize: 17)),
+                    ),
+                    false: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: Text('Bichuvlar', style: TextStyle(fontSize: 17)),
+                    ),
+                  },
+                  onValueChanged: (v) => setState(() => _boards = v ?? true),
+                ),
               ),
             ),
-          ),
-          if (_boards)
+          if (_boards || !boss)
             Expanded(
-              child: StageTilesGrid(
-                footer: [
-                  if (ref.watch(currentUserProvider)?.role == Role.boss)
-                    const FilialsToday(),
-                ],
-              ),
+              child: StageTilesGrid(footer: [if (boss) const FilialsToday()]),
             )
           else ...[
             SearchBarRow(
@@ -133,7 +118,7 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
             ),
             Expanded(
               child: _open
-                  ? _OpenList(q: _q, stage: _stage, onNew: _newBatch)
+                  ? _OpenList(q: _q, stage: _stage)
                   : QueryList<Batch>(
                       query: PagedQuery('/batches', {
                         'status': 'done',
@@ -160,14 +145,11 @@ class _BatchesScreenState extends ConsumerState<BatchesScreen> {
   }
 }
 
-void unawaitedGo(BuildContext context, String path) => context.push(path);
-
 class _OpenList extends ConsumerWidget {
-  const _OpenList({required this.q, required this.stage, required this.onNew});
+  const _OpenList({required this.q, required this.stage});
 
   final String q;
   final Stage? stage;
-  final VoidCallback onNew;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,11 +182,7 @@ class _OpenList extends ConsumerWidget {
                   children: [
                     SizedBox(
                       height: 360,
-                      child: EmptyState(
-                        text: l.batchEmptyOpen,
-                        actionLabel: readOnly ? null : l.batchNew,
-                        onAction: readOnly ? null : onNew,
-                      ),
+                      child: EmptyState(text: l.batchEmptyOpen),
                     ),
                   ],
                 )

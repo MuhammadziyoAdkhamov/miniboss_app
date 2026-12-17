@@ -43,6 +43,37 @@ String humanizeKey(String key) {
   return '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
+/// Faqat Boshliqqa ko'rinadigan kalitlar: sotuv, tannarx, foyda va xomashyo
+/// puli (egasining qarori, 16.12).
+const _bossOnlyKeys = {
+  'sold_qty',
+  'sales',
+  'sales_count',
+  'revenue_uzs',
+  'raw_purchase_uzs',
+  'raw_uzs',
+  'remaining_uzs',
+  'cost_uzs',
+  'unit_cost_uzs',
+  'cost_of_goods_uzs',
+  'value_uzs',
+  'avg_cost_uzs',
+  'finished_value_uzs',
+  'net_profit_uzs',
+  'simple_profit_uzs',
+  'profit_uzs',
+};
+
+/// `/stats/*` javobidan [_bossOnlyKeys] ni (har qanday chuqurlikda) oladi.
+Object? withoutBossOnly(Object? data) => switch (data) {
+  final Map<dynamic, dynamic> m => {
+    for (final e in m.entries)
+      if (!_bossOnlyKeys.contains(e.key)) e.key: withoutBossOnly(e.value),
+  },
+  final List<dynamic> l => [for (final e in l) withoutBossOnly(e)],
+  _ => data,
+};
+
 num? _asNum(Object? v) {
   if (v is num) return v;
   if (v is String) return num.tryParse(v.trim());
@@ -66,7 +97,8 @@ String formatStatValue(String key, Object? value) {
     if (value == null) return '—';
     if (value is bool) return value ? 'Ha' : "Yo'q";
     final n = _asNum(value);
-    if (n != null && !_isIdKey(key)) {
+    // Model nomi "1101" ham bo'ladi: nom son kabi yozilmaydi.
+    if (n != null && !_isIdKey(key) && !_labelKeys.contains(key)) {
       if (key.endsWith('_uzs')) return formatSum(n.round());
       if (key.endsWith('_usd')) return formatUsd(n.toString());
       if (key.endsWith('_kg')) return formatKg(n.toString());
@@ -410,6 +442,7 @@ class _TableWithChart extends StatelessWidget {
           (c) =>
               c != dateKey &&
               !_isIdKey(c) &&
+              !_labelKeys.contains(c) &&
               rows.every((r) => r[c] == null || _asNum(r[c]) != null),
         )
         .where((c) => rows.any((r) => _asNum(r[c]) != null))

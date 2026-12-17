@@ -12,6 +12,11 @@ import 'user.dart';
 /// Boshliqda.
 const kManagersWideAccess = true;
 
+/// Bosh manager yoki yordamchi: ularga sotuv, tannarx va xomashyo xaridi
+/// puli ko'rsatilmaydi (egasining qarori, 16.12). Xarajat va oylik ochiq.
+bool isManagerRole(Role? role) =>
+    role == Role.headManager || role == Role.assistantManager;
+
 /// Ilova bo'limlari. Har biri bitta marshrut.
 enum AppSection {
   home('/home'),

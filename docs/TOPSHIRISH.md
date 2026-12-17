@@ -1,4 +1,4 @@
-# TOPSHIRISH — MiniBoss ustida ishlayotgan yangi Claude sessiyasi uchun (2026-12-16)
+# TOPSHIRISH — MiniBoss ustida ishlayotgan yangi Claude sessiyasi uchun (2026-12-17)
 
 ## Ish uslubi (egasi shuni kutadi)
 - O'zbekcha, qisqa. Har bosqichda bitta qatorlik holat va foiz; boshida taxminiy vaqt.
@@ -39,18 +39,45 @@
 - Telefonda sinalgan: bosh manager (mato → bichuv → overlok → tikuv → upakovka → ombor → sotuvchiga berish, oylik), sotuvchi (narx, sotuv, bekor qilish).
 - Sinalmagan: boss, yordamchi manager, omborchi ekranlari (server so'rovlari o'tgan); raspa/chistka/piston/dazmol; pul berish; o'chirish/tahrirlash; internetsiz.
 - Qolgan ish: yuqoridagilarni sinash; APK (egasi so'rasa, boshqa telefonlarda eski ilova); `docs/openapi.json` ga `/production/parts`; sotuvni 3 qadamdan 1 ekranga (taklif).
-- Sinov yozuvlari prodda (egasi o'zi o'chiradi): "Sport kostyum" modeli va ishlari, "Futer, Qora" mato, 1 bichuv, sotuvchida 2 dona, SINOV_Hodim'da 2 chala komplekt.
 
 Batafsil eski qaydlar: `docs/DAVOM_ETTIRISH.md`.
 
-## KEYINGI ISH (2026-12-16 kechqurun): ish jarayonini qayta qurish, 1-bosqich
+## ISH JARAYONI QAYTA QURILDI (2026-12-17). Server ishlayapti, ilova commit qilinmagan
 
-Reja tasdiqlangan, kod hali yozilmagan. Avval to'liq o'qi: https://claude.ai/artifact/YGnWb5PpS5KZBa3q4mPuNU
-(eng tepada "Kelishilgan qarorlar", oxirida "Reja qo'shimcha hal qiladigan kamchiliklar" K1-K10).
+Reja: https://claude.ai/artifact/YGnWb5PpS5KZBa3q4mPuNU
 
-- Yo'l: Ishlar (8 bo'lim) → bo'lim → hodim. Hodim sahifasi: tablar "Jarayonda (n)" / "Bajarilgan (n)", "+ Model qo'shish", kartada faqat "Sanash".
-- Olib tashlanadi: BatchDetailScreen (batch_detail_screen.dart) managerlar uchun butunlay, "Ochish", "Yangi bichuv" FAB, "Berildi" qadami.
-- Tannarx managerga ko'rinmaydi (faqat boshliq, Statistikada).
-- Server (/opt/tikuv-sexi, git yo'q, avval .bak nusxa, restartdan oldin egasidan so'ra): S1 plan_qty, S2 bichuv darhol start, S3 from_waiting (give+start bir tranzaksiya), S4 done'da brak_qty/brak_note, S5 cut_closed_on.
-- Ilova fayllari: production/presentation/worker_work_screen.dart, production_sheets.dart, stage_board_screen.dart, batches/new_batch_screen.dart, data/repositories.dart, production_repository.dart.
-- Oxirgi commit: fde4701 (tz-v2). Telefon sinov yo'li hujjatning "Ish tartibi va vaqt" bo'limida.
+**Ishlash tartibi**
+- Ishlar (8 bo'lim) → bo'lim → hodim. Hodimda "Jarayonda" / "Bajarilgan", "+ Model qo'shish" va "Sanash". Bo'limda "Kutmoqda" kartasi yo'q: olinmagan ish "Model qo'shish" ichida chiqadi.
+- "Tikuv" bo'limi endi **Chokchi** (kodda va bazada kaliti `tikuv` bo'lib qoldi).
+- Bichuvda bir yo'la bir nechta rang, har rangda bir nechta mato. Har rang alohida bichuv.
+- Boshqa bo'limlarda bir nechta model/rang birga olinadi, har biriga o'z soni.
+- Sanashda komplekt yoki har qismga alohida son. Ish haqi to'liq komplektga, ortgan qism keyingi komplektga o'tadi. Brak faqat qismlar soni teng bo'lganda yoziladi.
+- "Model yoki rangni tuzatish" hamma bosqichda: ish hamma bo'limda birga o'zgaradi, model o'zgarsa ish haqi qayta hisoblanadi. Sotilgan ishda server ruxsat bermaydi.
+- Menejerlarga sotuv, tannarx va xomashyo xaridi puli ko'rinmaydi (server ham bermaydi), faqat xarajat va ish haqi.
+- Sana filtrida bitta kun tanlanadi, oraliq "Bir necha kunni tanlash"da.
+
+**Server**
+- Yangi: `POST /production/cuts`, `POST /production/fix`, `StartIn.items`, `/production/parts` da `items`, `color`, `batch_id`. Alembic head: `f2c7d1e8b5a6`.
+- Zaxira: `/root/backup-tikuv-20261216-jarayon/` (jarayondan oldin), `/root/backup-tikuv-20261217-qism/` (qism va rangdan oldin, `db.sql` bilan).
+
+**Telefonda sinalgan**
+- Bosh manager: 8 bo'limning hammasi omborgacha, ikki rangli bichuv, har xil qism soni, ko'p tanlov, qaytarish, brak, rangni tuzatish.
+- Yordamchi manager (3-filial, bo'sh filial): hamma ekranlar ochildi, ma'lumot kiritilmadi.
+
+**Telefonda sinalmagan**
+- Modelni (rangni emas) tuzatish, bichuvni "Tugatish", tahrirlash, o'chirish, pul berish, internetsiz.
+- Bosh managerning Statistika, Faoliyat, Ombor ekranlari ma'lumot bilan; boss; omborchi.
+
+**Qolgan ish**
+- `docs/openapi.json` yangilanmagan.
+- Bitta komplekt qismlarini ikki hodimga bo'lib berish yo'q.
+
+**Baza 0 ga tushirildi (2026-12-17, egasi tasdiqladi)**
+- Qolgani: 7 login, 3 filial, dollar kursi. Model, hodim va hamma yozuvlar o'chirildi.
+- Tozalashdan oldingi zaxira: `/root/backup-tikuv-20261217-nolga/db-oxirgi.sql`, rasmlar `uploads/`.
+
+**Reliz 2.1.0+16 (2026-12-17)**
+- `release/miniboss-2.1.0.apk` (imzosi 2.0.5 bilan bir xil, ustidan o'rnatiladi), `release/miniboss-web-2.1.0.zip` (`/app/` uchun).
+- Saytda (`/var/www/tikuv-app`, https://189-74-101-44.sslip.io/app/) 2.1.0 turibdi; eskisi `/var/www/tikuv-app.2.0.4`.
+- APK'ni Bash'dan yig'ish "loopback connection" xatosini beradi, terminal tabida yig'iladi.
+- Xomashyo narxi: managerga faqat o'zi kiritgan yozuvda ko'rinadi (server boshqasida 0 beradi).

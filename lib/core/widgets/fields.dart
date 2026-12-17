@@ -138,6 +138,7 @@ class DateField extends StatelessWidget {
         onTap: !enabled
             ? null
             : () async {
+                FocusManager.instance.primaryFocus?.unfocus();
                 final picked = await pickIosDate(context, value);
                 if (picked != null) onChanged(picked);
               },
@@ -298,6 +299,8 @@ class AppDropdown<T> extends StatelessWidget {
           onTap: !enabled || items.isEmpty
               ? null
               : () async {
+                  // Yopilgach klaviatura oldingi katakka qaytmasin.
+                  FocusManager.instance.primaryFocus?.unfocus();
                   final picked = await _pick(context, current);
                   if (picked == null) return;
                   field.didChange(picked);
@@ -409,6 +412,7 @@ class BigQtyField extends StatelessWidget {
     this.serverError,
     this.onChanged,
     this.autofocus = false,
+    this.allowZero = false,
   });
 
   final TextEditingController controller;
@@ -418,6 +422,9 @@ class BigQtyField extends StatelessWidget {
   final String? serverError;
   final ValueChanged<String>? onChanged;
   final bool autofocus;
+
+  /// 0 ham to'g'ri (masalan, hammasi brak).
+  final bool allowZero;
 
   @override
   Widget build(BuildContext context) {
@@ -450,8 +457,9 @@ class BigQtyField extends StatelessWidget {
         style: big.copyWith(color: over ? scheme.error : null),
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onChanged: onChanged,
-        validator: (v) =>
-            (parseIntInput(v ?? '') ?? 0) <= 0 ? l.commonRequired : null,
+        validator: (v) => !allowZero && (parseIntInput(v ?? '') ?? 0) <= 0
+            ? l.commonRequired
+            : null,
         decoration: InputDecoration(
           labelText: req(label),
           floatingLabelBehavior: FloatingLabelBehavior.always,

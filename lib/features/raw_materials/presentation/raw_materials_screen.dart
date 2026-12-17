@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
@@ -62,7 +63,10 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
       () => ref.read(rawMaterialsRepositoryProvider).delete(r.id),
       success: "O'chirildi",
     );
-    if (ok) invalidateLists(ref);
+    if (ok) {
+      invalidateLists(ref);
+      ref.invalidate(rawInStockProvider);
+    }
   }
 
   @override
@@ -70,6 +74,7 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
     final l = AppL10n.of(context);
     final filial = ref.watch(selectedFilialProvider);
     final readOnly = ref.watch(readOnlyProvider(AppSection.rawMaterials));
+    final hidePrice = isManagerRole(ref.watch(currentUserProvider)?.role);
     return SectionScaffold(
       section: AppSection.rawMaterials,
       title: l.sectionRawMaterials,
@@ -114,6 +119,11 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
                 onAction: readOnly ? null : () => _open(),
               ),
               itemBuilder: (context, r) {
+                // Boshqa odam kiritgani: narxi yashirin (server 0 beradi),
+                // manager uni o'zgartira olmaydi.
+                final locked =
+                    readOnly ||
+                    (hidePrice && (double.tryParse(r.pricePerKg) ?? 0) == 0);
                 return RecordTile(
                   leading: IconBadge(
                     icon: sectionIcon(AppSection.rawMaterials),
@@ -125,13 +135,14 @@ class _RawMaterialsScreenState extends ConsumerState<RawMaterialsScreen> {
                   lines: [
                     ValueLine('Qoldiq', formatKg(r.remainingKg), strong: true),
                     ValueLine('Olingan', formatKg(r.weightKg)),
-                    ValueLine(
-                      '1 kg narxi',
-                      formatMoney(r.pricePerKg, r.currency),
-                    ),
+                    if (!hidePrice)
+                      ValueLine(
+                        '1 kg narxi',
+                        formatMoney(r.pricePerKg, r.currency),
+                      ),
                   ],
-                  onTap: readOnly ? null : () => _open(r),
-                  onLongPress: readOnly
+                  onTap: locked ? null : () => _open(r),
+                  onLongPress: locked
                       ? null
                       : () => showActionsSheet(
                           context,

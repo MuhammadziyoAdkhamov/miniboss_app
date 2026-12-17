@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/model_label.dart';
 import '../../../core/auth/permissions.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
@@ -320,6 +321,8 @@ class StockMovesScreen extends ConsumerWidget {
     final filial = ref.watch(selectedFilialProvider);
     final filials = ref.watch(filialNamesProvider);
     final p = context.appPalette;
+    // Managerlar sotuvni ko'rmaydi: faqat ishlab chiqarish va topshirishlar.
+    final hideSales = isManagerRole(ref.watch(currentUserProvider)?.role);
     return Scaffold(
       appBar: AppBar(title: Text(modelName)),
       body: QueryList<StockMove>(
@@ -331,7 +334,11 @@ class StockMovesScreen extends ConsumerWidget {
           text: SalesStrings.movesEmpty,
           icon: Icons.swap_vert,
         ),
+        separated: !hideSales,
         itemBuilder: (context, m) {
+          if (hideSales && m.reason.startsWith('sale')) {
+            return const SizedBox.shrink();
+          }
           final d = parseApiDate(m.date);
           final plus = m.qtyDelta > 0;
           final tone = context.inkOf(plus ? p.success : p.danger);

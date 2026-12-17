@@ -270,8 +270,7 @@ List<StageLoad>? _parseStages(Object? d) {
         name: (r['name'] ?? r['stage'] ?? '').toString(),
         waiting: statNum(r['waiting']) ?? 0,
         // "Ishlar"dagi kabi: hodimga berilgan + ishlayotgan = Jarayonda.
-        inProcess:
-            (statNum(r['given']) ?? 0) + (statNum(r['in_process']) ?? 0),
+        inProcess: (statNum(r['given']) ?? 0) + (statNum(r['in_process']) ?? 0),
       ),
   ];
   out.sort((a, b) => (a.stage?.index ?? 99).compareTo(b.stage?.index ?? 99));
@@ -294,6 +293,8 @@ List<StockLine>? _parseStock(Object? d) {
 
 const _producedKeys = [
   'produced_qty',
+  // `/stats/production`: by_model va by_day qatorlarida.
+  'produced',
   'qty',
   'done_qty',
   'total_qty',
@@ -368,6 +369,8 @@ final overviewProvider = FutureProvider.autoDispose
       final stats = ref.read(statsRepositoryProvider);
       final api = ref.read(apiClientProvider);
       final prev = previousRange(a.from, a.to);
+      // Sotuv va foyda faqat Boshliqqa: boshqalarga so'ralmaydi ham.
+      final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
       final q = {'filial_id': ?a.filialId, 'from': a.from, 'to': a.to};
       final pq = {'filial_id': ?a.filialId, 'from': prev.from, 'to': prev.to};
       final fq = {'filial_id': ?a.filialId};
@@ -386,20 +389,24 @@ final overviewProvider = FutureProvider.autoDispose
         soft(api.get<dynamic>('/production/stages', query: fq)),
         soft(api.get<dynamic>('/stock', query: fq)),
         soft(stats.get('production', q)),
-        soft(stats.get('sales', q)),
-        soft(stats.get('profit', q)),
+        if (isBoss) ...[
+          soft(stats.get('sales', q)),
+          soft(stats.get('profit', q)),
+        ],
       ]);
+      final sales = isBoss ? r[5] : null;
+      final profit = isBoss ? r[6] : null;
       return OverviewData(
         current: OverviewNumbers.parse(r[0]),
         previous: r[1] == null ? null : OverviewNumbers.parse(r[1]),
         stages: _parseStages(r[2]),
         stock: _parseStock(r[3]),
-        models: _models(r[4], r[5]),
+        models: _models(r[4], sales),
         loadedAt: DateTime.now(),
-        netProfit: r[6] == null
+        netProfit: profit == null
             ? null
-            : findStatNum(r[6], const ['net_profit_uzs', 'net_profit']),
-        daily: _daily(r[4], r[5]),
+            : findStatNum(profit, const ['net_profit_uzs', 'net_profit']),
+        daily: _daily(r[4], sales),
       );
     });
 
@@ -467,7 +474,8 @@ String _kpiTitle(_Kpi k) => switch (k) {
 String _qty(num n) => '${groupDigits(n.round())} ${StatsStrings.pcs}';
 String _sum(num n) => formatSum(n.round());
 
-/// "Umumiy" tab: 8 ko'rsatkich, grafiklar va tafsilot oynasi.
+/// "Umumiy" tab: ko'rsatkichlar, grafiklar va tafsilot oynasi. Sotuv,
+/// xomashyo xaridi va foyda faqat Boshliqda.
 class OverviewTab extends ConsumerWidget {
   const OverviewTab({
     super.key,
@@ -558,7 +566,8 @@ class _OverviewContent extends ConsumerWidget {
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: p.surface,
-      builder: (_) => _DetailSheet(kpi: k, data: data, args: args),
+      builder: (_) =>
+          _DetailSheet(kpi: k, data: data, args: args, isBoss: isBoss),
     );
 
     final cards = [
@@ -569,14 +578,15 @@ class _OverviewContent extends ConsumerWidget {
         delta: delta((n) => n.produced, up: true),
         onTap: () => open(_Kpi.produced),
       ),
-      _KpiCard(
-        title: StatsStrings.kpiSold,
-        value: c.sold,
-        unit: StatsStrings.pcs,
-        secondary: _sum(c.revenue),
-        delta: delta((n) => n.sold, up: true),
-        onTap: () => open(_Kpi.sold),
-      ),
+      if (isBoss)
+        _KpiCard(
+          title: StatsStrings.kpiSold,
+          value: c.sold,
+          unit: StatsStrings.pcs,
+          secondary: _sum(c.revenue),
+          delta: delta((n) => n.sold, up: true),
+          onTap: () => open(_Kpi.sold),
+        ),
       _KpiCard(
         title: StatsStrings.kpiInProcess,
         value: data.inProcess,
@@ -594,13 +604,14 @@ class _OverviewContent extends ConsumerWidget {
         badge: StatsStrings.now,
         onTap: () => open(_Kpi.inStock),
       ),
-      _KpiCard(
-        title: StatsStrings.kpiRaw,
-        value: c.raw,
-        unit: StatsStrings.sum,
-        delta: delta((n) => n.raw, up: false),
-        onTap: () => open(_Kpi.raw),
-      ),
+      if (isBoss)
+        _KpiCard(
+          title: StatsStrings.kpiRaw,
+          value: c.raw,
+          unit: StatsStrings.sum,
+          delta: delta((n) => n.raw, up: false),
+          onTap: () => open(_Kpi.raw),
+        ),
       _KpiCard(
         title: StatsStrings.kpiExpenses,
         value: c.expenses,
@@ -653,7 +664,7 @@ class _OverviewContent extends ConsumerWidget {
           const SizedBox(height: AppSpace.lg),
           SectionCard(
             title: StatsStrings.daily,
-            child: _DailyChart(points: data.daily),
+            child: _DailyChart(points: data.daily, showSold: isBoss),
           ),
         ],
         if (stages != null) ...[
@@ -672,13 +683,16 @@ class _OverviewContent extends ConsumerWidget {
         const SizedBox(height: AppSpace.lg),
         SectionCard(
           title: StatsStrings.costStructure,
-          child: _CostStructure(numbers: c),
+          child: _CostStructure(numbers: c, showRaw: isBoss),
         ),
         if (data.models.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
           SectionCard(
             title: StatsStrings.topModels,
-            child: _TopModelsTable(models: data.models.take(5).toList()),
+            child: _TopModelsTable(
+              models: data.models.take(5).toList(),
+              showSold: isBoss,
+            ),
           ),
         ],
         const SizedBox(height: AppSpace.lg),
@@ -1057,13 +1071,14 @@ class _StageMapChart extends StatelessWidget {
   }
 }
 
-/// Xomashyo / xarajatlar / ish haqi: so'm va ulush (%).
 /// Xomashyo, xarajatlar, ish haqi ranglari (halqa va ustunlarda bir xil).
 const _costColors = [AppColors.orange, AppColors.teal, AppColors.purple];
 
-/// Kunlar bo'yicha ikki chiziq: omborga tushgan va sotilgan dona.
+/// Kunlar bo'yicha: omborga tushgan va (Boshliqda) sotilgan dona.
 class _DailyChart extends StatelessWidget {
-  const _DailyChart({required this.points});
+  const _DailyChart({required this.points, required this.showSold});
+
+  final bool showSold;
 
   final List<DayPoint> points;
 
@@ -1174,7 +1189,7 @@ class _DailyChart extends StatelessWidget {
               ),
               lineBarsData: [
                 line((d) => d.produced, AppColors.green),
-                line((d) => d.sold, AppColors.blue),
+                if (showSold) line((d) => d.sold, AppColors.blue),
               ],
             ),
           ),
@@ -1184,7 +1199,7 @@ class _DailyChart extends StatelessWidget {
           spacing: AppSpace.lg,
           children: [
             legend(AppColors.green, StatsStrings.dailyProduced),
-            legend(AppColors.blue, StatsStrings.dailySold),
+            if (showSold) legend(AppColors.blue, StatsStrings.dailySold),
           ],
         ),
       ],
@@ -1192,8 +1207,11 @@ class _DailyChart extends StatelessWidget {
   }
 }
 
+/// Xomashyo (faqat Boshliqda) / xarajatlar / ish haqi: so'm va ulush (%).
 class _CostStructure extends StatelessWidget {
-  const _CostStructure({required this.numbers});
+  const _CostStructure({required this.numbers, required this.showRaw});
+
+  final bool showRaw;
 
   final OverviewNumbers numbers;
 
@@ -1201,9 +1219,9 @@ class _CostStructure extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.appPalette;
     final items = [
-      (StatsStrings.kpiRaw, numbers.raw),
-      (StatsStrings.kpiExpenses, numbers.expenses),
-      (StatsStrings.kpiWages, numbers.wages),
+      if (showRaw) (StatsStrings.kpiRaw, numbers.raw, _costColors[0]),
+      (StatsStrings.kpiExpenses, numbers.expenses, _costColors[1]),
+      (StatsStrings.kpiWages, numbers.wages, _costColors[2]),
     ];
     final total = items.fold<num>(0, (s, e) => s + math.max<num>(0, e.$2));
     final strong = TextStyle(
@@ -1226,7 +1244,7 @@ class _CostStructure extends StatelessWidget {
                     if (items[i].$2 > 0)
                       PieChartSectionData(
                         value: items[i].$2.toDouble(),
-                        color: _costColors[i],
+                        color: items[i].$3,
                         radius: 26,
                         title: '${(items[i].$2 / total * 100).round()}%',
                         titleStyle: const TextStyle(
@@ -1241,12 +1259,12 @@ class _CostStructure extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.lg),
         ],
-        for (final (i, (label, v)) in items.indexed)
+        for (final (label, v, color) in items)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.md),
             child: _ShareBar(
               label: label,
-              color: _costColors[i],
+              color: color,
               amount: v,
               share: total <= 0 ? 0 : math.max<num>(0, v) / total,
             ),
@@ -1331,7 +1349,9 @@ class _ShareBar extends StatelessWidget {
 }
 
 class _TopModelsTable extends StatelessWidget {
-  const _TopModelsTable({required this.models});
+  const _TopModelsTable({required this.models, required this.showSold});
+
+  final bool showSold;
 
   final List<ModelLine> models;
 
@@ -1360,7 +1380,12 @@ class _TopModelsTable extends StatelessWidget {
               textAlign: TextAlign.end,
               style: head,
             ),
-            Text(StatsStrings.soldShort, textAlign: TextAlign.end, style: head),
+            if (showSold)
+              Text(
+                StatsStrings.soldShort,
+                textAlign: TextAlign.end,
+                style: head,
+              ),
           ],
         ),
         for (final m in models)
@@ -1380,11 +1405,12 @@ class _TopModelsTable extends StatelessWidget {
                 textAlign: TextAlign.end,
                 style: cell,
               ),
-              Text(
-                groupDigits(m.sold.round()),
-                textAlign: TextAlign.end,
-                style: cell,
-              ),
+              if (showSold)
+                Text(
+                  groupDigits(m.sold.round()),
+                  textAlign: TextAlign.end,
+                  style: cell,
+                ),
             ],
           ),
       ],
@@ -1461,11 +1487,13 @@ class _DetailSheet extends StatelessWidget {
     required this.kpi,
     required this.data,
     required this.args,
+    required this.isBoss,
   });
 
   final _Kpi kpi;
   final OverviewData data;
   final OverviewArgs args;
+  final bool isBoss;
 
   @override
   Widget build(BuildContext context) {
@@ -1495,7 +1523,7 @@ class _DetailSheet extends StatelessWidget {
     }
 
     List<Widget> costShare(num v) {
-      final total = c.raw + c.expenses + c.wages;
+      final total = (isBoss ? c.raw : 0) + c.expenses + c.wages;
       final pct = total <= 0 ? 0 : (v / total * 100).round();
       return [
         _DetailRow(_kpiTitle(kpi), _sum(v), bold: true),

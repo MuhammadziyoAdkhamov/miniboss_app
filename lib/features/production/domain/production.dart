@@ -42,6 +42,10 @@ class StageSummary {
   final int ready;
 }
 
+/// Model va rang bo'yicha kalit.
+String workKey(int modelId, String? cloth) =>
+    '$modelId|${(cloth ?? '').trim().toLowerCase()}';
+
 /// Model bo'yicha son (`ModelQty`).
 class ModelQty {
   const ModelQty({
@@ -49,6 +53,9 @@ class ModelQty {
     required this.modelName,
     this.color,
     required this.qty,
+    this.cloth = '',
+    this.batchIds = const [],
+    this.sources = const [],
   });
 
   factory ModelQty.fromJson(Map<String, dynamic> j) => ModelQty(
@@ -56,12 +63,30 @@ class ModelQty {
     modelName: '${j['model_name'] ?? ''}',
     color: j['color'] as String?,
     qty: _i(j['qty']),
+    cloth: '${j['cloth'] ?? ''}',
+    batchIds: [for (final b in (j['batch_ids'] as List?) ?? const []) _i(b)],
+    sources: [
+      for (final s in (j['sources'] as List?) ?? const [])
+        ?Stage.tryParse('$s'),
+    ],
   );
 
   final int modelId;
   final String modelName;
   final String? color;
   final int qty;
+
+  /// Ishning o'z rangi (matodan); amallarda serverga shu yuboriladi.
+  final String cloth;
+
+  /// Shu ishlar qaysi bichuvlardan.
+  final List<int> batchIds;
+
+  /// Bitta modelning har rangi alohida ish.
+  String get key => workKey(modelId, cloth);
+
+  /// Kutayotgan ish qaysi bo'limlardan kelgan.
+  final List<Stage> sources;
 
   String get label =>
       color == null || color!.isEmpty ? modelName : '$modelName, $color';
@@ -74,9 +99,16 @@ class CutJob {
     required this.code,
     this.modelName,
     this.color,
+    this.cloth = '',
     required this.kg,
     required this.cutQty,
-    required this.started,
+    this.modelId,
+    this.planQty,
+    this.brakQty = 0,
+    this.left,
+    this.material,
+    this.thumbUrl,
+    this.photoUrl,
   });
 
   factory CutJob.fromJson(Map<String, dynamic> j) => CutJob(
@@ -84,18 +116,49 @@ class CutJob {
     code: '${j['code'] ?? ''}',
     modelName: j['model_name'] as String?,
     color: j['color'] as String?,
+    cloth: '${j['cloth'] ?? ''}',
     kg: '${j['kg'] ?? '0'}',
     cutQty: _i(j['cut_qty']),
-    started: j['started'] == true,
+    modelId: (j['model_id'] as num?)?.toInt(),
+    planQty: (j['plan_qty'] as num?)?.toInt(),
+    brakQty: _i(j['brak_qty']),
+    left: (j['left'] as num?)?.toInt(),
+    material: j['material'] as String?,
+    thumbUrl: (j['thumb_url'] ?? j['photo_url']) as String?,
+    photoUrl: j['photo_url'] as String?,
   );
 
   final int batchId;
   final String code;
   final String? modelName;
   final String? color;
+
+  /// Ishning o'z rangi.
+  final String cloth;
   final String kg;
+
+  /// Model nomi rangi bilan; model hali tanlanmagan bo'lsa `null`.
+  String? get label => modelName == null
+      ? null
+      : (color ?? '').isEmpty
+      ? modelName
+      : '$modelName, $color';
   final int cutQty;
-  final bool started;
+  final int? modelId;
+
+  /// Necha dona chiqishi kutilgan; eski ishda `null`.
+  final int? planQty;
+  final int brakQty;
+
+  /// Hali sanalmagan dona; kutilgan son yozilmagan bo'lsa `null`.
+  final int? left;
+
+  /// Mato nomi va rangi.
+  final String? material;
+
+  /// Bichuv rasmi: kichigi va to'lig'i.
+  final String? thumbUrl;
+  final String? photoUrl;
 }
 
 /// `GET /production/stages/{stage}/workers`: bo'lim hodimi va undagi ish.
@@ -103,6 +166,7 @@ class WorkerRow {
   const WorkerRow({
     required this.workerId,
     required this.fullName,
+    this.filialId = 0,
     required this.given,
     this.givenKg,
     required this.inProcess,
@@ -120,6 +184,7 @@ class WorkerRow {
     return WorkerRow(
       workerId: _i(j['worker_id']),
       fullName: '${j['full_name'] ?? ''}',
+      filialId: _i(j['filial_id']),
       given: _i(j['given']),
       givenKg: j['given_kg'] as String?,
       inProcess: _i(j['in_process']),
@@ -135,6 +200,7 @@ class WorkerRow {
 
   final int workerId;
   final String fullName;
+  final int filialId;
   final int given;
   final String? givenKg;
   final int inProcess;
@@ -147,15 +213,17 @@ class WorkerRow {
 
   /// Hodimdagi jami (berilgan + jarayonda) — model bo'yicha.
   List<ModelQty> get heldByModel {
-    final map = <int, ModelQty>{};
+    final map = <String, ModelQty>{};
     for (final m in [...inProcessByModel, ...givenByModel]) {
-      final old = map[m.modelId];
-      map[m.modelId] = old == null
+      final old = map[m.key];
+      map[m.key] = old == null
           ? m
           : ModelQty(
               modelId: m.modelId,
               modelName: m.modelName,
               color: m.color,
+              cloth: m.cloth,
+              batchIds: {...old.batchIds, ...m.batchIds}.toList(),
               qty: old.qty + m.qty,
             );
     }
@@ -198,6 +266,7 @@ class PartCard {
     required this.modelId,
     required this.modelName,
     this.color,
+    this.cloth = '',
     required this.komplekt,
     required this.parts,
     required this.entries,
@@ -207,6 +276,7 @@ class PartCard {
     modelId: _i(j['model_id']),
     modelName: '${j['model_name'] ?? ''}',
     color: j['color'] as String?,
+    cloth: '${j['cloth'] ?? ''}',
     komplekt: _i(j['komplekt']),
     parts: [
       for (final e in (j['parts'] as List?) ?? const [])
@@ -221,7 +291,10 @@ class PartCard {
   final int modelId;
   final String modelName;
   final String? color;
+  final String cloth;
   final int komplekt;
+
+  String get key => workKey(modelId, cloth);
   final List<PartQty> parts;
   final List<PartEntry> entries;
 
@@ -373,65 +446,13 @@ class Exchange {
 
 /// Hodimga berilgan yoki jarayonga o'tkazilgan yozuv (`TakeOut`), hali
 /// bajarilmagan — qaytarib olish mumkin.
-class WorkTake {
-  const WorkTake({
-    required this.id,
-    required this.modelName,
-    required this.started,
-    required this.qty,
-    required this.date,
-  });
-
-  final int id;
-  final String modelName;
-
-  /// `true` — jarayonga o'tkazilgan, `false` — faqat berilgan.
-  final bool started;
-  final int qty;
-  final String date;
-}
-
-/// Bitta bichuv javobidan ([batch] = `BatchDetail`) hodimning qaytarib olsa
-/// bo'ladigan yozuvlari, yangisi birinchi. Bajarilgan ish avval jarayondagidan,
-/// keyin berilganidan olinadi, shuning uchun qoldiqdan katta yozuv chiqmaydi.
-List<WorkTake> undoableTakes(
-  Map<String, dynamic> batch, {
-  required String stage,
-  required int workerId,
-}) {
-  Iterable<Map<String, dynamic>> mine(String key) =>
-      ((batch[key] as List?) ?? const []).cast<Map<String, dynamic>>().where(
-        (e) => e['stage'] == stage && _i(e['worker_id']) == workerId,
-      );
-  final takes = mine('takes').toList();
-  int sum(Iterable<Map<String, dynamic>> l) =>
-      l.fold(0, (a, e) => a + _i(e['qty']));
-  bool isStart(Map<String, dynamic> e) => e['kind'] == 'start';
-  final done = sum(mine('works'));
-  final started = sum(takes.where(isStart));
-  final given = sum(takes.where((e) => !isStart(e)));
-  final inProcess = started > done ? started - done : 0;
-  final idle = given - done - inProcess;
-  final out = [
-    for (final t in takes)
-      if (_i(t['qty']) <= (isStart(t) ? inProcess : idle))
-        WorkTake(
-          id: _i(t['id']),
-          modelName: '${batch['model_name'] ?? ''}',
-          started: isStart(t),
-          qty: _i(t['qty']),
-          date: '${t['date'] ?? ''}',
-        ),
-  ];
-  return out..sort((a, b) => b.id.compareTo(a.id));
-}
-
-/// Hodim bajargan ish (`WorkOut` + model nomi).
 class WorkerWork {
   const WorkerWork({
     required this.work,
     this.modelId,
     required this.modelName,
+    this.cloth = '',
+    this.brak = 0,
     this.next,
     this.createdAt,
   });
@@ -439,6 +460,12 @@ class WorkerWork {
   final StageWork work;
   final int? modelId;
   final String modelName;
+
+  /// Ishning o'z rangi; bo'sh bo'lsa modelniki ko'rsatiladi.
+  final String cloth;
+
+  /// Shu sanashda yozilgan brak.
+  final int brak;
 
   /// Ish qaysi bo'limga o'tgan (tanlanmagan bo'lsa `null`).
   final Stage? next;
@@ -448,10 +475,3 @@ class WorkerWork {
 }
 
 /// Bajarilgan ishlarni model bo'yicha guruhlaydi, tartib saqlanadi.
-List<List<WorkerWork>> groupByModel(List<WorkerWork> works) {
-  final map = <Object, List<WorkerWork>>{};
-  for (final w in works) {
-    (map[w.modelId ?? w.modelName] ??= []).add(w);
-  }
-  return map.values.toList();
-}

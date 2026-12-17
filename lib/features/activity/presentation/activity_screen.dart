@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/role.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
+import '../../../core/widgets/date_range.dart';
 import '../../../core/widgets/paged_query.dart';
 import '../../../core/widgets/ios_kit.dart' show unbroken;
 import '../../../data/repositories.dart';
@@ -71,13 +73,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   }
 
   Future<void> _pickRange() async {
-    final t = today();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: t,
-      initialDateRange: _range ?? DateTimeRange(start: t, end: t),
-    );
+    final picked = await pickDayOrRange(context, _range);
     if (picked == null || !mounted) return;
     setState(() => _range = picked);
   }
@@ -110,9 +106,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 InputChip(
                   avatar: const Icon(Icons.date_range, size: 18),
                   label: Text(
-                    range == null
-                        ? StatsStrings.anyDate
-                        : '${formatDate(range.start)} – ${formatDate(range.end)}',
+                    range == null ? StatsStrings.anyDate : rangeText(range),
                   ),
                   selected: range != null,
                   onPressed: _pickRange,
@@ -165,6 +159,7 @@ class _ActivityTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppL10n.of(context);
     final theme = Theme.of(context);
+    final hidePrice = isManagerRole(ref.watch(currentUserProvider)?.role);
     final filials = ref.watch(filialsProvider).value ?? const [];
 
     String? roleText;
@@ -204,7 +199,9 @@ class _ActivityTile extends ConsumerWidget {
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-      onTap: hasDiff ? () => _showChanges(context, entry) : null,
+      onTap: hasDiff
+          ? () => _showChanges(context, entry, hidePrice: hidePrice)
+          : null,
     );
   }
 }
@@ -227,10 +224,20 @@ String _fmt(String key, Object? v) {
   return formatStatValue(key, v);
 }
 
-void _showChanges(BuildContext context, ActivityEntry e) {
+/// Xomashyo narxi: managerlarga ko'rsatilmaydi.
+const _priceKeys = {'price_per_kg', 'total_uzs', 'rate', 'rate_is_fallback'};
+
+void _showChanges(
+  BuildContext context,
+  ActivityEntry e, {
+  required bool hidePrice,
+}) {
   final before = e.before ?? const <String, dynamic>{};
   final after = e.after ?? const <String, dynamic>{};
   final keys = <String>{...before.keys, ...after.keys}.where((k) {
+    if (hidePrice && e.entity == 'raw_material' && _priceKeys.contains(k)) {
+      return false;
+    }
     final a = before[k];
     final b = after[k];
     try {

@@ -84,12 +84,7 @@ class CashScreen extends ConsumerWidget {
                 color: AppColors.deepGreen,
               ),
               const SizedBox(height: AppSpace.xl),
-              _SideCard(
-                title: "So'm",
-                currency: 'UZS',
-                side: c.uzs,
-                fmt: _uzs,
-              ),
+              _SideCard(title: "So'm", currency: 'UZS', side: c.uzs, fmt: _uzs),
               _SideCard(
                 title: 'Dollar',
                 currency: 'USD',
@@ -283,13 +278,12 @@ final _detailProvider = FutureProvider.autoDispose
               .list(limit: 200);
           for (final m in page.items) {
             if (m.currency.toUpperCase() != arg.$2) continue;
-            final sum =
-                Decimal.parse(m.pricePerKg) * Decimal.parse(m.weightKg);
+            final sum = Decimal.parse(m.pricePerKg) * Decimal.parse(m.weightKg);
             out.add(
               _DetailRow(
                 [m.name, ?m.color].join(', '),
                 '${day(m.date)} · ${formatKg(m.weightKg)} × '
-                    '${formatMoney(m.pricePerKg, m.currency)}',
+                '${formatMoney(m.pricePerKg, m.currency)}',
                 formatMoney(sum, m.currency),
                 m.date,
               ),

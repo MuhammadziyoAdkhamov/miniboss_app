@@ -9,7 +9,8 @@ String failureText(BuildContext context, Object error) {
   final f = ApiFailure.from(error);
   return switch (f.kind) {
     FailureKind.network => l.errorNetwork,
-    FailureKind.forbidden => l.errorForbidden,
+    // Server sababini aytadi: "Bu yozuvni faqat uni kiritgan ...".
+    FailureKind.forbidden => f.message ?? l.errorForbidden,
     FailureKind.server => l.errorServer,
     FailureKind.notFound => f.message ?? l.errorNotFound,
     FailureKind.rateLimited => f.message ?? l.loginBlocked,

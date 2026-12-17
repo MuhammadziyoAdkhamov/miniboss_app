@@ -47,31 +47,12 @@ class ProductionRepository {
     ),
   ).map(ModelQty.fromJson).toList();
 
-  Future<void> give({
-    required Stage stage,
-    required int workerId,
-    required int modelId,
-    required int qty,
-    required DateTime date,
-    required String key,
-  }) => api.post<dynamic>(
-    '/production/give',
-    data: {
-      'stage': stage.api,
-      'worker_id': workerId,
-      'model_id': modelId,
-      'qty': qty,
-      'date': apiDate(date),
-    },
-    idempotencyKey: key,
-  );
-
+  /// Kutayotgan ishdan to'g'ridan-to'g'ri hodimning jarayoniga. Bir nechta
+  /// model yoki rang birga yoziladi: bittasi o'tmasa hech biri yozilmaydi.
   Future<void> start({
     required Stage stage,
     required int workerId,
-    int? modelId,
-    int? qty,
-    int? batchId,
+    required List<(ModelQty, int)> items,
     required DateTime date,
     required String key,
   }) => api.post<dynamic>(
@@ -79,10 +60,55 @@ class ProductionRepository {
     data: {
       'stage': stage.api,
       'worker_id': workerId,
-      'model_id': ?modelId,
-      'qty': ?qty,
-      'batch_id': ?batchId,
+      'items': [
+        for (final (m, qty) in items)
+          {'model_id': m.modelId, 'color': m.cloth, 'qty': qty},
+      ],
+      'from_waiting': true,
       'date': apiDate(date),
+    },
+    idempotencyKey: key,
+  );
+
+  /// Bichuvchiga bitta modeldan bir nechta rang. Qaytadi: ochilgan ishlar.
+  Future<List<int>> addCuts(Map<String, dynamic> body, String key) async {
+    final j = await api.post<Map<String, dynamic>>(
+      '/production/cuts',
+      data: body,
+      idempotencyKey: key,
+    );
+    return [for (final b in (j['batch_ids'] as List?) ?? const []) b as int];
+  }
+
+  /// Adashib yozilgan model yoki rangni hamma bo'limda tuzatish.
+  Future<void> fix(
+    List<int> batchIds, {
+    int? modelId,
+    String? cloth,
+    required String key,
+  }) => api.post<dynamic>(
+    '/production/fix',
+    data: {'batch_ids': batchIds, 'model_id': ?modelId, 'color': ?cloth},
+    idempotencyKey: key,
+  );
+
+  /// Jarayondagi ishni bo'limda kutayotganlarga qaytarish.
+  Future<void> giveBack({
+    required Stage stage,
+    required int workerId,
+    required int modelId,
+    required String cloth,
+    required int qty,
+    required String key,
+  }) => api.post<dynamic>(
+    '/production/return',
+    data: {
+      'stage': stage.api,
+      'worker_id': workerId,
+      'model_id': modelId,
+      'color': cloth,
+      'qty': qty,
+      'date': apiDate(today()),
     },
     idempotencyKey: key,
   );
@@ -91,7 +117,10 @@ class ProductionRepository {
     required Stage stage,
     required int workerId,
     required int modelId,
+    required String cloth,
     required int qty,
+    int brak = 0,
+    String? brakNote,
     required DateTime date,
     Stage? next,
     required String key,
@@ -101,40 +130,15 @@ class ProductionRepository {
       'stage': stage.api,
       'worker_id': workerId,
       'model_id': modelId,
+      'color': cloth,
       'qty': qty,
+      'brak_qty': brak,
+      'brak_note': ?brakNote,
       'date': apiDate(date),
       'next_stage': next?.api,
     },
     idempotencyKey: key,
   );
-
-  /// Hodimdagi qaytarib olsa bo'ladigan yozuvlar (ochiq bichuvlar ichidan).
-  Future<List<WorkTake>> undoable({
-    required Stage stage,
-    required int workerId,
-    required Set<int> modelIds,
-    int? filialId,
-  }) async {
-    final page = await api.get<Map<String, dynamic>>(
-      '/batches',
-      query: {'status': 'open', 'filial_id': filialId, 'limit': 500},
-    );
-    final ids = [
-      for (final b in _list(page['items']))
-        if (modelIds.contains(b['model_id'])) b['id'] as int,
-    ];
-    final out = <WorkTake>[];
-    for (var i = 0; i < ids.length; i += 8) {
-      final chunk = await Future.wait([
-        for (final id in ids.skip(i).take(8))
-          api.get<Map<String, dynamic>>('/batches/$id'),
-      ]);
-      for (final b in chunk) {
-        out.addAll(undoableTakes(b, stage: stage.api, workerId: workerId));
-      }
-    }
-    return out..sort((a, b) => b.id.compareTo(a.id));
-  }
 
   /// `GET /stage-works`: hamma sahifalar (bittada 500 tadan).
   Future<List<Map<String, dynamic>>> _works(Map<String, dynamic> q) async {
@@ -162,26 +166,14 @@ class ProductionRepository {
       'from': apiDate(from),
       'to': apiDate(to),
     });
-    // Ish yozuvida model nomi yo'q: u bichuvdan olinadi.
-    final ids = {for (final w in works) w['batch_id'] as int}.toList();
-    final batches = <int, Map<String, dynamic>>{};
-    for (var i = 0; i < ids.length; i += 8) {
-      final chunk = await Future.wait([
-        for (final id in ids.skip(i).take(8))
-          api.get<Map<String, dynamic>>('/batches/$id'),
-      ]);
-      for (final b in chunk) {
-        batches[b['id'] as int] = b;
-      }
-    }
     return [
       for (final w in works)
         WorkerWork(
           work: StageWork.fromJson(w),
-          modelId: batches[w['batch_id']]?['model_id'] as int?,
-          modelName:
-              batches[w['batch_id']]?['model_name'] as String? ??
-              'Model tanlanmagan',
+          modelId: (w['model_id'] as num?)?.toInt(),
+          modelName: w['model_name'] as String? ?? 'Model tanlanmagan',
+          cloth: w['color'] as String? ?? '',
+          brak: (w['brak_qty'] as num?)?.toInt() ?? 0,
           next: Stage.tryParse(w['next_stage'] as String?),
           createdAt: DateTime.tryParse('${w['created_at'] ?? ''}'),
         ),
@@ -227,13 +219,15 @@ class ProductionRepository {
     ),
   ).map(PartCard.fromJson).toList();
 
-  /// Qism bajarildi. Qaytadi: (to'lgan komplekt, yozilgan ish haqi).
+  /// Qismlar, har biri o'z sonida; bichuvda [batchId] ham kerak.
+  /// Qaytadi: (to'lgan komplekt, yozilgan ish haqi).
   Future<(int, int)> donePart({
     required Stage stage,
     required int workerId,
     required int modelId,
-    required List<String> parts,
-    required int qty,
+    required String cloth,
+    int? batchId,
+    required Map<String, int> parts,
     required DateTime date,
     Stage? next,
     required String key,
@@ -244,8 +238,11 @@ class ProductionRepository {
         'stage': stage.api,
         'worker_id': workerId,
         'model_id': modelId,
-        'parts': parts,
-        'qty': qty,
+        'color': cloth,
+        'batch_id': ?batchId,
+        'items': [
+          for (final e in parts.entries) {'part': e.key, 'qty': e.value},
+        ],
         'date': apiDate(date),
         'next_stage': next?.api,
       },
@@ -259,8 +256,6 @@ class ProductionRepository {
 
   Future<void> deletePart(int id) =>
       api.delete<dynamic>('/production/parts/$id');
-
-  Future<void> deleteTake(int id) => api.delete<dynamic>('/takes/$id');
 
   // ---- Ombor → sotuvchi ----
 

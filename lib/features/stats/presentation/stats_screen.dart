@@ -7,6 +7,7 @@ import '../../../core/auth/session.dart';
 import '../../../core/format/date.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dash_kit.dart';
+import '../../../core/widgets/date_range.dart';
 import '../../../data/repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../routing/app_shell.dart';
@@ -23,11 +24,11 @@ final statsProvider = FutureProvider.autoDispose.family<dynamic, StatsArgs>((
   ref,
   a,
 ) {
-  return ref.read(statsRepositoryProvider).get(a.name, {
-    'filial_id': ?a.filialId,
-    'from': ?a.from,
-    'to': ?a.to,
-  });
+  final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
+  return ref
+      .read(statsRepositoryProvider)
+      .get(a.name, {'filial_id': ?a.filialId, 'from': ?a.from, 'to': ?a.to})
+      .then((d) => isBoss ? d : withoutBossOnly(d));
 });
 
 enum _Period { today, week, month, range }
@@ -61,8 +62,8 @@ const _tabs = [
   _TabDef(StatsStrings.tabFinance, [_Section('finance')]),
 ];
 
-/// Statistika (Boshliq va managerlar): davr + filial + tablar. "Foyda" tabi
-/// faqat Boshliqda (server tannarx va sof foydani faqat unga beradi).
+/// Statistika (Boshliq va managerlar): davr + filial + tablar. "Foyda" va
+/// "Sotuv" tablari faqat Boshliqda.
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -88,13 +89,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   }
 
   Future<void> _pickRange() async {
-    final t = today();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: t,
-      initialDateRange: _range ?? DateTimeRange(start: t, end: t),
-    );
+    final picked = await pickDayOrRange(context, _range);
     if (picked == null || !mounted) return;
     setState(() {
       _range = picked;
@@ -110,11 +105,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final isBoss = ref.watch(currentUserProvider)?.role == Role.boss;
     final tabs = [
       for (final t in _tabs)
-        if (isBoss || t.label != StatsStrings.tabProfit) t,
+        if (isBoss ||
+            (t.label != StatsStrings.tabProfit &&
+                t.label != StatsStrings.tabSales))
+          t,
     ];
     final rangeLabel = _range == null
         ? StatsStrings.range
-        : '${formatDate(_range!.start)} – ${formatDate(_range!.end)}';
+        : rangeText(_range!, short: true);
     return DefaultTabController(
       length: tabs.length,
       child: SectionScaffold(
@@ -149,18 +147,23 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   },
                   children: {
                     for (final p in _Period.values)
-                      p: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          switch (p) {
-                            _Period.today => StatsStrings.today,
-                            _Period.week => StatsStrings.week,
-                            _Period.month => StatsStrings.month,
-                            _Period.range => rangeLabel,
-                          },
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15),
+                      p: _reTap(
+                        // Tanlangan bo'lakni tanlagich qayta bosishda sezmaydi:
+                        // boshqa kun tanlash uchun o'zimiz ushlaymiz.
+                        p == _Period.range && _period == p ? _pickRange : null,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            switch (p) {
+                              _Period.today => StatsStrings.today,
+                              _Period.week => StatsStrings.week,
+                              _Period.month => StatsStrings.month,
+                              _Period.range => rangeLabel,
+                            },
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15),
+                          ),
                         ),
                       ),
                   },
@@ -193,6 +196,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     );
   }
 }
+
+Widget _reTap(VoidCallback? onTap, Widget child) => onTap == null
+    ? child
+    : GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      );
 
 class _StatsTab extends ConsumerWidget {
   const _StatsTab({

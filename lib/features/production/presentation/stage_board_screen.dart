@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,13 +12,11 @@ import '../../../core/widgets/ios_kit.dart' show AppCard, unbroken;
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
 import '../../../theme/tokens.dart';
-import '../../batches/presentation/new_batch_screen.dart';
 import '../data/production_repository.dart';
 import '../domain/production.dart';
-import 'production_sheets.dart';
 
-/// Bo'lim ekrani: bo'lim hodimlari va ulardagi ish
-/// (berildi → jarayonda → bajarildi).
+/// Bo'lim ekrani: sonlar va hodimlar ro'yxati. Ish hodimning o'z sahifasida
+/// qo'shiladi va sanaladi.
 class StageBoardScreen extends ConsumerStatefulWidget {
   const StageBoardScreen({super.key, required this.stage});
 
@@ -38,17 +34,6 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
     await ref.read(stageBoardProvider(stage).future);
   }
 
-  Future<void> _after(Future<bool> action) async {
-    if (await action && mounted) refreshProduction(ref);
-  }
-
-  Future<void> _newCut() async {
-    final id = await Navigator.of(context)
-        .push<int>(MaterialPageRoute(builder: (_) => const NewBatchScreen()));
-    refreshProduction(ref);
-    if (id != null && mounted) unawaited(context.push('/batches/$id'));
-  }
-
   @override
   Widget build(BuildContext context) {
     final readOnly = ref.watch(readOnlyProvider(AppSection.production));
@@ -59,7 +44,6 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
         ?.where((s) => s.stage == stage)
         .firstOrNull;
     final earned = ref.watch(stageEarningsProvider(stage)).value;
-    final isCut = stage == Stage.bichuv;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -71,26 +55,6 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
         ),
         actions: const [WorkHelpButton()],
       ),
-      floatingActionButton: readOnly
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: 'board_${stage.api}',
-              backgroundColor: stage.color,
-              foregroundColor: Colors.white,
-              icon: Icon(
-                isCut ? CupertinoIcons.add : CupertinoIcons.arrow_right_circle,
-              ),
-              label: Text(
-                isCut ? 'Yangi bichuv' : 'Ish berish',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              onPressed: isCut
-                  ? _newCut
-                  : () => _after(showGiveSheet(context, stage: stage)),
-            ),
       body: Column(
         children: [
           const OfflineBanner(),
@@ -112,8 +76,6 @@ class _StageBoardScreenState extends ConsumerState<StageBoardScreen> {
                     children: [
                       _Summary(stage: stage, s: summary),
                       const SizedBox(height: 16),
-                      if (!isCut)
-                        _WaitingCard(stage: stage, readOnly: readOnly),
                       Text(
                         'Hodimlar',
                         style: Theme.of(context).textTheme.titleLarge,
@@ -177,14 +139,16 @@ class _Summary extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              e.$1,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppFont.body,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurfaceVariant,
+            // Sig'masa kichrayadi, kesilmaydi.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                e.$1,
+                style: TextStyle(
+                  fontSize: AppFont.body,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
             FittedBox(
@@ -205,9 +169,10 @@ class _Summary extends StatelessWidget {
     );
     return Row(
       children: [
-        cell(items[0]),
-        const SizedBox(width: AppSpace.sm),
-        cell(items[1]),
+        for (final (i, e) in items.indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpace.sm),
+          cell(e),
+        ],
       ],
     );
   }
@@ -216,84 +181,6 @@ class _Summary extends StatelessWidget {
 /// Yashil — bajarilgan (hamma joyda bir xil).
 abstract final class AppStatColors {
   static const done = Color(0xFF34C759);
-}
-
-/// Bo'limda hech kimga berilmagan ish, model bo'yicha.
-class _WaitingCard extends ConsumerWidget {
-  const _WaitingCard({required this.stage, required this.readOnly});
-
-  final Stage stage;
-  final bool readOnly;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final list = ref.watch(stageWaitingProvider(stage)).value ?? const [];
-    if (list.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Berish mumkin', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < list.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, indent: 16),
-                  ListTile(
-                    minTileHeight: 60,
-                    title: Text(
-                      list[i].label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    subtitle: Text(
-                      '${groupDigits(list[i].qty)} dona',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!readOnly) ...[
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: stage.color,
-                              minimumSize: const Size(0, kMinTap),
-                            ),
-                            onPressed: () async {
-                              if (await showGiveSheet(
-                                context,
-                                stage: stage,
-                                modelId: list[i].modelId,
-                              )) {
-                                refreshProduction(ref);
-                              }
-                            },
-                            child: const Text('Berish'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Hodim qatori: ism, qo'lidagi ish, bugungi dona va pul.
@@ -311,6 +198,8 @@ class _WorkerTile extends StatelessWidget {
   /// Bugungi ish haqi, so'm.
   final int earned;
   final VoidCallback onTap;
+
+  static const _name = TextStyle(fontSize: 20, fontWeight: FontWeight.w700);
 
   @override
   Widget build(BuildContext context) {
@@ -330,12 +219,19 @@ class _WorkerTile extends StatelessWidget {
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
         ),
       ),
-      title: Text(
-        w.fullName,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-      ),
+      // Bitta uzun so'z o'rtasidan bo'linmaydi, kichrayadi.
+      title: w.fullName.trim().contains(' ')
+          ? Text(
+              w.fullName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: _name,
+            )
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(w.fullName, style: _name),
+            ),
       subtitle: Text(
         w.done > 0
             ? unbroken(
@@ -361,7 +257,7 @@ class _WorkerTile extends StatelessWidget {
                 ),
               ),
               Text(
-                isCut ? 'bichuv' : "qo'lida",
+                isCut ? 'ish' : 'jarayonda',
                 style: const TextStyle(fontSize: 15),
               ),
             ],
@@ -379,9 +275,18 @@ class WorkHelpButton extends StatelessWidget {
   const WorkHelpButton({super.key});
 
   static const _items = [
-    ('Jarayonda', 'Hodimga berilgan, hali tugamagan ish.'),
+    ('Jarayonda', "Hodim qo'lidagi, hali sanalmagan ish."),
     ('Bajarilgan', "Tugagan, lekin keyingi bo'lim hali olmagan ish."),
-    ('Berish mumkin', "Oldingi bo'limda tayyor bo'lgan ish."),
+    (
+      "Model qo'shish",
+      "Oldingi bo'limdan kelgan ish shu tugma ichida chiqadi. Bir nechta "
+          'model va rangni birga olish mumkin.',
+    ),
+    (
+      'Komplekt',
+      'Qismlar ichidagi eng kam son. Pul shunga yoziladi, ortgan qism '
+          'keyingi komplektni kutadi.',
+    ),
   ];
 
   @override

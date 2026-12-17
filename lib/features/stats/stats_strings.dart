@@ -3,7 +3,7 @@ abstract final class StatsStrings {
   static const today = 'Bugun';
   static const week = 'Hafta';
   static const month = 'Oy';
-  static const range = 'Oraliq';
+  static const range = 'Sana';
 
   static const tabOverview = 'Umumiy';
   static const tabProfit = 'Foyda';
@@ -114,6 +114,8 @@ abstract final class StatsStrings {
     'raw_kg': 'Xomashyo (kg)',
     'remaining_kg': 'Qoldiq (kg)',
     'remaining_uzs': 'Qoldiq qiymati',
+    'value_uzs': 'Qiymati',
+    'avg_cost_uzs': "O'rtacha tannarx",
     'raw_materials': 'Xomashyo',
     'open_batches': 'Ochiq bichuvlar',
     'idle_active_workers': 'Ishsiz hodimlar',

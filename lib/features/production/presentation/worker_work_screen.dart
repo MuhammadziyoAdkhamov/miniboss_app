@@ -1,36 +1,41 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../models/model_label.dart';
+import '../../../core/api/idempotency.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
+import '../../../core/widgets/app_segmented.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/banners.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/fields.dart';
 import '../../../core/widgets/ios_kit.dart';
 import '../../../core/widgets/paged_list.dart';
+import '../../../core/widgets/photo_pick.dart';
 import '../../../data/repositories.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart' hide Avatar;
 import '../../../theme/tokens.dart';
 import '../../batches/data/batch_providers.dart';
 import '../../batches/presentation/stage_sheets.dart';
+import '../../models/model_label.dart';
+import '../../models/presentation/models_screen.dart' show ModelThumb;
 import '../data/production_repository.dart';
 import '../domain/production.dart';
+import 'add_cut_screen.dart';
 import 'parts_card.dart';
-import 'production_sheets.dart';
 import 'stage_board_screen.dart';
-import '../../../core/widgets/app_segmented.dart';
+import 'work_sheets.dart';
 
 enum _Range { today, yesterday, day, month }
 
-/// Hodim sahifasi: chapda qo'lidagi ish, o'ngda bajarganlari.
+/// Hodim sahifasi: "Jarayonda" va "Bajarilgan". Hamma bo'limda bir xil:
+/// "Model qo'shish" ishni jarayonga qo'yadi, "Sanash" uni bajarilganga
+/// o'tkazadi.
 class WorkerWorkScreen extends ConsumerStatefulWidget {
   const WorkerWorkScreen({
     super.key,
@@ -47,14 +52,31 @@ class WorkerWorkScreen extends ConsumerStatefulWidget {
 
 class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
   bool _done = false;
-  _Range _range = _Range.today;
+  _Range _range = _Range.month;
   DateTime _day = today();
 
   Stage get stage => widget.stage;
+  bool get _isCut => stage == Stage.bichuv;
 
   /// Model nomi rangi bilan.
-  String _name(WorkerWork w) =>
-      ref.read(modelLabelProvider)(w.modelId, w.modelName);
+  String _name(WorkerWork w) => w.cloth.isEmpty
+      ? ref.read(modelLabelProvider)(w.modelId, w.modelName)
+      : '${w.modelName}, ${w.cloth}';
+
+  LongPressAction _fixAction(List<int> batchIds, int? modelId, String cloth) =>
+      LongPressAction(
+        label: 'Model yoki rangni tuzatish',
+        icon: CupertinoIcons.paintbrush,
+        onTap: () => _after(
+          showFixSheet(
+            context,
+            stage: stage,
+            batchIds: batchIds,
+            modelId: modelId,
+            cloth: cloth,
+          ),
+        ),
+      );
 
   (DateTime, DateTime) get _month {
     final t = today();
@@ -78,7 +100,11 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
   }
 
   Future<void> _after(Future<bool> action) async {
-    if (await action && mounted) refreshProduction(ref);
+    if (!await action || !mounted) return;
+    refreshProduction(ref);
+    // Boshliqdagi bichuvlar ro'yxati va mato qoldig'i ham o'zgaradi.
+    ref.invalidate(openBatchesProvider);
+    ref.invalidate(rawInStockProvider);
   }
 
   void _show(_Range r) => setState(() {
@@ -95,28 +121,25 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
     });
   }
 
-  Future<void> _openBatch(int id) async {
-    await context.push('/batches/$id');
-    if (mounted) refreshProduction(ref);
-  }
+  // ---- Bajarilgan yozuv ----
 
-  Future<void> _delete(WorkerWork w) async {
+  Future<bool> _deleteWork(WorkerWork w) async {
     final ok = await confirmAction(
       context,
       title: "Yozuv o'chirilsinmi?",
       body:
-          '${_name(w)}, ${groupDigits(w.work.qty)} dona. '
+          '${_name(w)}, ${groupDigits(w.work.qty)} dona'
+          '${w.brak > 0 ? ' va ${groupDigits(w.brak)} ta brak' : ''}. '
           'Ish haqidan ${formatSum(w.work.amountUzs)} ayiriladi.',
       confirmLabel: "O'chirish",
       destructive: true,
     );
-    if (!ok || !mounted) return;
-    final deleted = await runAction(
+    if (!ok || !mounted) return false;
+    return runAction(
       context,
       () => ref.read(batchesRepositoryProvider).deleteWork(w.work.id),
       success: "O'chirildi",
     );
-    if (deleted && mounted) refreshProduction(ref);
   }
 
   void _workActions(WorkerWork w) => showActionsSheet(
@@ -128,14 +151,106 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
         icon: CupertinoIcons.pencil,
         onTap: () => _after(showEditWorkSheet(context, work: w.work)),
       ),
+      _fixAction([w.work.batchId], w.modelId, w.cloth),
       LongPressAction(
         label: "O'chirish",
         icon: CupertinoIcons.trash,
         destructive: true,
-        onTap: () => _delete(w),
+        onTap: () => _after(_deleteWork(w)),
       ),
     ],
   );
+
+  // ---- Jarayondagi bichuv ----
+
+  Future<bool> _closeCut(CutJob j) async {
+    final left = j.left ?? 0;
+    final ok = await confirmAction(
+      context,
+      title: 'Bichuv tugatilsinmi?',
+      body: [
+        '${j.label ?? j.code}: ${groupDigits(j.cutQty)} dona chiqdi.',
+        if (left > 0)
+          'Qolgan ${groupDigits(left)} ta yopiladi, brak yozilmaydi.',
+      ].join(' '),
+      confirmLabel: 'Tugatish',
+    );
+    if (!ok || !mounted) return false;
+    return runAction(
+      context,
+      () => ref
+          .read(batchesRepositoryProvider)
+          .closeCut(j.batchId, newIdempotencyKey()),
+      success: 'Bichuv tugadi',
+    );
+  }
+
+  Future<bool> _deleteCut(CutJob j) async {
+    final ok = await confirmAction(
+      context,
+      title: "Ish o'chirilsinmi?",
+      body:
+          '${j.label ?? 'Model tanlanmagan'}, ${formatKg(j.kg)}. '
+          'Mato omborga qaytadi.',
+      confirmLabel: "O'chirish",
+      destructive: true,
+    );
+    if (!ok || !mounted) return false;
+    return runAction(
+      context,
+      () => ref.read(batchesRepositoryProvider).delete(j.batchId),
+      success: "O'chirildi, mato omborga qaytdi",
+    );
+  }
+
+  void _cutActions(CutJob j) => showActionsSheet(
+    context,
+    title: j.label ?? 'Model tanlanmagan',
+    actions: [
+      _fixAction([j.batchId], j.modelId, j.cloth),
+      LongPressAction(
+        label: "Sonini o'zgartirish",
+        icon: CupertinoIcons.pencil,
+        onTap: () => _after(showPlanSheet(context, job: j)),
+      ),
+      if (j.cutQty > 0)
+        LongPressAction(
+          label: 'Tugatish',
+          icon: CupertinoIcons.checkmark_circle,
+          onTap: () => _after(_closeCut(j)),
+        )
+      else
+        LongPressAction(
+          label: "O'chirish",
+          icon: CupertinoIcons.trash,
+          destructive: true,
+          onTap: () => _after(_deleteCut(j)),
+        ),
+    ],
+  );
+
+  void _heldActions(WorkerRow w, ModelQty m) => showActionsSheet(
+    context,
+    title: '${m.label} · ${groupDigits(m.qty)} dona',
+    actions: [
+      LongPressAction(
+        label: 'Ishni qaytarish',
+        icon: CupertinoIcons.arrow_uturn_left,
+        onTap: () =>
+            _after(showReturnSheet(context, stage: stage, worker: w, model: m)),
+      ),
+      if (m.batchIds.isNotEmpty) _fixAction(m.batchIds, m.modelId, m.cloth),
+    ],
+  );
+
+  void _add(WorkerRow w) => _after(
+    _isCut
+        ? showAddCutScreen(context, worker: w)
+        : showStartSheet(context, stage: stage, worker: w),
+  );
+
+  void _count(WorkerRow w, ModelQty m) =>
+      _after(showCountSheet(context, stage: stage, worker: w, model: m));
 
   @override
   Widget build(BuildContext context) {
@@ -144,14 +259,13 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
     final worker = board.value
         ?.where((w) => w.workerId == widget.workerId)
         .firstOrNull;
-    final isCut = stage == Stage.bichuv;
     return Scaffold(
       appBar: AppBar(
         title: Text(worker?.fullName ?? 'Hodim'),
         actions: const [WorkHelpButton()],
       ),
       // Asosiy ish bitta: katta tugma doim ko'rinib turadi.
-      bottomNavigationBar: readOnly || isCut || worker == null
+      bottomNavigationBar: readOnly || worker == null
           ? null
           : SafeArea(
               child: Padding(
@@ -167,10 +281,8 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
                     ),
                   ),
                   icon: const Icon(CupertinoIcons.add),
-                  label: const Text("Ish qo'shish"),
-                  onPressed: () => _after(
-                    showAddWorkSheet(context, stage: stage, worker: worker),
-                  ),
+                  label: const Text("Model qo'shish"),
+                  onPressed: () => _add(worker),
                 ),
               ),
             ),
@@ -193,11 +305,13 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Expanded(child: _held(worker, readOnly, true)),
-                                Expanded(child: _finished(readOnly, true)),
+                                Expanded(
+                                  child: _finished(worker, readOnly, true),
+                                ),
                               ],
                             )
                           : _done
-                          ? _finished(readOnly, false)
+                          ? _finished(worker, readOnly, false)
                           : _held(worker, readOnly, false),
                     ),
             ),
@@ -207,8 +321,16 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
     );
   }
 
-  List<Widget> _header(bool wide) => [
-    if (stage == Stage.bichuv) ...[
+  int _heldCount(WorkerRow w) =>
+      _isCut ? w.cutJobs.length : w.heldByModel.length;
+
+  List<Widget> _header(WorkerRow w, bool wide) {
+    final (from, to) = _period;
+    final done = ref
+        .watch(workerWorksProvider((widget.workerId, from, to)))
+        .value
+        ?.length;
+    return [
       _Header(
         stage: stage,
         workerId: widget.workerId,
@@ -217,129 +339,101 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
         onMonth: () => _show(_Range.month),
       ),
       const SizedBox(height: 14),
-    ],
-    if (!wide) ...[
-      SizedBox(
-        width: double.infinity,
-        child: AppSegmented<bool>(
-          groupValue: _done,
-          onValueChanged: (v) => setState(() {
-            _done = v ?? false;
-            // Bugungisi birinchi oynada turibdi: tarix oydan boshlanadi.
-            if (_done && stage != Stage.bichuv) _range = _Range.month;
-          }),
-          children: {
-            for (final (v, t) in [
-              (false, stage == Stage.bichuv ? 'Jarayonda' : 'Bugun'),
-              (true, stage == Stage.bichuv ? 'Bajarilgan' : 'Tarix'),
-            ])
-              v: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  t,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+      if (!wide) ...[
+        SizedBox(
+          width: double.infinity,
+          child: AppSegmented<bool>(
+            groupValue: _done,
+            onValueChanged: (v) => setState(() => _done = v ?? false),
+            children: {
+              for (final (v, t) in [
+                (false, 'Jarayonda (${_heldCount(w)})'),
+                (true, 'Bajarilgan${done == null ? '' : ' ($done)'}'),
+              ])
+                v: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      t,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-          },
+            },
+          ),
         ),
-      ),
-      const SizedBox(height: 14),
-    ],
-  ];
+        const SizedBox(height: 14),
+      ],
+    ];
+  }
 
   Widget _scroll(String key, List<Widget> children) => RefreshIndicator(
     onRefresh: _refresh,
     child: ListView(
       key: PageStorageKey(key),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: children,
     ),
   );
 
-  /// Chap: hodim qo'lidagi ish.
+  /// Hodim qo'lidagi ish: har kartada bitta asosiy tugma, "Sanash".
   Widget _held(WorkerRow w, bool readOnly, bool wide) {
     final theme = Theme.of(context);
     final models = ref.watch(activeModelsProvider).value ?? const [];
-    int qtyOf(List<ModelQty> l, int id) =>
-        l.where((e) => e.modelId == id).fold(0, (a, e) => a + e.qty);
-    final isCut = stage == Stage.bichuv;
-    final empty = isCut ? w.cutJobs.isEmpty : w.heldByModel.isEmpty;
+    String? photo(int? id) => models
+        .where((m) => m.id == id)
+        .map((m) => m.thumbUrl ?? m.photoUrl)
+        .firstOrNull;
     return _scroll('held', [
-      ..._header(wide),
-      if (wide && isCut) ...[
+      ..._header(w, wide),
+      if (wide) ...[
         Text('Jarayonda', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
       ],
-      if (!isCut) ...[
-        ..._today(w, readOnly),
-        ..._parts(w, readOnly),
-        if (!empty) ...[
-          const SizedBox(height: 8),
-          Text("Qo'lidagi ish", style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-        ],
-      ],
-      if (empty && isCut)
+      if (_heldCount(w) == 0)
         _Nothing(
           icon: stage.icon,
           color: stage.color,
           title: "Qo'lida hozir ish yo'q",
-          hint: readOnly
-              ? null
-              : isCut
-              ? 'Bo\'lim ekranidagi "Yangi bichuv" orqali ish beriladi'
-              : 'Pastdagi "Ish berish" tugmasini bosing',
+          hint: readOnly ? null : 'Pastdagi "Model qo\'shish" tugmasini bosing',
         ),
-      if (isCut)
+      if (_isCut)
         for (final j in w.cutJobs)
-          _CutCard(job: j, onOpen: () => _openBatch(j.batchId))
+          _WorkCard(
+            stage: stage,
+            photo: j.thumbUrl ?? photo(j.modelId),
+            fullPhoto: j.photoUrl,
+            title: j.label ?? 'Model tanlanmagan',
+            qty: j.left ?? j.planQty,
+            lines: [
+              ('Mato', [?j.material, formatKg(j.kg)].join(' · ')),
+              if (j.planQty != null && (j.cutQty > 0 || j.brakQty > 0))
+                ('Kutilgan', '${groupDigits(j.planQty!)} dona'),
+              if (j.cutQty > 0) ('Sanaldi', '${groupDigits(j.cutQty)} dona'),
+              if (j.brakQty > 0) ('Brak', '${groupDigits(j.brakQty)} dona'),
+            ],
+            onCount: readOnly
+                ? null
+                : () => _after(showCountCutSheet(context, worker: w, job: j)),
+            onMore: readOnly ? null : () => _cutActions(j),
+          )
       else
         for (final m in w.heldByModel)
-          _HeldCard(
+          _WorkCard(
             stage: stage,
-            label: m.label,
-            given: qtyOf(w.givenByModel, m.modelId),
-            inProcess: qtyOf(w.inProcessByModel, m.modelId),
-            rate: models
-                .where((x) => x.id == m.modelId)
-                .firstOrNull
-                ?.stageOf(stage)
-                ?.rateUzs,
-            onDone: readOnly
-                ? null
-                : () => _after(
-                    showFinishSheet(
-                      context,
-                      stage: stage,
-                      worker: w,
-                      modelId: m.modelId,
-                    ),
-                  ),
+            photo: photo(m.modelId),
+            title: m.label,
+            qty: m.qty,
+            lines: const [],
+            onCount: readOnly ? null : () => _count(w, m),
+            onMore: readOnly ? null : () => _heldActions(w, m),
           ),
-      if (!readOnly && !isCut)
-        TextButton.icon(
-          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(CupertinoIcons.arrow_right_circle, size: 22),
-          label: const Text('Ish berish, keyin bajaradi'),
-          onPressed: () => _after(
-            showGiveSheet(context, stage: stage, workerId: widget.workerId),
-          ),
-        ),
-      if (!readOnly && !isCut && !empty)
-        TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: theme.colorScheme.error,
-            minimumSize: const Size.fromHeight(52),
-          ),
-          icon: const Icon(CupertinoIcons.arrow_uturn_left, size: 20),
-          label: const Text('Ishni qaytarib olish'),
-          onPressed: () =>
-              _after(showUndoSheet(context, stage: stage, worker: w)),
-        ),
+      ..._parts(w, readOnly),
     ]);
   }
 
@@ -351,6 +445,20 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
       return [ErrorState(error: value.error!, onRetry: _refresh)];
     }
     if (cards == null || cards.isEmpty) return const [];
+    // Shu model va rang hodim qo'lida bo'lsa, qism shu yerdan qo'shiladi.
+    VoidCallback? add(PartCard c) {
+      if (_isCut) {
+        final j = w.cutJobs
+            .where((j) => workKey(j.modelId ?? 0, j.cloth) == c.key)
+            .firstOrNull;
+        return j == null
+            ? null
+            : () => _after(showCountCutSheet(context, worker: w, job: j));
+      }
+      final m = w.heldByModel.where((m) => m.key == c.key).firstOrNull;
+      return m == null ? null : () => _count(w, m);
+    }
+
     return [
       const SizedBox(height: 8),
       Text('Qismlar, shu oy', style: Theme.of(context).textTheme.titleLarge),
@@ -359,105 +467,22 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
         PartsCard(
           card: c,
           stage: stage,
-          onAdd: readOnly
-              ? null
-              : () => _after(
-                  showAddWorkSheet(
-                    context,
-                    stage: stage,
-                    worker: w,
-                    modelId: c.modelId,
-                  ),
-                ),
+          onAdd: readOnly ? null : add(c),
           onEntries: () =>
               _after(showPartEntries(context, card: c, readOnly: readOnly)),
         ),
     ];
   }
 
-  /// Bugun bajargani: jami, keyin har model bitta kartochkada.
-  List<Widget> _today(WorkerRow w, bool readOnly) {
-    final t = today();
-    final value = ref.watch(workerWorksProvider((widget.workerId, t, t)));
-    final works = value.value;
-    return [
-      Row(
-        children: [
-          Avatar(name: w.fullName, radius: 28),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bugun, ${formatDate(t)}',
-                  style: TextStyle(
-                    fontSize: AppFont.body,
-                    color: context.appPalette.muted,
-                  ),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    works == null ? '…' : _totals(works),
-                    style: const TextStyle(
-                      fontSize: AppFont.headline,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      if (value.hasError && works == null)
-        ErrorState(error: value.error!, onRetry: _refresh)
-      else if (works != null && works.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 28),
-          child: Text(
-            'Hali ish yozilmagan',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppFont.title,
-              color: context.appPalette.muted,
-            ),
-          ),
-        ),
-      for (final g in groupByModel(works ?? const []))
-        _TodayCard(
-          works: g,
-          stage: stage,
-          title: ref.watch(modelLabelProvider)(
-            g.first.modelId,
-            g.first.modelName,
-          ),
-          onEdit: readOnly ? null : _workActions,
-          onAdd: readOnly
-              ? null
-              : () => _after(
-                  showAddWorkSheet(
-                    context,
-                    stage: stage,
-                    worker: w,
-                    modelId: g.first.modelId,
-                  ),
-                ),
-        ),
-    ];
-  }
-
-  /// O'ng: hodim bajargan ish, kun bo'yicha.
-  Widget _finished(bool readOnly, bool wide) {
+  /// Hodim bajargan ish.
+  Widget _finished(WorkerRow w, bool readOnly, bool wide) {
     final theme = Theme.of(context);
     final (from, to) = _period;
     final value = ref.watch(workerWorksProvider((widget.workerId, from, to)));
+    final models = ref.watch(activeModelsProvider).value ?? const [];
     final isMonth = _range == _Range.month;
     return _scroll('done', [
-      if (!wide) ..._header(false),
+      if (!wide) ..._header(w, false),
       if (wide) ...[
         Text('Bajarilgan', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
@@ -505,17 +530,18 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
             color: theme.colorScheme.outline,
             title: 'Bajarilgan ish yozilmagan',
           ),
-        for (final g in groupByModel(value.requireValue))
+        for (final x in value.requireValue)
           _DoneCard(
-            title: ref.watch(modelLabelProvider)(
-              g.first.modelId,
-              g.first.modelName,
-            ),
-            works: g,
+            work: x,
             stage: stage,
-            showDate: isMonth,
-            onOpen: (w) => _openBatch(w.work.batchId),
-            onActions: readOnly ? null : _workActions,
+            title: x.cloth.isEmpty
+                ? ref.watch(modelLabelProvider)(x.modelId, x.modelName)
+                : '${x.modelName}, ${x.cloth}',
+            photo: models
+                .where((m) => m.id == x.modelId)
+                .map((m) => m.thumbUrl ?? m.photoUrl)
+                .firstOrNull,
+            onActions: readOnly ? null : () => _workActions(x),
           ),
       ],
     ]);
@@ -652,317 +678,208 @@ class _Card extends StatelessWidget {
   );
 }
 
-class _HeldCard extends StatelessWidget {
-  const _HeldCard({
+/// Jarayondagi bitta ish: rasm, model, dona va "Sanash".
+class _WorkCard extends StatelessWidget {
+  const _WorkCard({
     required this.stage,
-    required this.label,
-    required this.given,
-    required this.inProcess,
-    required this.rate,
-    required this.onDone,
+    required this.photo,
+    this.fullPhoto,
+    required this.title,
+    required this.qty,
+    required this.lines,
+    required this.onCount,
+    required this.onMore,
   });
 
   final Stage stage;
-  final String label;
-  final int given;
-  final int inProcess;
+  final String? photo;
 
-  /// Bir dona narxi; model topilmasa `null`.
-  final int? rate;
-  final VoidCallback? onDone;
+  /// Bosilsa butun ekranda ochiladigan rasm (bichuv rasmi).
+  final String? fullPhoto;
+  final String title;
+
+  /// Qolgan dona; eski ishda kutilgan son yo'q.
+  final int? qty;
+  final List<(String, String)> lines;
+  final VoidCallback? onCount;
+  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final total = given + inProcess;
-    final r = rate;
+    final full = fullPhoto;
     return _Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(label, style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              unbroken('${groupDigits(total)} dona'),
-              style: TextStyle(
-                fontSize: AppFont.headlineLarge,
-                fontWeight: FontWeight.w800,
-                color: context.inkOf(stage.color),
+      child: InkWell(
+        onLongPress: onMore,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: full == null
+                        ? null
+                        : () => showPhotoFullscreen(context, full),
+                    child: ModelThumb(url: photo, size: 64),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(
+                          qty == null
+                              ? 'Soni yozilmagan'
+                              : unbroken('${groupDigits(qty!)} dona'),
+                          style: TextStyle(
+                            fontSize: qty == null
+                                ? AppFont.bodyLarge
+                                : AppFont.headline,
+                            fontWeight: FontWeight.w800,
+                            color: context.inkOf(stage.color),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onMore != null)
+                    IconButton(
+                      tooltip: 'Boshqa amallar',
+                      icon: const Icon(CupertinoIcons.ellipsis),
+                      onPressed: onMore,
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            if (r != null) ...[
-              ValueLine('1 dona narxi', formatSum(r)),
-              ValueLine('Tugatsa', formatSum(total * r)),
-            ],
-            if (onDone != null) ...[
-              const SizedBox(height: 14),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: _buttonSize,
-                  backgroundColor: stage.color,
-                  textStyle: _buttonText,
+              if (lines.isNotEmpty) const SizedBox(height: AppSpace.sm),
+              for (final (k, v) in lines)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ValueLine(k, v),
                 ),
-                onPressed: onDone,
-                child: const FittedBox(child: Text('Bajarildi')),
-              ),
+              if (onCount != null) ...[
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: _buttonSize,
+                      backgroundColor: stage.color,
+                      foregroundColor: Colors.white,
+                      textStyle: _buttonText,
+                    ),
+                    onPressed: onCount,
+                    child: const Text('Sanash'),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CutCard extends StatelessWidget {
-  const _CutCard({required this.job, required this.onOpen});
-
-  final CutJob job;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = Stage.bichuv.color;
-    return _Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              job.modelName ?? 'Model tanlanmagan',
-              style: theme.textTheme.titleLarge,
-            ),
-            Text(
-              job.code,
-              style: TextStyle(
-                fontSize: AppFont.label,
-                color: context.appPalette.muted,
-              ),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            ValueLine('Mato', formatKg(job.kg)),
-            if (job.cutQty > 0)
-              ValueLine('Bichildi', '${groupDigits(job.cutQty)} dona')
-            else
-              const ValueLine('Holati', 'Jarayonda'),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: _buttonSize,
-                backgroundColor: color,
-                textStyle: _buttonText,
-              ),
-              onPressed: onOpen,
-              child: const FittedBox(child: Text('Ochish')),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bugungi ish: model nomi, har yozuvning soni va puli, pastda jami.
-class _TodayCard extends StatelessWidget {
-  const _TodayCard({
-    required this.works,
+/// Bajarilgan bitta yozuv: model, dona, brak, qayerga o'tdi, puli.
+class _DoneCard extends StatelessWidget {
+  const _DoneCard({
+    required this.work,
     required this.stage,
     required this.title,
-    required this.onEdit,
-    required this.onAdd,
+    required this.photo,
+    required this.onActions,
   });
 
-  final List<WorkerWork> works;
+  final WorkerWork work;
   final Stage stage;
-
-  /// Model nomi va rangi.
   final String title;
-  final void Function(WorkerWork)? onEdit;
-  final VoidCallback? onAdd;
+  final String? photo;
+  final VoidCallback? onActions;
+
+  /// Sana; yozuv shu kuni kiritilgan bo'lsa soati ham.
+  String get _when {
+    final at = work.createdAt?.toLocal();
+    final day = parseApiDate(work.work.date);
+    final date = day == null ? work.work.date : formatDate(day);
+    return at != null && apiDate(at) == work.work.date
+        ? formatDateTime(at)
+        : date;
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.appPalette;
-    final edit = onEdit;
+    final w = work.work;
     return _Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 8, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Model: $title',
-                    style: const TextStyle(
-                      fontSize: AppFont.titleLarge,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (onAdd != null)
-                  IconButton(
-                    tooltip: "Shu modeldan yana qo'shish",
-                    iconSize: 30,
-                    color: context.inkOf(stage.color),
-                    icon: const Icon(CupertinoIcons.add_circled_solid),
-                    onPressed: onAdd,
-                  )
-                else
-                  const SizedBox(height: 48),
-              ],
-            ),
-            for (final w in works)
-              InkWell(
-                onTap: edit == null ? null : () => edit(w),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 54),
-                  child: Row(
-                    children: [
-                      Text(
-                        unbroken('${groupDigits(w.work.qty)} dona'),
-                        style: TextStyle(
-                          fontSize: AppFont.titleLarge,
-                          fontWeight: FontWeight.w800,
-                          color: context.inkOf(stage.color),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            formatSum(w.work.amountUzs),
-                            style: const TextStyle(fontSize: AppFont.bodyLarge),
+      child: InkWell(
+        onLongPress: onActions,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Row(
+            children: [
+              ModelThumb(url: photo, size: 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: unbroken('${groupDigits(w.qty)} dona'),
+                            style: TextStyle(color: context.inkOf(stage.color)),
                           ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 48,
-                        child: edit == null
-                            ? null
-                            : Icon(
-                                CupertinoIcons.pencil,
-                                size: 24,
-                                color: p.muted,
+                          if (work.brak > 0)
+                            TextSpan(
+                              text: unbroken(
+                                ' · ${groupDigits(work.brak)} brak',
                               ),
+                              style: TextStyle(color: p.danger),
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            if (works.length > 1) ...[
-              const Divider(height: 16),
-              Text(
-                unbroken('Jami: ${_totals(works)}'),
-                style: const TextStyle(
-                  fontSize: AppFont.bodyLarge,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Bitta model: jami va har yozuv (soat, dona, pul, qayerga o'tdi).
-class _DoneCard extends StatelessWidget {
-  const _DoneCard({
-    required this.title,
-    required this.works,
-    required this.stage,
-    required this.showDate,
-    required this.onOpen,
-    required this.onActions,
-  });
-
-  final String title;
-  final List<WorkerWork> works;
-  final Stage stage;
-  final bool showDate;
-  final void Function(WorkerWork) onOpen;
-  final void Function(WorkerWork)? onActions;
-
-  /// Soat; yozuv boshqa kuni kiritilgan bo'lsa, shu ham aytiladi.
-  String _when(WorkerWork w) {
-    final at = w.createdAt?.toLocal();
-    final day = parseApiDate(w.work.date);
-    final date = day == null ? w.work.date : formatDate(day);
-    if (at == null) return date;
-    final full = formatDateTime(at);
-    if (apiDate(at) != w.work.date) return '$date (kiritildi: $full)';
-    return showDate ? full : full.substring(full.length - 5);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final actions = onActions;
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.titleLarge),
-                Text(
-                  unbroken(_totals(works)),
-                  style: TextStyle(
-                    fontSize: AppFont.title,
-                    fontWeight: FontWeight.w800,
-                    color: context.inkOf(stage.color),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (final w in works) ...[
-            const Divider(height: 1, indent: 16),
-            ListTile(
-              minTileHeight: 60,
-              title: Text(
-                unbroken(
-                  '${groupDigits(w.work.qty)} dona · '
-                  '${formatSum(w.work.amountUzs)}',
-                ),
-                style: const TextStyle(
-                  fontSize: AppFont.bodyLarge,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                [
-                  _when(w),
-                  '1 dona ${unbroken(formatSum(w.work.rateUzs))}',
-                  if (w.work.kind != stage) w.work.kind.title,
-                  if (w.next != null) '→ ${w.next!.title}',
-                ].join(' · '),
-                style: const TextStyle(fontSize: 16),
-              ),
-              trailing: actions == null
-                  ? null
-                  : IconButton(
-                      tooltip: "Tahrirlash yoki o'chirish",
-                      icon: const Icon(CupertinoIcons.ellipsis),
-                      onPressed: () => actions(w),
+                      style: const TextStyle(
+                        fontSize: AppFont.titleLarge,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-              onTap: () => onOpen(w),
-              onLongPress: actions == null ? null : () => actions(w),
-            ),
-          ],
-        ],
+                    if (w.kind == Stage.upakovka || work.next != null)
+                      Text(
+                        w.kind == Stage.upakovka
+                            ? '→ Tayyor ombor'
+                            : '→ ${work.next!.title}',
+                        style: const TextStyle(fontSize: AppFont.body),
+                      ),
+                    Text(
+                      unbroken(formatSum(w.amountUzs)),
+                      style: const TextStyle(
+                        fontSize: AppFont.body,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      [if (w.kind != stage) w.kind.title, _when].join(' · '),
+                      style: TextStyle(fontSize: AppFont.label, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (onActions != null)
+                IconButton(
+                  tooltip: "Tahrirlash yoki o'chirish",
+                  icon: const Icon(CupertinoIcons.ellipsis),
+                  onPressed: onActions,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

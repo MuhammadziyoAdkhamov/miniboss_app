@@ -109,6 +109,10 @@ class BatchesRepository {
 
   Future<void> delete(int id) => api.delete<dynamic>('/batches/$id');
 
+  /// Bichuvda qolgani chiqmaydi: ish yopiladi (brak emas).
+  Future<void> closeCut(int id, String key) =>
+      api.post<dynamic>('/batches/$id/close-cut', idempotencyKey: key);
+
   Future<BatchDetail> setOverhead(int id, int overheadUzs) async =>
       BatchDetail.fromJson(
         await api.put<Map<String, dynamic>>(

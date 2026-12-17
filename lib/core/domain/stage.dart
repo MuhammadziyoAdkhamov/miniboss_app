@@ -9,7 +9,7 @@ class Stage {
 
   static const bichuv = Stage('bichuv', 'Bichuv', 'Bichuvchi');
   static const overlok = Stage('overlok', 'Overlok', 'Overlokchi');
-  static const tikuv = Stage('tikuv', 'Tikuv', 'Tikuvchi');
+  static const tikuv = Stage('tikuv', 'Chokchi', 'Chokchi');
   static const raspa = Stage('raspa', 'Raspa', 'Raspachi');
   static const chizka = Stage('chizka', 'Chizka', 'Chizkachi');
   static const chistka = Stage('chistka', 'Chistka', 'Chistkachi');
