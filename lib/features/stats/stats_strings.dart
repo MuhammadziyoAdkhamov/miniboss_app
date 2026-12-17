@@ -22,6 +22,19 @@ abstract final class StatsStrings {
   static const netProfitHint = 'sotilgan narx − tannarx';
   static const soldCost = 'Tannarx';
   static const margin = 'Foyda';
+  static const drillMatches = 'yuqoridagi son bilan teng';
+  static const drillDiff = 'Farq';
+  static const drillParent = 'yuqoridagi son';
+  static const noClient = 'Mijozsiz';
+  static const salesWord = 'ta sotuv';
+  static const entries = 'ta yozuv';
+  static const filials = 'ta filial';
+  static const advance = 'avans';
+  static const cut = 'Bichildi';
+  static const brak = 'Brak';
+  static const wagesNote =
+      'Shu davrda yozilgan ishlar haqi (dona × stavka). Avans va berilgan '
+      "oylik bu songa ta'sir qilmaydi.";
   static const daily = 'Ishlab chiqarish va sotuv';
   static const dailyProduced = 'Omborga tushdi';
   static const dailySold = 'Sotildi';

@@ -19,6 +19,7 @@ import '../../payroll/data/payroll_providers.dart';
 import '../../production/data/production_repository.dart';
 import '../../production/domain/production.dart';
 import '../../sales/sales_providers.dart';
+import '../../stats/presentation/drill_down.dart';
 
 /// Har filial bo'yicha bo'limlar xulosasi (bugun).
 final _byFilialProvider =
@@ -126,7 +127,10 @@ class BossDashboard extends ConsumerWidget {
                 const SizedBox(height: AppSpace.md),
               ],
               if (showRevenue)
-                _RevenueHero(week: weekV!)
+                _RevenueHero(
+                  week: weekV!,
+                  filialId: ref.watch(selectedFilialProvider),
+                )
               else
                 HeroCard(
                   label: 'Bugun tayyor bo\'ldi',
@@ -211,9 +215,10 @@ class BossDashboard extends ConsumerWidget {
 /// Bugungi tushum: katta son, sotilgan dona, kechagiga nisbatan foiz va
 /// 7 kunlik chiziq.
 class _RevenueHero extends StatelessWidget {
-  const _RevenueHero({required this.week});
+  const _RevenueHero({required this.week, required this.filialId});
 
   final AsyncValue<List<DayTotals>> week;
+  final int? filialId;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +233,18 @@ class _RevenueHero extends StatelessWidget {
       value: todayV == null ? _pending(week) : groupDigits(todayV.revenue),
       unit: 'so\'m',
       color: AppColors.deepGreen,
-      onTap: () => context.go(AppSection.sales.path),
+      // Bosilsa: bugungi sotuvlar, har biri ichiga (mijoz, model, rang).
+      onTap: () {
+        final t = apiDate(today());
+        pushDrill(
+          context,
+          salesDrill(
+            (filialId: filialId, from: t, to: t),
+            unit: DrillUnit.money,
+            expected: todayV?.revenue,
+          ),
+        );
+      },
       chips: [
         if (todayV != null)
           HeroChip(

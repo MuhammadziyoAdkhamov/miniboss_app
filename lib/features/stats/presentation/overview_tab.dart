@@ -19,6 +19,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/stage_style.dart';
 import '../../../theme/tokens.dart';
 import '../stats_strings.dart';
+import 'drill_down.dart';
 
 // ---------------------------------------------------------------------------
 // JSON yordamchilari: `/stats/*` javoblari sxemasiz, shuning uchun hamma narsa
@@ -571,7 +572,9 @@ class _OverviewContent extends ConsumerWidget {
       return _Delta(current: pick(c), previous: pick(prev), goodWhenUp: up);
     }
 
-    void open(_Kpi k) => showModalBottomSheet<void>(
+    final scope = (filialId: args.filialId, from: args.from, to: args.to);
+
+    void openSheet(_Kpi k) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -580,6 +583,35 @@ class _OverviewContent extends ConsumerWidget {
       builder: (_) =>
           _DetailSheet(kpi: k, data: data, args: args, isBoss: isBoss),
     );
+
+    /// Katta son bosilsa: qanday yig'ilgani pog'onama-pog'ona (Jami bilan).
+    void open(_Kpi k) {
+      final page = switch (k) {
+        _Kpi.produced => producedDrill(scope, expected: c.produced),
+        _Kpi.sold => salesDrill(scope, unit: DrillUnit.pcs, expected: c.sold),
+        _Kpi.inStock => stockDrill(
+          filialId: args.filialId,
+          expected: data.inStock,
+        ),
+        _Kpi.raw => rawDrill(scope, expected: c.raw),
+        _Kpi.expenses => expensesDrill(scope, expected: c.expenses),
+        _Kpi.wages => wagesDrill(scope, expected: c.wages),
+        _Kpi.profit => simpleProfitDrill(
+          scope,
+          revenue: c.revenue,
+          raw: c.raw,
+          expenses: c.expenses,
+          wages: c.wages,
+          expected: c.profit,
+        ),
+        _Kpi.inProcess => null,
+      };
+      if (page != null) {
+        pushDrill(context, page);
+        return;
+      }
+      openSheet(k);
+    }
 
     final cards = [
       _KpiCard(
@@ -659,6 +691,7 @@ class _OverviewContent extends ConsumerWidget {
       children: [
         if (isBoss && net != null) ...[
           HeroCard(
+            onTap: () => pushDrill(context, profitDrill(scope, expected: net)),
             label: StatsStrings.netProfit,
             value: groupDigits(net.round()),
             unit: StatsStrings.sum,
