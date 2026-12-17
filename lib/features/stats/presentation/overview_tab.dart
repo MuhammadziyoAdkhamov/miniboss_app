@@ -20,6 +20,7 @@ import '../../../theme/stage_style.dart';
 import '../../../theme/tokens.dart';
 import '../stats_strings.dart';
 import 'drill_down.dart';
+import 'explain.dart';
 
 // ---------------------------------------------------------------------------
 // JSON yordamchilari: `/stats/*` javoblari sxemasiz, shuning uchun hamma narsa
@@ -620,6 +621,7 @@ class _OverviewContent extends ConsumerWidget {
         unit: StatsStrings.pcs,
         delta: delta((n) => n.produced, up: true),
         onTap: () => open(_Kpi.produced),
+        info: producedInfo,
       ),
       if (isBoss)
         _KpiCard(
@@ -629,6 +631,7 @@ class _OverviewContent extends ConsumerWidget {
           secondary: _sum(c.revenue),
           delta: delta((n) => n.sold, up: true),
           onTap: () => open(_Kpi.sold),
+          info: salesInfo(DrillUnit.pcs),
         ),
       _KpiCard(
         title: StatsStrings.kpiInProcess,
@@ -646,6 +649,7 @@ class _OverviewContent extends ConsumerWidget {
         unit: StatsStrings.pcs,
         badge: StatsStrings.now,
         onTap: () => open(_Kpi.inStock),
+        info: stockInfo,
       ),
       if (isBoss)
         _KpiCard(
@@ -654,6 +658,7 @@ class _OverviewContent extends ConsumerWidget {
           unit: StatsStrings.sum,
           delta: delta((n) => n.raw, up: false),
           onTap: () => open(_Kpi.raw),
+          info: rawInfo,
         ),
       _KpiCard(
         title: StatsStrings.kpiExpenses,
@@ -661,6 +666,7 @@ class _OverviewContent extends ConsumerWidget {
         unit: StatsStrings.sum,
         delta: delta((n) => n.expenses, up: false),
         onTap: () => open(_Kpi.expenses),
+        info: expensesInfo,
       ),
       _KpiCard(
         title: StatsStrings.kpiWages,
@@ -668,6 +674,7 @@ class _OverviewContent extends ConsumerWidget {
         unit: StatsStrings.sum,
         delta: delta((n) => n.wages, up: false),
         onTap: () => open(_Kpi.wages),
+        info: wagesInfo,
       ),
       // Foyda faqat Boshliqqa.
       if (isBoss)
@@ -678,6 +685,7 @@ class _OverviewContent extends ConsumerWidget {
           caption: StatsStrings.simpleProfitCaption,
           delta: delta((n) => n.profit, up: true),
           onTap: () => open(_Kpi.profit),
+          info: simpleProfitInfo,
         ),
     ];
 
@@ -697,18 +705,20 @@ class _OverviewContent extends ConsumerWidget {
             unit: StatsStrings.sum,
             color: net < 0 ? AppColors.red : AppColors.deepBlue,
             chips: [
-              HeroChip('${StatsStrings.revenue}: ${_sum(c.revenue)}'),
+              HeroChip(
+                '${StatsStrings.marginShort} ${pctText(net, c.revenue)}',
+              ),
               if (data.soldCost != null)
-                HeroChip('${StatsStrings.soldCost}: ${_sum(data.soldCost!)}'),
-              // Marja: foyda tushumning necha foizi (server margin_percent
-              // bilan bir xil formula).
-              if (c.revenue != 0)
                 HeroChip(
-                  '${StatsStrings.margin}: '
-                  '${(net * 100 / c.revenue).toStringAsFixed(1)} %',
+                  '${StatsStrings.markupShort} ${pctText(net, data.soldCost!)}',
                 ),
-              const HeroChip(StatsStrings.netProfitHint),
             ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          _ProfitBreakdown(
+            revenue: c.revenue,
+            cost: data.soldCost,
+            profit: net,
           ),
           const SizedBox(height: AppSpace.md),
         ],
@@ -809,9 +819,13 @@ class _KpiCard extends StatelessWidget {
     this.badge,
     this.delta,
     this.onTap,
+    this.info,
   });
 
   final String title;
+
+  /// Sarlavha yonidagi ⓘ: son nima va qanday hisoblandi.
+  final Explain? info;
 
   /// `null` — manba yuklanmadi ("—").
   final num? value;
@@ -855,6 +869,7 @@ class _KpiCard extends StatelessWidget {
                 const SizedBox(width: AppSpace.xs),
                 _Badge(badge),
               ],
+              if (info != null) InfoIcon(info!, size: 18),
             ],
           ),
           const SizedBox(height: AppSpace.sm),
@@ -1803,6 +1818,126 @@ class _SalesList extends ConsumerWidget {
           ),
         _DetailRow(StatsStrings.total, _sum(total), sub: _qty(qty), bold: true),
       ],
+    );
+  }
+}
+
+/// Sof foyda qanday chiqdi: tushum − tannarx, marja va ustama. Har qatorda ⓘ.
+class _ProfitBreakdown extends StatelessWidget {
+  const _ProfitBreakdown({
+    required this.revenue,
+    required this.cost,
+    required this.profit,
+  });
+
+  final num revenue;
+  final num? cost;
+  final num profit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.appPalette;
+    final cost = this.cost;
+    Widget line(
+      String label,
+      String value,
+      Explain e, {
+      bool strong = false,
+      Color? color,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: AppFont.body,
+                fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+                color: p.text,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: AppFont.body,
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+              color: color ?? p.text,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          InfoIcon(e),
+        ],
+      ),
+    );
+    return SectionCard(
+      title: StatsStrings.profitHow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line(
+            StatsStrings.revenue,
+            som(revenue),
+            const Explain(
+              title: 'Tushum',
+              meaning: 'Shu davrda sotilgan mahsulot uchun olingan pul.',
+              formula: "Tushum = har bir sotuv qatori: dona × narx (so'mda)",
+              source:
+                  'Faol (bekor qilinmagan) sotuvlar. Dollar narx sotuv kunidagi '
+                  "kurs bilan so'mda yozilgan; asl dollar summa sotuv ichida "
+                  "ko'rinadi.",
+            ),
+          ),
+          if (cost != null)
+            line(
+              '− ${StatsStrings.soldCost}',
+              som(cost),
+              const Explain(
+                title: 'Tannarx',
+                meaning:
+                    'Sotilgan mahsulot sizga necha pulga tushgani: mato, '
+                    "bo'limlar ish haqi va qo'shimcha xarajat.",
+                formula:
+                    'Tannarx = sotilgan dona × 1 dona tannarxi '
+                    "(mato + bo'limlar haqi + qo'shimcha xarajat)",
+                source:
+                    "Har sotilgan dona qaysi bichuvdan chiqqan bo'lsa, o'sha "
+                    'bichuvning 1 dona tannarxi olinadi.',
+              ),
+            ),
+          const Divider(height: 12),
+          line(
+            '= ${StatsStrings.netProfit}',
+            som(profit),
+            Explain(
+              title: 'Sof foyda',
+              meaning:
+                  'Sotuvdan qolgan haqiqiy foyda: sotgan pulingizdan '
+                  'mahsulot tannarxi ayrilgan.',
+              formula: 'Sof foyda = Tushum − Tannarx',
+              withNumbers: cost == null
+                  ? null
+                  : '${som(revenue)} − ${som(cost)} = ${som(profit)}',
+              source: 'Faol sotuvlar va ularning tannarxi.',
+            ),
+            strong: true,
+            color: profit < 0 ? p.danger : null,
+          ),
+          const SizedBox(height: 4),
+          line(
+            StatsStrings.marginLong,
+            pctText(profit, revenue),
+            marginExplain(profit, revenue),
+          ),
+          if (cost != null)
+            line(
+              StatsStrings.markupLong,
+              pctText(profit, cost),
+              markupExplain(profit, cost),
+            ),
+        ],
+      ),
     );
   }
 }

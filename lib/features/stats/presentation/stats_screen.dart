@@ -43,19 +43,33 @@ Object? withRowMargins(Object? d) {
             if (r is Map)
               {
                 ...r,
-                'margin_percent': () {
-                  final rev = statNum(r['revenue_uzs']) ?? 0;
-                  final pr = statNum(r['profit_uzs']) ?? 0;
-                  return rev == 0 ? 0 : (pr * 1000 / rev).round() / 10;
-                }(),
+                'margin_percent': _pct(r['profit_uzs'], r['revenue_uzs']),
+                'markup_percent': _pct(r['profit_uzs'], r['cost_uzs']),
               }
             else
               r,
         ];
   return {
     for (final e in d.entries)
-      e.key: e.key.toString().startsWith('by_') ? rows(e.value) : e.value,
+      e.key: e.key.toString().startsWith('by_')
+          ? rows(e.value)
+          : e.key == 'totals' && e.value is Map
+          ? {
+              ...(e.value as Map),
+              'markup_percent': _pct(
+                (e.value as Map)['profit_uzs'],
+                (e.value as Map)['cost_uzs'],
+              ),
+            }
+          : e.value,
   };
+}
+
+/// Foiz bir xonali kasr bilan; bo'luvchi 0 bo'lsa `null` ("—").
+num? _pct(Object? part, Object? base) {
+  final b = statNum(base) ?? 0;
+  if (b == 0) return null;
+  return ((statNum(part) ?? 0) * 1000 / b).round() / 10;
 }
 
 enum _Period { today, week, month, range }

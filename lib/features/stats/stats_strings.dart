@@ -21,7 +21,11 @@ abstract final class StatsStrings {
   static const netProfit = 'Sof foyda';
   static const netProfitHint = 'sotilgan narx − tannarx';
   static const soldCost = 'Tannarx';
-  static const margin = 'Foyda';
+  static const marginShort = 'Marja';
+  static const markupShort = 'Ustama';
+  static const marginLong = 'Marja (foyda ÷ tushum)';
+  static const markupLong = 'Ustama (foyda ÷ tannarx)';
+  static const profitHow = 'Sof foyda qanday chiqdi';
   static const drillMatches = 'yuqoridagi son bilan teng';
   static const drillDiff = 'Farq';
   static const drillParent = 'yuqoridagi son';
@@ -121,7 +125,8 @@ abstract final class StatsStrings {
     'finished_qty': 'Tayyor (dona)',
     'finished_value_uzs': 'Tayyor mahsulot qiymati',
     'earned_uzs': 'Ishlagan',
-    'margin_percent': 'Foyda %',
+    'margin_percent': 'Marja %',
+    'markup_percent': 'Ustama %',
     'rank': "O'rin",
     'material_unit_uzs': 'Mato (1 dona)',
     'wages_unit_uzs': 'Ish haqi (1 dona)',

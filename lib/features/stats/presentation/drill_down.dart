@@ -15,6 +15,7 @@ import '../../sales/presentation/sale_colors.dart';
 import '../../sales/presentation/sale_widgets.dart' show SaleDetailScreen;
 import '../../sales/sales_providers.dart' show filialNamesProvider;
 import '../stats_strings.dart';
+import 'explain.dart';
 import 'overview_tab.dart' show statNum, statRows;
 
 // ---------------------------------------------------------------------------
@@ -68,6 +69,7 @@ class DrillPage extends ConsumerStatefulWidget {
     required this.unit,
     this.expected,
     this.note,
+    this.info,
   });
 
   final String title;
@@ -77,6 +79,9 @@ class DrillPage extends ConsumerStatefulWidget {
   /// Yuqori pog'onadagi son: qatorlar yig'indisi shunga teng bo'lishi kerak.
   final num? expected;
   final String? note;
+
+  /// Tepadagi ⓘ: bu son nima, qanday hisoblandi, qayerdan.
+  final Explain? info;
   final Future<List<DrillRow>> Function(WidgetRef ref) load;
 
   @override
@@ -99,7 +104,13 @@ class _DrillPageState extends ConsumerState<DrillPage> {
         ? null
         : ref.watch(filialNamesProvider)[widget.scope.filialId];
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          if (widget.info != null) InfoIcon(widget.info!, size: 26),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: FutureBuilder<List<DrillRow>>(
         future: _rows,
         builder: (context, snap) {
@@ -377,6 +388,7 @@ Widget salesDrill(DrillScope s, {required DrillUnit unit, num? expected}) {
     scope: s,
     unit: unit,
     expected: expected,
+    info: salesInfo(unit),
     load: (ref) async {
       final sales = await _sales(ref, s);
       final byDay = <String, List<Sale>>{};
@@ -414,6 +426,7 @@ Widget _salesDayPage(
   scope: s,
   unit: unit,
   expected: expected,
+  info: salesInfo(unit),
   load: (ref) async {
     final sales = await _sales(ref, s);
     return [
@@ -458,6 +471,16 @@ Widget profitDrill(DrillScope s, {num? expected}) => DrillPage(
   unit: DrillUnit.money,
   expected: expected,
   note: StatsStrings.netProfitHint,
+  info: const Explain(
+    title: 'Sof foyda, modellar bo\'yicha',
+    meaning:
+        'Har model sotuvidan qolgan foyda. Qatorda: dona, tushum, tannarx, '
+        'marja va ustama.',
+    formula:
+        'Foyda = Tushum − Tannarx · Marja = Foyda ÷ Tushum × 100 · '
+        'Ustama = Foyda ÷ Tannarx × 100',
+    source: 'Shu davrdagi faol sotuvlar qatorlari va ularning tannarxi.',
+  ),
   load: (ref) async {
     final d = await ref.read(statsRepositoryProvider).get('profit', _q(s));
     final rows = d is Map ? statRows(d['by_model']) : <Map<String, Object?>>[];
@@ -474,7 +497,8 @@ Widget profitDrill(DrillScope s, {num? expected}) => DrillPage(
                 '${groupDigits((statNum(r['qty']) ?? 0).round())} '
                 '${StatsStrings.pcs} · ${StatsStrings.revenue} ${formatSum(rev.round())}'
                 ' · ${StatsStrings.soldCost} ${formatSum(cost.round())}'
-                '${rev == 0 ? '' : ' · ${(pr * 100 / rev).toStringAsFixed(1)} %'}',
+                '\n${StatsStrings.marginShort} ${pctText(pr, rev)}'
+                ' · ${StatsStrings.markupShort} ${pctText(pr, cost)}',
             value: pr,
             open: mid == null
                 ? null
@@ -485,37 +509,48 @@ Widget profitDrill(DrillScope s, {num? expected}) => DrillPage(
   },
 );
 
-Widget _profitItems(DrillScope s, int modelId, String? name, num expected) =>
-    DrillPage(
-      title: name ?? '#$modelId',
-      scope: s,
-      unit: DrillUnit.money,
-      expected: expected,
-      note: StatsStrings.netProfitHint,
-      load: (ref) async {
-        final sales = await _sales(ref, s);
-        return [
-          for (final x in sales)
-            for (final i in _items(x, s.filialId))
-              if (i.modelId == modelId)
-                DrillRow(
-                  label:
-                      '${formatDate(DateTime.parse(x.date))} · ${_client(x)}',
-                  sub:
-                      '${groupDigits(i.qty)} ${StatsStrings.pcs} × ${_price(i)}'
-                      ' = ${formatSum(i.amountUzs)}'
-                      ' · ${StatsStrings.soldCost} '
-                      '${i.costUzs == null ? '—' : formatSum(i.costUzs!)}',
-                  value: i.profitUzs ?? (i.amountUzs - (i.costUzs ?? 0)),
-                  open: () => SaleDetailScreen(saleId: x.id),
-                ),
-        ];
-      },
-    );
+Widget _profitItems(
+  DrillScope s,
+  int modelId,
+  String? name,
+  num expected,
+) => DrillPage(
+  title: name ?? '#$modelId',
+  scope: s,
+  unit: DrillUnit.money,
+  expected: expected,
+  note: StatsStrings.netProfitHint,
+  info: const Explain(
+    title: 'Model foydasi, sotuvlar bo\'yicha',
+    meaning: 'Shu modelning har bir sotilgan qatori va undan qolgan foyda.',
+    formula: 'Foyda = dona × narx − tannarx',
+    source: 'Faol sotuvlar; tannarx — o\'sha donalar chiqqan bichuvdan.',
+  ),
+  load: (ref) async {
+    final sales = await _sales(ref, s);
+    return [
+      for (final x in sales)
+        for (final i in _items(x, s.filialId))
+          if (i.modelId == modelId)
+            DrillRow(
+              label: '${formatDate(DateTime.parse(x.date))} · ${_client(x)}',
+              sub:
+                  '${groupDigits(i.qty)} ${StatsStrings.pcs} × ${_price(i)}'
+                  ' = ${formatSum(i.amountUzs)}'
+                  ' · ${StatsStrings.soldCost} '
+                  '${i.costUzs == null ? '—' : formatSum(i.costUzs!)}'
+                  '${i.costUzs == null ? '' : '\n${StatsStrings.marginShort} ${pctText(i.amountUzs - i.costUzs!, i.amountUzs)} · ${StatsStrings.markupShort} ${pctText(i.amountUzs - i.costUzs!, i.costUzs!)}'}',
+              value: i.profitUzs ?? (i.amountUzs - (i.costUzs ?? 0)),
+              open: () => SaleDetailScreen(saleId: x.id),
+            ),
+    ];
+  },
+);
 
 /// Xarajat: nomlar → yozuvlar.
 Widget expensesDrill(DrillScope s, {num? expected}) => DrillPage(
   title: StatsStrings.kpiExpenses,
+  info: expensesInfo,
   scope: s,
   unit: DrillUnit.money,
   expected: expected,
@@ -557,6 +592,7 @@ Widget expensesDrill(DrillScope s, {num? expected}) => DrillPage(
 /// Xomashyo xaridi: kirimlar (lot).
 Widget rawDrill(DrillScope s, {num? expected}) => DrillPage(
   title: StatsStrings.kpiRaw,
+  info: rawInfo,
   scope: s,
   unit: DrillUnit.money,
   expected: expected,
@@ -578,6 +614,7 @@ Widget rawDrill(DrillScope s, {num? expected}) => DrillPage(
 /// Ish haqi: hodimlar → ish yozuvlari.
 Widget wagesDrill(DrillScope s, {num? expected}) => DrillPage(
   title: StatsStrings.kpiWages,
+  info: wagesInfo,
   scope: s,
   unit: DrillUnit.money,
   expected: expected,
@@ -643,6 +680,7 @@ Widget _workerWorks(
 /// Ishlab chiqarildi (upakovka): modellar.
 Widget producedDrill(DrillScope s, {num? expected}) => DrillPage(
   title: StatsStrings.kpiProduced,
+  info: producedInfo,
   scope: s,
   unit: DrillUnit.pcs,
   expected: expected,
@@ -672,6 +710,7 @@ Widget stockDrill({int? filialId, num? expected}) {
   final s = (filialId: filialId, from: t, to: t);
   return DrillPage(
     title: StatsStrings.kpiInStock,
+    info: stockInfo,
     scope: s,
     unit: DrillUnit.pcs,
     expected: expected,
@@ -732,6 +771,7 @@ Widget simpleProfitDrill(
   num? expected,
 }) => DrillPage(
   title: StatsStrings.kpiProfit,
+  info: simpleProfitInfo,
   scope: s,
   unit: DrillUnit.money,
   expected: expected,
@@ -778,3 +818,70 @@ String? _orig(Object? amount, Object? currency, Object? note) {
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
+
+Explain salesInfo(DrillUnit u) => u == DrillUnit.money
+    ? const Explain(
+        title: 'Tushum',
+        meaning: 'Sotilgan mahsulot uchun olingan pul.',
+        formula: "Tushum = har bir sotuv qatori: dona × narx (so'mda)",
+        source:
+            'Faol sotuvlar (/sales). Filial tanlansa — faqat shu filial '
+            "mahsuloti. Dollar narx o'z valyutasida yozilgan.",
+      )
+    : const Explain(
+        title: 'Sotilgan dona',
+        meaning: 'Shu davrda nechta dona mahsulot sotilgani.',
+        formula: 'Sotildi = har bir sotuv qatoridagi dona yig\'indisi',
+        source: 'Faol sotuvlar (/sales). Bekor qilinganlari kirmaydi.',
+      );
+
+const expensesInfo = Explain(
+  title: 'Xarajatlar',
+  meaning: 'Shu davrda yozilgan xarajatlar (rezinka, svet, ijara va h.k.).',
+  formula: "Xarajat = har bir yozuv summasi (so'mda)",
+  source:
+      "Xarajatlar ro'yxati (/expenses), nomi bo'yicha guruhlangan. Dollarda "
+      "yozilgani o'z summasi bilan yonida ko'rinadi.",
+);
+
+const rawInfo = Explain(
+  title: 'Xomashyo xaridi',
+  meaning: 'Shu davrda sotib olingan mato va xomashyo puli.',
+  formula: 'Xarid = kg × 1 kg narxi (har bir kirim)',
+  source: "Xomashyo kirimlari (/raw-materials), kirim sanasi bo'yicha.",
+);
+
+const wagesInfo = Explain(
+  title: 'Ish haqi',
+  meaning: 'Shu davrda hodimlar qilgan ish uchun yozilgan haq.',
+  formula: 'Ish haqi = dona × stavka (har bir ish yozuvi)',
+  source:
+      "Bo'limlardagi ish yozuvlari (/stage-works). Avans va berilgan oylik "
+      "bu songa ta'sir qilmaydi — ular Oylik bo'limida.",
+);
+
+const producedInfo = Explain(
+  title: 'Ishlab chiqarildi',
+  meaning: 'Upakovkadan o\'tib omborga tushgan tayyor mahsulot.',
+  formula: 'Ishlab chiqarildi = Upakovka bo\'limida sanalgan dona',
+  source: 'Upakovka ish yozuvlari, model bo\'yicha.',
+);
+
+const stockInfo = Explain(
+  title: 'Omborda',
+  meaning: 'Hozir filial omborida turgan tayyor mahsulot.',
+  formula: "Omborda = filial omboridagi har bir model qoldig'i yig'indisi",
+  source:
+      "Filial ombori qoldig'i (/stock). Sotuvchilar qo'lidagi mahsulot bu "
+      'songa kirmaydi.',
+);
+
+const simpleProfitInfo = Explain(
+  title: 'Kirim − chiqim',
+  meaning:
+      'Shu davrda kirgan pul (tushum) va chiqqan pul (xomashyo, xarajat, ish '
+      'haqi) farqi. Bu kassa usuli: omborda qolgan mahsulot hisobga olinmaydi, '
+      'shuning uchun Sof foydadan farq qiladi.',
+  formula: 'Kirim − chiqim = Tushum − Xomashyo − Xarajat − Ish haqi',
+  source: "Har bir qatorni bosib, o'z ro'yxatigacha kirish mumkin.",
+);
