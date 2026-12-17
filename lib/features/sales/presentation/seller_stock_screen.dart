@@ -22,6 +22,7 @@ import '../../models/presentation/models_screen.dart';
 import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
+import 'sale_colors.dart';
 
 /// "Zaxiram" (TZ 6.9): 3 filialdagi mahsulot, narx. Bosilsa — narx qo'yish.
 class SellerStockScreen extends ConsumerWidget {
@@ -118,6 +119,7 @@ class _StockTile extends ConsumerWidget {
     final r = row;
     final places = r.byFilial.where((f) => f.qty != 0).toList();
     final price = r.price;
+    final colors = watchSaleColors(ref, r.modelId, filialQtyOf(r, null)).colors;
     return Material(
       color: context.appPalette.surface,
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -128,6 +130,10 @@ class _StockTile extends ConsumerWidget {
         onTap: onTap,
         lines: [
           ValueLine('Qoldiq', SalesStrings.pcs(r.qty), strong: true),
+          // Har rangdan nechta (DEMO: /shared/stock_colors).
+          if (colors.any((c) => c.fromDoc))
+            for (final c in colors)
+              ValueLine('• ${c.label}', SalesStrings.pcs(c.qty)),
           for (final f in places)
             ValueLine(
               unbroken(filials[f.filialId] ?? '#${f.filialId}'),

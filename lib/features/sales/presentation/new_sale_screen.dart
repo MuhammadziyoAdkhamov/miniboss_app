@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/model_label.dart';
 import '../../../core/format/date.dart';
+import '../../../core/shared/shared_docs.dart';
 import '../../../core/format/kg.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/async_body.dart';
@@ -18,21 +19,63 @@ import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
 import 'clients_screen.dart';
+import 'sale_colors.dart';
 import 'seller_stock_screen.dart';
+import 'stock_colors.dart';
 
 /// Sotuv qatori (2-qadam).
 class _Row {
   SellerStockRow? model;
   int? filialId;
-  final qty = TextEditingController();
   final price = TextEditingController();
   Currency currency = Currency.uzs;
 
-  int get qtyValue => parseIntInput(qty.text) ?? 0;
+  /// Tanlangan ranglar: rang kaliti → son maydoni.
+  final Map<String, TextEditingController> colorQty = {};
+
+  /// Shu model (va filial) ranglari, oxirgi yuklangani.
+  List<SaleColor> colors = const [];
+
+  int qtyOf(String key) => parseIntInput(colorQty[key]?.text ?? '') ?? 0;
+
+  /// Jami dona = tanlangan ranglar soni yig'indisi.
+  int get qtyValue => colorQty.keys.fold(0, (a, k) => a + qtyOf(k));
   Decimal? get priceValue => parseDecimal(price.text);
 
+  /// Har tanlangan rangga 0 dan katta va qoldiqdan oshmagan son yozilgan.
+  bool get colorsValid =>
+      colorQty.isNotEmpty &&
+      colorQty.keys.every((k) {
+        final c = colors.where((c) => c.key == k);
+        final q = qtyOf(k);
+        return c.isNotEmpty && q > 0 && q <= c.first.qty;
+      });
+
+  void clearColors() {
+    for (final c in colorQty.values) {
+      c.dispose();
+    }
+    colorQty.clear();
+    colors = const [];
+  }
+
+  /// Sotuv qatorlari: har filial uchun alohida (rang qoldig'i filialda).
+  List<ColorSaleTag> tags() {
+    final m = model!;
+    final byFilial = <int, Map<String, int>>{};
+    for (final k in colorQty.keys) {
+      final c = colors.firstWhere((c) => c.key == k);
+      allocateColor(c, qtyOf(k)).forEach((f, q) {
+        final mm = byFilial[f] ??= {};
+        mm[k] = (mm[k] ?? 0) + q;
+      });
+    }
+    final fs = byFilial.keys.toList()..sort();
+    return [for (final f in fs) ColorSaleTag(m.modelId, f, byFilial[f]!)];
+  }
+
   void dispose() {
-    qty.dispose();
+    clearColors();
     price.dispose();
   }
 }
@@ -95,6 +138,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
     final p = r.priceValue;
     return m != null &&
         m.price != null &&
+        r.colorsValid &&
         r.qtyValue > 0 &&
         _qtyError(r) == null &&
         p != null &&
@@ -135,26 +179,38 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
     setState(() {
       r.model = m;
       r.filialId = null;
+      r.clearColors();
       r.price.text = priceInput(m?.price);
       r.currency = Currency.parse(m?.currency);
     });
   }
 
   Future<void> _save() async {
+    // Har qator ranglari filiallarga taqsimlanadi: bitta model ikki
+    // filialdan olinsa, ikki qator bo'lib ketadi.
+    final tags = <ColorSaleTag>[];
+    final items = <Map<String, dynamic>>[];
+    for (final r in _rows) {
+      for (final t in r.tags()) {
+        tags.add(t);
+        items.add({
+          'model_id': t.modelId,
+          'qty': t.qty,
+          if (t.filialId != ownStockFilial) 'filial_id': t.filialId,
+          'price': r.priceValue.toString(),
+          'currency': r.currency.api,
+        });
+      }
+    }
+    final note = [
+      if (_note.text.trim().isNotEmpty) _note.text.trim(),
+      for (final t in tags) t.encode(),
+    ].join('\n');
     final body = {
       'client_id': ?_client?.id,
       'date': apiDate(_date),
-      'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
-      'items': [
-        for (final r in _rows)
-          {
-            'model_id': r.model!.modelId,
-            'qty': r.qtyValue,
-            if (r.filialId != null) 'filial_id': r.filialId,
-            'price': r.priceValue.toString(),
-            'currency': r.currency.api,
-          },
-      ],
+      'note': note.isEmpty ? null : note,
+      'items': items,
     };
     final ok = await runSave(
       (key) => ref.read(salesRepositoryProvider).sales.create(body, key),
@@ -165,9 +221,21 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
         'CLIENT_NOT_FOUND': 'client_id',
       },
     );
-    if (ok && mounted) {
-      Navigator.of(context).pop(true);
+    if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final errors = await applyColorTags(ref.read(sharedDocsProvider), tags, -1);
+    ref.invalidate(stockColorsProvider);
+    if (errors.isNotEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Sotuv saqlandi, lekin ranglar qoldig'i yangilanmadi. "
+            'Omborda ranglarni tekshiring.',
+          ),
+        ),
+      );
     }
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   // ---- UI ----
@@ -331,7 +399,12 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
                     label: SalesStrings.model,
                     required: true,
                     value: m?.modelId,
-                    items: [for (final x in models) x.modelId],
+                    items: [
+                      for (final x in models)
+                        if (x.modelId == m?.modelId ||
+                            !_rows.any((o) => o.model?.modelId == x.modelId))
+                          x.modelId,
+                    ],
                     itemLabel: (id) {
                       final x = models.firstWhere((e) => e.modelId == id);
                       return x.price == null
@@ -370,18 +443,30 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
                       .fold(0, (a, f) => a + f.qty);
                   return '${filials[id] ?? '#$id'} ($q)';
                 },
-                onChanged: (v) => setState(() => r.filialId = v),
+                onChanged: (v) => setState(() {
+                  r.filialId = v;
+                  r.clearColors();
+                }),
               ),
-              AppTextField(
-                controller: r.qty,
-                label: SalesStrings.qty,
-                required: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [digitsOnly],
-                helper: SalesStrings.available(_available(r)),
-                errorText: qtyErr ?? serverErr,
-                onChanged: (_) => setState(() {}),
+              SaleColorPicker(
+                key: ValueKey('${m.modelId}-${r.filialId}'),
+                modelId: m.modelId,
+                filialQty: filialQtyOf(m, r.filialId),
+                selected: r.colorQty,
+                onChanged: (colors) => setState(() => r.colors = colors),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Jami: ${SalesStrings.pcs(r.qtyValue)} '
+                  '(${SalesStrings.available(_available(r))})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (r.colorQty.isEmpty)
+                const _ErrorText('Kamida bitta rang tanlang', padded: false),
+              if ((qtyErr ?? serverErr) != null)
+                _ErrorText((qtyErr ?? serverErr)!, padded: false),
               AppTextField(
                 controller: r.price,
                 label: SalesStrings.price,
@@ -452,7 +537,8 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
             ),
             subtitle: Text(
               '${SalesStrings.pcs(_rows[i].qtyValue)} × '
-              '${formatMoney(_rows[i].priceValue ?? Decimal.zero, _rows[i].currency.api)}',
+              '${formatMoney(_rows[i].priceValue ?? Decimal.zero, _rows[i].currency.api)}\n'
+              '${[for (final k in _rows[i].colorQty.keys) '${colorLabel(k)} — ${_rows[i].qtyOf(k)}'].join(', ')}',
             ),
             trailing: Text(
               amounts[i] == null

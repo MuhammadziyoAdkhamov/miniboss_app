@@ -299,7 +299,7 @@ class MoneyScreen extends ConsumerWidget {
         items: role == null ? const [] : childrenOf(role, AppSection.money),
         onRefresh: () {
           ref.invalidate(cashProvider);
-          ref.invalidate(todayOverviewProvider);
+          ref.invalidate(weekSalesProvider);
           ref.invalidate(payrollMonthProvider);
           ref.invalidate(_monthExpensesProvider);
         },
@@ -311,12 +311,7 @@ class MoneyScreen extends ConsumerWidget {
           ),
           AppSection.sales: (
             'Bugun',
-            _shown(
-              ref.watch(todayOverviewProvider),
-              (o) => formatSum(
-                (num.tryParse('${o['revenue_uzs'] ?? 0}') ?? 0).round(),
-              ),
-            ),
+            _shown(ref.watch(todaySalesProvider), (o) => formatSum(o.revenue)),
           ),
           AppSection.payroll: (
             'Berilmagan ish haqi',

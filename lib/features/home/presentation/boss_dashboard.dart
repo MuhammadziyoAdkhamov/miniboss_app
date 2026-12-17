@@ -20,53 +20,6 @@ import '../../production/data/production_repository.dart';
 import '../../production/domain/production.dart';
 import '../../sales/sales_providers.dart';
 
-int _int(Object? v) =>
-    v is num ? v.round() : (num.tryParse('${v ?? ''}') ?? 0).round();
-
-/// Bugungi umumiy ko'rsatkichlar (`/stats/overview`, bugun).
-final todayOverviewProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
-  ref,
-) async {
-  final day = apiDate(today());
-  final r = await ref.watch(statsRepositoryProvider).get('overview', {
-    'filial_id': ref.watch(selectedFilialProvider),
-    'from': day,
-    'to': day,
-  });
-  return r is Map<String, dynamic> ? r : const {};
-});
-
-/// Bir kunlik tushum va sotilgan dona (server hisobi).
-typedef DayTotals = ({DateTime day, int revenue, int sold});
-
-/// Oxirgi 7 kun, eskisidan bugungacha. Har kun alohida `/stats/overview`:
-/// raqamlar serverda hisoblanadi, ilova qo'shmaydi.
-final weekRevenueProvider = FutureProvider.autoDispose<List<DayTotals>>((
-  ref,
-) async {
-  final stats = ref.watch(statsRepositoryProvider);
-  final filial = ref.watch(selectedFilialProvider);
-  final t = today();
-  final days = [for (var i = 6; i >= 0; i--) t.subtract(Duration(days: i))];
-  return Future.wait([
-    for (final d in days)
-      stats
-          .get('overview', {
-            'filial_id': filial,
-            'from': apiDate(d),
-            'to': apiDate(d),
-          })
-          .then((r) {
-            final m = r is Map ? r : const {};
-            return (
-              day: d,
-              revenue: _int(m['revenue_uzs']),
-              sold: _int(m['sold_qty']),
-            );
-          }),
-  ]);
-});
-
 /// Har filial bo'yicha bo'limlar xulosasi (bugun).
 final _byFilialProvider =
     FutureProvider.autoDispose<Map<int, List<StageSummary>>>((ref) async {
@@ -81,23 +34,6 @@ final _byFilialProvider =
       ]);
       return out;
     });
-
-/// Har filialning bugungi tushumi (faqat Boshliq).
-final _filialRevenueProvider = FutureProvider.autoDispose<Map<int, int>>((
-  ref,
-) async {
-  final filials = await ref.watch(filialsProvider.future);
-  final stats = ref.watch(statsRepositoryProvider);
-  final day = apiDate(today());
-  final out = <int, int>{};
-  await Future.wait([
-    for (final f in filials)
-      stats
-          .get('overview', {'filial_id': f.id, 'from': day, 'to': day})
-          .then((r) => out[f.id] = _int(r is Map ? r['revenue_uzs'] : null)),
-  ]);
-  return out;
-});
 
 /// Filial menejerlari ismi (kartochkada ko'rsatish uchun).
 final _managersProvider = FutureProvider.autoDispose<Map<int, String>>((
@@ -132,9 +68,7 @@ class BossDashboard extends ConsumerWidget {
   final bool showRevenue;
 
   Future<void> _refresh(WidgetRef ref) async {
-    ref.invalidate(todayOverviewProvider);
-    ref.invalidate(weekRevenueProvider);
-    ref.invalidate(_filialRevenueProvider);
+    ref.invalidate(weekSalesProvider);
     ref.invalidate(openBatchCountProvider);
     ref.invalidate(finishedStockProvider);
     refreshProduction(ref);
@@ -474,7 +408,7 @@ class _FilialsBlock extends ConsumerWidget {
     if (filials.length < 2) return const SizedBox.shrink();
     final byFilial = ref.watch(_byFilialProvider).value;
     final revenue = showRevenue
-        ? ref.watch(_filialRevenueProvider).value
+        ? ref.watch(filialRevenueTodayProvider).value
         : null;
     final managers = ref.watch(_managersProvider).value ?? const {};
     final selected = ref.watch(selectedFilialProvider);
