@@ -35,27 +35,39 @@ class AppShell extends ConsumerWidget {
     return PopScope(
       canPop: location == home,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        // "Yana" ichidagi bo'limdan — avval "Yana" ro'yxatiga.
-        final cur = sectionForLocation(location);
-        final fromMore =
-            !isWide(context) &&
-            cur != null &&
-            menuFor(user.role).more.contains(cur) &&
-            location == cur.path;
-        // Pul yoki Ombor ichidan — avval o'sha ro'yxatga.
-        final parent = cur == null || location != cur.path
-            ? null
-            : parentOf(user.role, cur);
-        context.go(
-          parent != null
-              ? parent.path
-              : fromMore
-              ? '/more'
-              : home,
-        );
+        if (!didPop) _goBack(context, user);
       },
-      child: _content(context, user),
+      // iPhone'da orqaga tugmasi yo'q: chap chetdan o'ngga surilsa ham
+      // orqaga qaytadi (ichki sahifalarda o'z Cupertino surishi ishlaydi).
+      child: EdgeSwipeBack(
+        enabled: location != home,
+        onBack: () => _goBack(context, user),
+        child: _content(context, user),
+      ),
+    );
+  }
+
+  /// Bo'limdan orqaga: "Yana" yoki Pul/Ombor ro'yxatiga, aks holda bosh sahifa.
+  void _goBack(BuildContext context, User user) {
+    final home = homeFor(user.role).path;
+    if (location == home) return;
+    // "Yana" ichidagi bo'limdan — avval "Yana" ro'yxatiga.
+    final cur = sectionForLocation(location);
+    final fromMore =
+        !isWide(context) &&
+        cur != null &&
+        menuFor(user.role).more.contains(cur) &&
+        location == cur.path;
+    // Pul yoki Ombor ichidan — avval o'sha ro'yxatga.
+    final parent = cur == null || location != cur.path
+        ? null
+        : parentOf(user.role, cur);
+    context.go(
+      parent != null
+          ? parent.path
+          : fromMore
+          ? '/more'
+          : home,
     );
   }
 
@@ -285,6 +297,56 @@ class FilialPicker extends ConsumerWidget {
           label: Text(nameOf(selected)),
         ),
       ),
+    );
+  }
+}
+
+/// Chap chetdan o'ngga surish: [onBack] chaqiriladi.
+///
+/// Ichki (push qilingan) sahifalarning o'z surish imo-ishorasi chuqurroqda
+/// turgani uchun avval o'sha ishlaydi; bu faqat bo'lim sahifalarida kerak.
+class EdgeSwipeBack extends StatefulWidget {
+  const EdgeSwipeBack({
+    super.key,
+    required this.enabled,
+    required this.onBack,
+    required this.child,
+  });
+
+  final bool enabled;
+  final VoidCallback onBack;
+  final Widget child;
+
+  @override
+  State<EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<EdgeSwipeBack> {
+  double _dx = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 0,
+          width: 24,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: (_) => _dx = 0,
+            onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (_dx > 80 || v > 600) widget.onBack();
+              _dx = 0;
+            },
+          ),
+        ),
+      ],
     );
   }
 }
