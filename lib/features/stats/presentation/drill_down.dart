@@ -616,15 +616,13 @@ Widget _workerWorks(
   num expected,
 ) => DrillPage(
   title: name,
-  // Hodimning hamma ishi (filial partiya bo'yicha emas, hodim bo'yicha).
   scope: s,
   unit: DrillUnit.money,
   expected: expected,
   load: (ref) async {
     final rows = await _all(ref, '/stage-works', {
+      ..._q(s),
       'worker_id': workerId,
-      'from': s.from,
-      'to': s.to,
     });
     rows.sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     return [
