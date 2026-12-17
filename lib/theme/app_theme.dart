@@ -234,6 +234,10 @@ ThemeData buildTheme([AppThemeMode mode = AppThemeMode.light]) {
         fontWeight: FontWeight.w500,
       ),
       behavior: SnackBarBehavior.floating,
+      // Kutib o'tirmasdan yon tomonga surib yoki × bilan yopiladi.
+      dismissDirection: DismissDirection.horizontal,
+      showCloseIcon: true,
+      closeIconColor: palette.text,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),

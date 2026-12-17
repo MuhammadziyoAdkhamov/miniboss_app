@@ -343,7 +343,10 @@ class _ColorPickerFieldState extends State<ColorPickerField> {
             child: ColorDot(color: exact ?? Colors.transparent, size: 26),
           ),
         ),
-        if (typed.isNotEmpty &&
+        // Yangi rang faqat to'liq nom yozilganda qo'shiladi: "T" yozilayotgan
+        // paytda tus bosilib, "T" degan rang paydo bo'lmasin.
+        if (typed.length >= 3 &&
+            !shown.any((c) => _norm(c).contains(typed)) &&
             !ColorPalette.instance.value.any((c) => _norm(c) == typed))
           _ShadeGrid(
             selected: exact,
@@ -369,12 +372,13 @@ class _ColorPickerFieldState extends State<ColorPickerField> {
   }
 }
 
-/// "Qora, Oq" → [Qora, Oq]. Bo'sh va takror nomlar tashlanadi.
+/// "Qora, Oq" → [Qora, Oq]. Bo'sh, takror va 1 harfli ("T" — yozib
+/// tugatilmagan) nomlar tashlanadi.
 List<String> splitColors(String? text) {
   final seen = <String>{};
   return [
     for (final part in (text ?? '').split(','))
-      if (_norm(part).isNotEmpty && seen.add(_norm(part))) part.trim(),
+      if (_norm(part).length >= 2 && seen.add(_norm(part))) part.trim(),
   ];
 }
 
@@ -515,7 +519,9 @@ class _MultiColorPickerFieldState extends State<MultiColorPickerField> {
             onPressed: _addTyped,
           ),
         ),
-        if (splitColors(_input.text).length == 1)
+        // Tus faqat to'liq nom yozilgach ("T" emas).
+        if (splitColors(_input.text).length == 1 &&
+            _norm(_input.text).length >= 3)
           _ShadeGrid(
             selected: _shade ?? swatchFor(_input.text),
             onPick: (c) => setState(() => _shade = c),

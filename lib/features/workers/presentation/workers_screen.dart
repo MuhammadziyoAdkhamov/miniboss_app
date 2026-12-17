@@ -114,11 +114,11 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
               ),
             ],
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Hamma kasb ko'rinsin: yonga surib qidirmasin (kichik ekran, iPhone).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Wrap(
+              runSpacing: 8,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
