@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/idempotency.dart';
 import '../../../core/domain/stage.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
@@ -51,6 +52,14 @@ Future<bool> showCountSheet(
   required WorkerRow worker,
   required ModelQty model,
 }) => _sheet(context, _CountSheet(stage: stage, worker: worker, held: model));
+
+/// Bir nechta modelni bittada "Sanab oldim": har biri qo'ldagi to'liq soni
+/// bilan, braksiz, bugungi sana. Har model uchun alohida so'rov ketadi.
+Future<bool> showBulkCountSheet(
+  BuildContext context, {
+  required Stage stage,
+  required WorkerRow worker,
+}) => _sheet(context, _BulkCountSheet(stage: stage, worker: worker));
 
 /// Bichuvda "Sanash".
 Future<bool> showCountCutSheet(
@@ -1185,6 +1194,121 @@ class _QtySheetState extends ConsumerState<_QtySheet> with SaveFormMixin {
             label: widget.button,
             onPressed: over ? null : _save,
             saving: saving,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BulkCountSheet extends ConsumerStatefulWidget {
+  const _BulkCountSheet({required this.stage, required this.worker});
+
+  final Stage stage;
+  final WorkerRow worker;
+
+  @override
+  ConsumerState<_BulkCountSheet> createState() => _BulkCountSheetState();
+}
+
+class _BulkCountSheetState extends ConsumerState<_BulkCountSheet> {
+  late final List<ModelQty> _held = widget.worker.heldByModel
+      .where((m) => m.qty > 0)
+      .toList();
+  late final Set<String> _picked = {for (final m in _held) m.key};
+  bool _saving = false;
+
+  Future<void> _save() async {
+    final repo = ref.read(productionRepositoryProvider);
+    final chosen = _held.where((m) => _picked.contains(m.key)).toList();
+    setState(() => _saving = true);
+    var saved = 0;
+    var pieces = 0;
+    final failed = <String>[];
+    Object? error;
+    for (final m in chosen) {
+      try {
+        await repo.done(
+          stage: widget.stage,
+          workerId: widget.worker.workerId,
+          modelId: m.modelId,
+          cloth: m.cloth,
+          qty: m.qty,
+          date: today(),
+          key: newIdempotencyKey(),
+        );
+        saved++;
+        pieces += m.qty;
+      } on Object catch (e) {
+        failed.add(m.label);
+        error ??= e;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (failed.isEmpty) {
+      showSnack(
+        context,
+        'Sanab olindi: $saved ta model, ${groupDigits(pieces)} dona',
+      );
+    } else {
+      showSnack(
+        context,
+        '${saved > 0 ? 'Saqlandi: $saved ta. ' : ''}'
+        'Saqlanmadi: ${failed.join(', ')}. ${failureText(context, error!)}',
+        duration: const Duration(seconds: 6),
+      );
+    }
+    // Bittasi saqlangan bo'lsa ham ro'yxat yangilansin.
+    Navigator.of(context).pop(saved > 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final models = ref.watch(activeModelsProvider).value ?? const [];
+    String? photo(int id) => models
+        .where((m) => m.id == id)
+        .map((m) => m.thumbUrl ?? m.photoUrl)
+        .firstOrNull;
+    final total = _held
+        .where((m) => _picked.contains(m.key))
+        .fold(0, (a, m) => a + m.qty);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SheetHeader(
+            stage: widget.stage,
+            title: 'Sanab oldim',
+            subtitle: widget.worker.fullName,
+          ),
+          const WorkNote(
+            "Belgilangan har bir model to'liq soni bilan bajarilgan bo'ladi, "
+            'braksiz, bugungi sana bilan. Kami yoki braki bo\'lsa, o\'shani '
+            'alohida "Sanash" bilan yozing.',
+          ),
+          for (final m in _held)
+            _ModelRow(
+              label: m.label,
+              photo: photo(m.modelId),
+              detail: '${groupDigits(m.qty)} dona',
+              selected: _picked.contains(m.key),
+              onTap: _saving
+                  ? () {}
+                  : () => setState(
+                      () => _picked.contains(m.key)
+                          ? _picked.remove(m.key)
+                          : _picked.add(m.key),
+                    ),
+            ),
+          const SizedBox(height: 8),
+          SaveButton(
+            label: _picked.isEmpty
+                ? 'Model belgilang'
+                : 'Sanab oldim: ${_picked.length} ta, ${groupDigits(total)} dona',
+            onPressed: _picked.isEmpty ? null : _save,
+            saving: _saving,
           ),
         ],
       ),

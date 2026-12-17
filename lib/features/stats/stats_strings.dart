@@ -20,6 +20,8 @@ abstract final class StatsStrings {
   static const simpleProfitCaption = 'shu davrda kirgan − chiqqan pul';
   static const netProfit = 'Sof foyda';
   static const netProfitHint = 'sotilgan narx − tannarx';
+  static const soldCost = 'Tannarx';
+  static const margin = 'Foyda';
   static const daily = 'Ishlab chiqarish va sotuv';
   static const dailyProduced = 'Omborga tushdi';
   static const dailySold = 'Sotildi';
@@ -107,6 +109,7 @@ abstract final class StatsStrings {
     'finished_value_uzs': 'Tayyor mahsulot qiymati',
     'earned_uzs': 'Ishlagan',
     'margin_percent': 'Foyda %',
+    'rank': "O'rin",
     'material_unit_uzs': 'Mato (1 dona)',
     'wages_unit_uzs': 'Ish haqi (1 dona)',
     'production_unit_uzs': 'Ishlab chiqarish (1 dona)',

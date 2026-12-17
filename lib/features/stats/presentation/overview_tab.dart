@@ -177,12 +177,16 @@ class OverviewData {
     required this.models,
     required this.loadedAt,
     this.netProfit,
+    this.soldCost,
     this.daily = const [],
   });
 
   /// Sof foyda (`/stats/profit`): sotilgan narx − tannarx. Faqat Boshliqda;
   /// olinmasa `null`.
   final num? netProfit;
+
+  /// Sotilgan mahsulot tannarxi (`/stats/profit` totals.cost_uzs).
+  final num? soldCost;
 
   /// Kunlar bo'yicha: omborga tushgan (ishlab chiqarilgan) va sotilgan dona.
   final List<DayPoint> daily;
@@ -403,9 +407,16 @@ final overviewProvider = FutureProvider.autoDispose
         stock: _parseStock(r[3]),
         models: _models(r[4], sales),
         loadedAt: DateTime.now(),
-        netProfit: profit == null
+        // `/stats/profit` → totals.profit_uzs (= tushum − tannarx); u
+        // olinmasa `/stats/overview` → totals.net_profit_uzs (xuddi shu son).
+        netProfit: !isBoss
             ? null
-            : findStatNum(profit, const ['net_profit_uzs', 'net_profit']),
+            : findStatNum(profit, const ['profit_uzs']) ??
+                  findStatNum(r[0], const ['net_profit_uzs']),
+        soldCost: !isBoss
+            ? null
+            : findStatNum(profit, const ['cost_uzs']) ??
+                  findStatNum(r[0], const ['cost_of_goods_uzs']),
         daily: _daily(r[4], sales),
       );
     });
@@ -654,6 +665,15 @@ class _OverviewContent extends ConsumerWidget {
             color: net < 0 ? AppColors.red : AppColors.deepBlue,
             chips: [
               HeroChip('${StatsStrings.revenue}: ${_sum(c.revenue)}'),
+              if (data.soldCost != null)
+                HeroChip('${StatsStrings.soldCost}: ${_sum(data.soldCost!)}'),
+              // Marja: foyda tushumning necha foizi (server margin_percent
+              // bilan bir xil formula).
+              if (c.revenue != 0)
+                HeroChip(
+                  '${StatsStrings.margin}: '
+                  '${(net * 100 / c.revenue).toStringAsFixed(1)} %',
+                ),
               const HeroChip(StatsStrings.netProfitHint),
             ],
           ),

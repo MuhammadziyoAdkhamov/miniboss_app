@@ -28,8 +28,35 @@ final statsProvider = FutureProvider.autoDispose.family<dynamic, StatsArgs>((
   return ref
       .read(statsRepositoryProvider)
       .get(a.name, {'filial_id': ?a.filialId, 'from': ?a.from, 'to': ?a.to})
+      .then((d) => a.name == 'profit' ? withRowMargins(d) : d)
       .then((d) => isBoss ? d : withoutBossOnly(d));
 });
+
+/// `/stats/profit` qatorlariga (model, filial, kun) foyda foizini qo'shadi:
+/// server uni faqat jamida beradi. Formula o'sha: foyda × 100 / tushum.
+Object? withRowMargins(Object? d) {
+  if (d is! Map) return d;
+  Object? rows(Object? v) => v is! List
+      ? v
+      : [
+          for (final r in v)
+            if (r is Map)
+              {
+                ...r,
+                'margin_percent': () {
+                  final rev = statNum(r['revenue_uzs']) ?? 0;
+                  final pr = statNum(r['profit_uzs']) ?? 0;
+                  return rev == 0 ? 0 : (pr * 1000 / rev).round() / 10;
+                }(),
+              }
+            else
+              r,
+        ];
+  return {
+    for (final e in d.entries)
+      e.key: e.key.toString().startsWith('by_') ? rows(e.value) : e.value,
+  };
+}
 
 enum _Period { today, week, month, range }
 

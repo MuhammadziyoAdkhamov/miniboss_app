@@ -422,7 +422,24 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
                 : () => _after(showCountCutSheet(context, worker: w, job: j)),
             onMore: readOnly ? null : () => _cutActions(j),
           )
-      else
+      else ...[
+        // Bir nechta model qo'lda: hammasini bittada sanab olish.
+        if (!readOnly && w.heldByModel.where((m) => m.qty > 0).length >= 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
+              icon: const Icon(CupertinoIcons.checkmark_circle),
+              label: const Text(
+                'Bir nechtasini sanab oldim',
+                style: TextStyle(fontSize: 18),
+              ),
+              onPressed: () =>
+                  _after(showBulkCountSheet(context, stage: stage, worker: w)),
+            ),
+          ),
         for (final m in w.heldByModel)
           _WorkCard(
             stage: stage,
@@ -433,6 +450,7 @@ class _WorkerWorkScreenState extends ConsumerState<WorkerWorkScreen> {
             onCount: readOnly ? null : () => _count(w, m),
             onMore: readOnly ? null : () => _heldActions(w, m),
           ),
+      ],
       ..._parts(w, readOnly),
     ]);
   }
