@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -60,6 +61,16 @@ class TikuvApp extends ConsumerWidget {
 
 class _IosScroll extends MaterialScrollBehavior {
   const _IosScroll();
+
+  // Saytda (kompyuter) yonga suriladigan ro'yxatlarni sichqoncha bilan
+  // tortib ham surish mumkin bo'lsin.
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>

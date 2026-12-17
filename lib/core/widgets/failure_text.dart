@@ -18,12 +18,19 @@ String failureText(BuildContext context, Object error) {
 }
 
 /// Pastda qisqa xabar.
-void showSnack(BuildContext context, String text) {
+void showSnack(
+  BuildContext context,
+  String text, {
+  Duration duration = const Duration(seconds: 2),
+}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(text), duration: duration));
 }
 
 /// Xatoni snackbar orqali ko'rsatadi.
-void showFailure(BuildContext context, Object error) =>
-    showSnack(context, failureText(context, error));
+void showFailure(BuildContext context, Object error) => showSnack(
+  context,
+  failureText(context, error),
+  duration: const Duration(seconds: 4),
+);
