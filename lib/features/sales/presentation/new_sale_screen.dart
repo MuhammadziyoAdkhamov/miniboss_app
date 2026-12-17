@@ -207,7 +207,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
       for (final t in tags) t.encode(),
     ].join('\n');
     final body = {
-      'client_id': ?_client?.id,
+      'client_id': _client!.id,
       'date': apiDate(_date),
       'note': note.isEmpty ? null : note,
       'items': items,
@@ -243,12 +243,13 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
   @override
   Widget build(BuildContext context) {
     final title = switch (_step) {
-      0 => '1/3 · Mijoz',
+      0 => '1/3 · Mijoz *',
       1 => SalesStrings.step2,
       _ => SalesStrings.step3,
     };
     final VoidCallback? onNext = switch (_step) {
-      0 => () => setState(() => _step = 1),
+      // Mijoz majburiy: tanlanmaguncha keyingi qadam yopiq.
+      0 => _client == null ? null : () => setState(() => _step = 1),
       1 => _itemsValid ? () => setState(() => _step = 2) : null,
       _ => _save,
     };
@@ -273,9 +274,8 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
         bottomNavigationBar: SaveButton(
           onPressed: onNext,
           saving: saving,
-          // Mijoz tanlanmasa ham sotsa bo'ladi: buni tugmaning o'zi aytadi.
           label: _step == 0 && _client == null
-              ? 'Mijozsiz davom etish'
+              ? 'Avval mijozni tanlang'
               : _step < 2
               ? SalesStrings.next
               : AppL10n.of(context).commonSave,
@@ -347,7 +347,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             Text(
-              '${SalesStrings.client}: ${_client?.fullName ?? SalesStrings.noClient}',
+              '${SalesStrings.client}: ${_client?.fullName ?? ''}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -520,7 +520,7 @@ class _NewSaleScreenState extends ConsumerState<NewSaleScreen>
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Text(
-          '${SalesStrings.client}: ${_client?.fullName ?? SalesStrings.noClient}',
+          '${SalesStrings.client}: ${_client?.fullName ?? ''}',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
