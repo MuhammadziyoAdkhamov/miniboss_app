@@ -114,42 +114,12 @@ class _WorkersScreenState extends ConsumerState<WorkersScreen> {
               ),
             ],
           ),
-          // Hamma kasb ko'rinsin: yonga surib qidirmasin (kichik ekran, iPhone).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Wrap(
-              runSpacing: 8,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(l.commonAll),
-                    selected: _position == null,
-                    onSelected: (_) => setState(() => _position = null),
-                  ),
-                ),
-                for (final s in Stage.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(
-                        s.icon,
-                        size: 18,
-                        color: _position == s ? Colors.white : s.color,
-                      ),
-                      label: Text(s.position),
-                      selected: _position == s,
-                      selectedColor: s.color,
-                      labelStyle: TextStyle(
-                        color: _position == s ? Colors.white : s.color,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      showCheckmark: false,
-                      onSelected: (_) => setState(() => _position = s),
-                    ),
-                  ),
-              ],
-            ),
+          // Kasblar bitta qatorda: pastga tushib ketmaydi, yonga suriladi
+          // (barmoq, sichqoncha yoki pastdagi chiziq bilan).
+          _StageFilterBar(
+            allLabel: l.commonAll,
+            selected: _position,
+            onSelected: (s) => setState(() => _position = s),
           ),
           Expanded(
             child: QueryList<Worker>(
@@ -361,6 +331,168 @@ class _WorkerMonthCard extends ConsumerWidget {
                 color: s.closingUzs < 0 ? theme.colorScheme.error : null,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kasblar filtri: bitta qatorda ixcham rangli tugmalar. O'ngda yana
+/// tugma bo'lsa chet xiralashadi va ">" ko'rinadi.
+class _StageFilterBar extends StatefulWidget {
+  const _StageFilterBar({
+    required this.allLabel,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String allLabel;
+  final Stage? selected;
+  final ValueChanged<Stage?> onSelected;
+
+  @override
+  State<_StageFilterBar> createState() => _StageFilterBarState();
+}
+
+class _StageFilterBarState extends State<_StageFilterBar> {
+  final _ctrl = ScrollController();
+  bool _more = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_update);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  void _update() {
+    if (!_ctrl.hasClients) return;
+    final more = _ctrl.position.extentAfter > 4;
+    if (more != _more && mounted) setState(() => _more = more);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _next() => _ctrl.animateTo(
+    (_ctrl.offset + 200).clamp(0, _ctrl.position.maxScrollExtent),
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _update();
+        return false;
+      },
+      child: ListView(
+        controller: _ctrl,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 40, 4),
+        children: [
+          _StagePill(
+            label: widget.allLabel,
+            icon: Icons.groups_outlined,
+            color: scheme.primary,
+            selected: widget.selected == null,
+            onTap: () => widget.onSelected(null),
+          ),
+          for (final s in Stage.values)
+            _StagePill(
+              label: s.position,
+              icon: s.icon,
+              color: s.color,
+              selected: widget.selected == s,
+              onTap: () => widget.onSelected(s),
+            ),
+        ],
+      ),
+    );
+    return SizedBox(
+      height: 52,
+      child: Stack(
+        children: [
+          ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => LinearGradient(
+              colors: [
+                Colors.white,
+                Colors.white,
+                _more ? Colors.transparent : Colors.white,
+              ],
+              stops: const [0, 0.85, 1],
+            ).createShader(r),
+            child: list,
+          ),
+          if (_more)
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              child: IconButton(
+                tooltip: 'Yana',
+                onPressed: _next,
+                icon: Icon(Icons.chevron_right, color: scheme.outline),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StagePill extends StatelessWidget {
+  const _StagePill({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : color;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Material(
+        color: selected ? color : color.withValues(alpha: 0.10),
+        shape: StadiumBorder(
+          side: BorderSide(color: color.withValues(alpha: selected ? 1 : 0.35)),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
