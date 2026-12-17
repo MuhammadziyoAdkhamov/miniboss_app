@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/format/date.dart';
 import '../../../core/format/money.dart';
+import '../../../core/shared/shared_docs.dart';
 import '../../../core/widgets/async_body.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/paged_list.dart';
@@ -20,6 +21,8 @@ import '../../../data/repositories.dart';
 import '../domain/sale.dart';
 import '../sales_providers.dart';
 import '../sales_strings.dart';
+import 'sale_colors.dart';
+import 'stock_colors.dart';
 
 String _date(String s) {
   final d = parseApiDate(s);
@@ -45,8 +48,28 @@ Future<bool> cancelSale(BuildContext context, WidgetRef ref, Sale s) async {
     success: SalesStrings.saleCancelDone,
   );
   if (done) {
+    // Sotilgan ranglar omborga qaytadi (DEMO: /shared/stock_colors).
+    final tags = ColorSaleTag.parse(s.note);
+    if (tags.isNotEmpty) {
+      final errors = await applyColorTags(
+        ref.read(sharedDocsProvider),
+        tags,
+        1,
+      );
+      ref.invalidate(stockColorsProvider);
+      if (errors.isNotEmpty && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Sotuv bekor qilindi, lekin ranglar qoldig'i qaytmadi. "
+              'Omborda ranglarni tekshiring.',
+            ),
+          ),
+        );
+      }
+    }
     invalidateLists(ref);
-    invalidateStocks(ref);
+    invalidateAfterSale(ref);
     ref.invalidate(saleDetailProvider(s.id));
   }
   return done;
@@ -222,9 +245,9 @@ class SaleDetailScreen extends ConsumerWidget {
                         ),
                       ),
                     ValueLine('Sana', _date(s.date)),
-                    if ((s.note ?? '').isNotEmpty)
+                    if (ColorSaleTag.stripTags(s.note).isNotEmpty)
                       Text(
-                        '${SalesStrings.note}: ${s.note}',
+                        '${SalesStrings.note}: ${ColorSaleTag.stripTags(s.note)}',
                         style: TextStyle(
                           fontSize: AppFont.body,
                           color: context.appPalette.muted,
@@ -245,7 +268,14 @@ class SaleDetailScreen extends ConsumerWidget {
                         i.modelId,
                         i.modelName ?? '#${i.modelId}',
                       ),
-                      subtitle: _itemNote(i, filials),
+                      subtitle: _withColors(
+                        _itemNote(i, filials),
+                        ColorSaleTag.parse(s.note).where(
+                          (t) =>
+                              t.modelId == i.modelId &&
+                              t.filialId == i.filialId,
+                        ),
+                      ),
                       lines: [
                         ValueLine(
                           unbroken(
@@ -291,3 +321,14 @@ class SaleDetailScreen extends ConsumerWidget {
 /// Boshliq yoki sotuvchi bekor qila oladimi (faqat o'qish rejimida emas).
 bool canCancelSales(WidgetRef ref) =>
     !ref.watch(readOnlyProvider(AppSection.sales));
+
+/// Qator izohiga ranglarni qo'shish: "Qizil — 10, Oq — 15".
+String? _withColors(String? base, Iterable<ColorSaleTag> tags) {
+  final colors = [
+    for (final t in tags)
+      for (final e in t.colors.entries) '${colorLabel(e.key)} — ${e.value}',
+  ];
+  if (colors.isEmpty) return base;
+  final line = 'Ranglar: ${colors.join(', ')}';
+  return base == null || base.isEmpty ? line : '$base\n$line';
+}

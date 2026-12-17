@@ -29,7 +29,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         .push<bool>(MaterialPageRoute(builder: (_) => const NewSaleScreen()));
     if (saved == true) {
       invalidateLists(ref);
-      invalidateStocks(ref);
+      invalidateAfterSale(ref);
     }
   }
 
