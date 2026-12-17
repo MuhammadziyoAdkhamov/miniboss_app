@@ -277,8 +277,13 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
   late final List<String> _parts = [
     for (final p in widget.model?.parts ?? const <ModelPart>[]) p.name,
   ];
+  // DTF formada eng tagida, alohida turadi (ishda esa chistkadan keyin).
   late final _rows = [
-    for (final s in Stage.values) _StageRow(s, widget.model?.stageOf(s)),
+    for (final s in [
+      ...Stage.values.where((s) => s != Stage.dtf),
+      if (Stage.values.contains(Stage.dtf)) Stage.dtf,
+    ])
+      _StageRow(s, widget.model?.stageOf(s)),
   ];
   late bool _active = widget.model?.isActive ?? true;
   Uint8List? _photo;
@@ -527,7 +532,16 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
-        for (final r in _rows)
+        for (final r in _rows) ...[
+          // DTF: alohida bo'lim, formaning eng tagida o'z sarlavhasi bilan.
+          if (r.stage == Stage.dtf)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+              child: Text(
+                "DTF — alohida bo'lim (ishda Chistkadan keyin)",
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: Padding(
@@ -600,6 +614,7 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
               ),
             ),
           ),
+        ],
         Card(
           child: ListTile(
             title: Text(l.modelUnitTotal),
