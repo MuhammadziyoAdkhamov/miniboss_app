@@ -208,6 +208,7 @@ abstract final class StatsStrings {
     'tikuv': 'Tikuv',
     'raspa': 'Raspa',
     'chistka': 'Chistka',
+    'dtf': 'DTF',
     'piston': 'Piston',
     'dazmol': 'Dazmol',
     'upakovka': 'Upakovka',

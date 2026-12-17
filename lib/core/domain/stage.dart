@@ -13,17 +13,20 @@ class Stage {
   static const raspa = Stage('raspa', 'Raspa', 'Raspachi');
   static const chizka = Stage('chizka', 'Chizka', 'Chizkachi');
   static const chistka = Stage('chistka', 'Chistka', 'Chistkachi');
+  static const dtf = Stage('dtf', 'DTF', 'DTFchi');
   static const piston = Stage('piston', 'Piston', 'Pistonchi');
   static const dazmol = Stage('dazmol', 'Dazmol', 'Dazmolchi');
   static const upakovka = Stage('upakovka', 'Upakovka', 'Upakovkachi');
 
-  // chizka serverda yo'q: ro'yxatda bo'lsa model saqlanmaydi (8 ta bosqich).
+  // chizka serverda yo'q: ro'yxatda bo'lsa model saqlanmaydi (9 ta bosqich;
+  // DTF 2026-12-17 dan alohida bo'lim, chistkadan keyin).
   static const _known = [
     bichuv,
     overlok,
     tikuv,
     raspa,
     chistka,
+    dtf,
     piston,
     dazmol,
     upakovka,

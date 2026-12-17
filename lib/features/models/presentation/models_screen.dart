@@ -26,7 +26,6 @@ import '../domain/garment_model.dart';
 
 export '../../../core/widgets/photo_pick.dart' show absoluteUrl;
 
-
 class ModelThumb extends StatelessWidget {
   const ModelThumb({super.key, required this.url, this.size = 52});
 
@@ -273,11 +272,6 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
     with SaveFormMixin {
   late final _name = TextEditingController(text: widget.model?.name);
   late final _color = TextEditingController(text: widget.model?.color);
-  late final _dtf = TextEditingController(
-    text: (widget.model?.dtfPriceUzs ?? 0) == 0
-        ? ''
-        : '${widget.model!.dtfPriceUzs}',
-  );
   final _partCtrl = TextEditingController();
   late final List<String> _parts = [
     for (final p in widget.model?.parts ?? const <ModelPart>[]) p.name,
@@ -294,7 +288,6 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
   void dispose() {
     _name.dispose();
     _color.dispose();
-    _dtf.dispose();
     _partCtrl.dispose();
     for (final r in _rows) {
       r.price.dispose();
@@ -305,9 +298,8 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
 
   int _rate(_StageRow r) {
     if (!r.enabled) return 0;
-    var v = r.priceValue + r.extraValue;
-    if (r.stage == Stage.bichuv) v += parseIntInput(_dtf.text) ?? 0;
-    return v;
+    // DTF 2026-12-17 dan alohida bo'lim: bichuvga qo'shilmaydi.
+    return r.priceValue + r.extraValue;
   }
 
   Future<void> _pickPhoto(ImageSource source) async {
@@ -387,11 +379,11 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
     _checking = false;
     if (!go || !mounted) return;
     final repo = ref.read(modelsRepositoryProvider);
-    final dtf = parseIntInput(_dtf.text);
     final body = {
       'name': _name.text.trim(),
       'color': _color.text.trim().isEmpty ? null : _color.text.trim(),
-      'dtf_price_uzs': dtf == null || dtf == 0 ? null : dtf,
+      // Eski maydon: DTF endi o'z bo'limida, bu yerda tozalanadi.
+      'dtf_price_uzs': null,
       'is_active': _active,
       'parts': [
         for (var i = 0; i < _parts.length; i++) {'name': _parts[i], 'sort': i},
@@ -592,20 +584,12 @@ class _ModelFormScreenState extends ConsumerState<ModelFormScreen>
                         ),
                       ],
                     ),
-                    if (r.stage == Stage.bichuv)
-                      AppTextField(
-                        controller: _dtf,
-                        label: l.modelDtf,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [digitsOnly],
-                        onChanged: (_) => setState(() {}),
-                      ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          '${[groupDigits(r.priceValue), if (r.extraValue > 0) groupDigits(r.extraValue), if (r.stage == Stage.bichuv && (parseIntInput(_dtf.text) ?? 0) > 0) groupDigits(parseIntInput(_dtf.text)!)].join(' + ')} = ${groupDigits(_rate(r))}',
+                          '${[groupDigits(r.priceValue), if (r.extraValue > 0) groupDigits(r.extraValue)].join(' + ')} = ${groupDigits(_rate(r))}',
                           style: theme.textTheme.titleSmall,
                         ),
                       ),
