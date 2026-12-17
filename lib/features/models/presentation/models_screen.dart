@@ -241,7 +241,8 @@ class _ModelCard extends StatelessWidget {
 
 class _StageRow {
   _StageRow(this.stage, ModelStage? s)
-    : enabled = stage.alwaysOn || (s?.enabled ?? true),
+    // DTF hamma modelda yo'q: yangi modelda o'chiq turadi, kerak bo'lsa yoqiladi.
+    : enabled = stage.alwaysOn || (s?.enabled ?? stage != Stage.dtf),
       price = TextEditingController(
         text: s == null || s.priceUzs == 0 ? '' : '${s.priceUzs}',
       ),
